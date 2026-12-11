@@ -106,3 +106,6 @@ chunk_1.txt
 fill_1mp_*
 modal/_*
 /freebuff-sites-build/
+
+# USD copy of the site — it has its own git repo (Propreel International/.git)
+/Propreel International/
