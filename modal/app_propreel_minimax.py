@@ -442,6 +442,12 @@ def _friendly_fal_error(e: Exception, context: str = "Image edit") -> str:
 # S3 configuration
 S3_BUCKET = os.environ.get("AWS_S3_OUTPUT_BUCKET", "propreel-video-outputs-sa")
 S3_REGION = os.environ.get("AWS_REGION", "af-south-1")
+# Narrator preview samples live in the RAW bucket, not the outputs bucket.
+# The outputs bucket has a catch-all 30-day cleanup (so any new throwaway
+# folder is purged), and S3 lifecycle has no way to exclude one prefix — a
+# sample kept there would be deleted after 30 days. The raw bucket holds
+# permanent source assets and has no expiry rule on this prefix.
+VOICE_SAMPLES_BUCKET = os.environ.get("AWS_S3_VOICE_BUCKET", os.environ.get("AWS_S3_RAW_BUCKET", "propreel-raw-assets"))
 
 # ── Private-bucket media helpers (audit M-5) ───────────────────────────────
 # Both buckets are private: knowing an object URL no longer grants read
@@ -2285,7 +2291,11 @@ def _mix_music_bed(
 # post legacy ElevenLabs names (Joanna, Aria…).
 NARAKEET_VOICES: dict = {
     "af-ZA": ["rolanda", "jochem", "joost", "laurika"],
-    "en-ZA": ["aletta", "charlize", "hilda", "riaan", "joanna", "sarah", "brian", "zach"],
+    # Ten English voices for the pickers (SA, UK, USA). The four legacy ids
+    # (hilda, joanna, brian, zach) were removed 2026-12-11: both sites now
+    # offer the ten, so a stale client that posts one falls back to the
+    # language default (aletta) via _resolve_narakeet_voice.
+    "en-ZA": ["aletta", "charlize", "piet", "riaan", "amy", "spencer", "linda", "sarah", "raymond", "tom"],
     "nso-ZA": ["mpho", "mogau"],
     "st-ZA": ["palesa"],
     "tn-ZA": ["bokang"],
@@ -5290,9 +5300,12 @@ def api_tts_preview(request: VoicePreviewRequest):
     """Playable ~5 s sample of a narrator voice speaking the selected language.
 
     The pair is re-validated (stale clients post legacy voice names), the MP3
-    is cached in S3 under voice-samples/{lang}_{voice}.mp3 and served
-    presigned — so each unique pair synthesizes once, ever (bounded at ~30
-    pairs ≈ a few cents total). Auth: worker token via the shared middleware.
+    is cached in VOICE_SAMPLES_BUCKET under voice-samples/{lang}_{voice}.mp3
+    and served presigned — so each unique pair synthesizes once, ever (bounded
+    at ~30 pairs ≈ a few cents total). Auth: worker token via the shared
+    middleware. The samples deliberately live OUTSIDE the outputs bucket: that
+    bucket deletes everything after 30 days, and S3 lifecycle cannot exclude a
+    prefix from a catch-all rule.
     """
     import boto3
     lang, nar_voice = _resolve_narakeet_voice(request.voice, request.language)
@@ -5300,7 +5313,7 @@ def api_tts_preview(request: VoicePreviewRequest):
     s3 = boto3.client('s3', region_name=S3_REGION)
     cached = True
     try:
-        s3.head_object(Bucket=S3_BUCKET, Key=s3_key)
+        s3.head_object(Bucket=VOICE_SAMPLES_BUCKET, Key=s3_key)
     except Exception:
         cached = False
     if not cached:
@@ -5309,9 +5322,9 @@ def api_tts_preview(request: VoicePreviewRequest):
             mp3, tts_seconds = narakeet_tts(text, nar_voice)
         except Exception as e:
             raise HTTPException(status_code=502, detail=str(e)[:300])
-        s3.put_object(Bucket=S3_BUCKET, Key=s3_key, Body=mp3, ContentType='audio/mpeg')
+        s3.put_object(Bucket=VOICE_SAMPLES_BUCKET, Key=s3_key, Body=mp3, ContentType='audio/mpeg')
         print(f"voice sample synthesized: {s3_key} ({len(mp3)} bytes, {tts_seconds:.1f}s)")
-    raw_url = f"https://{S3_BUCKET}.s3.{S3_REGION}.amazonaws.com/{s3_key}"
+    raw_url = f"https://{VOICE_SAMPLES_BUCKET}.s3.{S3_REGION}.amazonaws.com/{s3_key}"
     return {**presign_urls({"url": raw_url}), "language": lang, "voice": nar_voice, "cached": cached}
 
 
