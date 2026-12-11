@@ -115,19 +115,20 @@ export const SA_LANGUAGES: VoiceLanguage[] = [
   {
     id: 'en-ZA',
     label: 'English',
-    // SA accents restored alongside the trimmed US/UK set — the worker's
-    // NARAKEET_VOICES['en-ZA'] still accepts exactly these four SA ids
-    // (piet/amy are NOT in the worker's list; adding them would let the
-    // picker offer a voice the server silently swaps for aletta).
+    // Ten English voices: South African, UK and USA accents. The ids match
+    // the worker's NARAKEET_VOICES['en-ZA'] list — a voice missing there is
+    // silently swapped for aletta, so both lists must change together.
     voices: [
-      { id: 'aletta', label: 'Aletta — SA Female' },
-      { id: 'charlize', label: 'Charlize — SA Female' },
-      { id: 'hilda', label: 'Hilda — SA Female' },
-      { id: 'riaan', label: 'Riaan — SA Male' },
-      { id: 'joanna', label: 'Joanna — US Female' },
-      { id: 'sarah', label: 'Sarah — US Female' },
-      { id: 'brian', label: 'Brian — UK Male' },
-      { id: 'zach', label: 'Zach — US Male' },
+      { id: 'aletta', label: 'Allette — SA' },
+      { id: 'charlize', label: 'Charlize — SA' },
+      { id: 'piet', label: 'Piet — SA' },
+      { id: 'riaan', label: 'Riaan — SA' },
+      { id: 'amy', label: 'Amy — UK' },
+      { id: 'spencer', label: 'Spencer — UK' },
+      { id: 'linda', label: 'Linda — USA' },
+      { id: 'sarah', label: 'Sara — USA' },
+      { id: 'raymond', label: 'Raymond — USA' },
+      { id: 'tom', label: 'Tom — USA' },
     ],
   },
   {

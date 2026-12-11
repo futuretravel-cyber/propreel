@@ -437,7 +437,7 @@ function HowItWorks() {
 /* ── Video editor demo mockup ─────────────────────────────────────── */
 function EditorDemo() {
   const badges = [
-    { icon: <Mic className="w-4 h-4" />, label: 'AI Voiceovers', sub: '7 voices incl. SA English' },
+    { icon: <Mic className="w-4 h-4" />, label: 'AI Voiceovers', sub: '10 voices incl. SA, UK & US English' },
     { icon: <Sofa className="w-4 h-4" />, label: 'Virtual Staging', sub: '100% geometry lock' },
     { icon: <Wand2 className="w-4 h-4" />, label: 'AI Motion', sub: 'Camera motion from one still' },
     { icon: <Mic className="w-4 h-4" />, label: 'AI Avatar Video', sub: 'A talking presenter in your brand' },
