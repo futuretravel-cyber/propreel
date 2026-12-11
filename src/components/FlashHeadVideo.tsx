@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Download, Loader2, RefreshCw, User, Video, Zap, AlertCircle, Sparkles, Play, Square } from 'lucide-react';
+import { Download, Loader2, RefreshCw, User, Video, Zap, AlertCircle, Sparkles } from 'lucide-react';
 import { useFlashHead } from '../lib/useFlashHead';
 import { flashheadCreditsForText, narrationSecondsForText, FLASHHEAD_MAX_SECONDS, NARRATION_WORDS_PER_SEC } from '../../lib/renderPricing';
 import { useCredit } from '../context/AuthContext';
@@ -12,6 +12,7 @@ import { guardAIRender } from '../lib/aiDisclaimer';
 import { useVoicePreview } from '../lib/useVoicePreview';
 import { useAvatarPhotoIssue } from '../lib/useAvatarPhotoIssue';
 import LanguageMismatchBanner from './LanguageMismatchBanner';
+import VoicePicker from './VoicePicker';
 import type { VoiceoverLanguageCheck } from '../lib/useVoiceoverLanguageCheck';
 import { SA_LANGUAGES, DEFAULT_VOICE_LANGUAGE, voicesForLanguage, RETENTION_DAYS } from '../lib/constants';
 import { downloadRemoteFile } from '../lib/utils';
@@ -351,21 +352,15 @@ export default function FlashHeadVideo({ initialScript = '', onScriptChange, onV
             </select>
           </div>
           <div>
-            <div className="flex items-center justify-between">
-              <label className="label">Voice</label>
-              <button
-                type="button"
-                onClick={() => voicePreview.play(voice, language)}
-                disabled={voicePreview.loading}
-                className="text-xs text-purple-400 hover:text-purple-300 font-semibold flex items-center gap-1 disabled:opacity-60"
-              >
-                {voicePreview.loading ? <RefreshCw className="w-3 h-3 animate-spin" /> : voicePreview.isCurrent(voice, language) ? <Square className="w-3 h-3" /> : <Play className="w-3 h-3" />}
-                {voicePreview.loading ? 'Loading…' : voicePreview.isCurrent(voice, language) ? 'Stop' : 'Preview'}
-              </button>
-            </div>
-            <select className="input" value={voice} onChange={e => setVoice(e.target.value)}>
-              {languageVoices.map(v => <option key={v.id} value={v.id}>{v.label}{avatarCost != null ? ` · ${avatarCost} ${avatarCost === 1 ? 'credit' : 'credits'}` : ''}</option>)}
-            </select>
+            <label className="label">Voice</label>
+            <VoicePicker
+              voices={languageVoices}
+              value={voice}
+              onChange={setVoice}
+              language={language}
+              preview={voicePreview}
+              costLabel={avatarCost != null ? `${avatarCost} ${avatarCost === 1 ? 'credit' : 'credits'} per video` : undefined}
+            />
             {voicePreview.error && <p className="text-xs text-red-400 mt-1">{voicePreview.error}</p>}
           </div>
         </div>

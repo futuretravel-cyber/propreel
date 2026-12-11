@@ -21,6 +21,8 @@ import { flashheadCreditsForText, narrationSecondsForText, FLASHHEAD_MAX_SECONDS
 import { pollRenderJob, pollRerender, type RenderClip } from '../lib/renderPoll';
 import ClipReviewPanel from './ClipReviewPanel';
 import { useVoicePreview } from '../lib/useVoicePreview';
+import VoicePicker from './VoicePicker';
+import NarratorModeToggle from './NarratorModeToggle';
 import { type VoiceoverLanguageCheck } from '../lib/useVoiceoverLanguageCheck';
 import LanguageMismatchBanner from './LanguageMismatchBanner';
 import RenderProgressBar from './RenderProgressBar';
@@ -1474,49 +1476,27 @@ export function VideoTab({ sharedScript, onScriptChange, langCheck, initialImage
       {/* Narrator Voice — one row: voice dropdown (only voices that natively
           speak the selected language) with a play button beside it. */}
       <div>
-        <div className="flex items-center justify-between mb-2">
-          <div className="flex items-center gap-2">
-            <label className="label">Narrator</label>
-            <span className="badge badge-brand"><Zap className="w-3 h-3" /> 1 credit</span>
-          </div>
-          <button
-            type="button"
-            role="switch"
-            aria-checked={!noNarration}
-            aria-label="Narration on or off"
-            onClick={() => { if (!noNarration) { setNoNarration(true); voicePreview.stop(); } else { setNoNarration(false); } }}
-            className={`text-xs font-semibold px-3 py-1 rounded-full border transition ${!noNarration ? 'bg-purple-700/20 text-purple-300 border-purple-500/30' : 'bg-white/5 text-ink-300 border-transparent hover:bg-white/10'}`}
-          >
-            {noNarration ? <><VolumeX className="w-3 h-3 inline mr-1" />Narration off</> : <><Mic className="w-3 h-3 inline mr-1" />Narration on</>}
-          </button>
+        <div className="flex items-center gap-2 mb-2">
+          <label className="label mb-0">Narrator</label>
+          <span className="badge badge-brand"><Zap className="w-3 h-3" /> 1 credit</span>
         </div>
+        <NarratorModeToggle
+          on={!noNarration}
+          onChange={on => { setNoNarration(!on); if (!on) voicePreview.stop(); }}
+        />
         {noNarration ? (
           <p className="text-xs text-ink-400 bg-white/5 rounded-lg p-3">
             No voiceover. Music only. Your script and language stay put for AI Write and the AI Avatar Video tab.
           </p>
         ) : (
-          <div className="flex gap-2">
-            <select
-              className="input flex-1"
-              value={voice}
-              onChange={e => setVoice(e.target.value)}
-              aria-label="Narrator voice"
-            >
-              {languageVoices.map(v => (
-                <option key={v.id} value={v.id}>{v.label} · {NARRATION_CREDITS} {NARRATION_CREDITS === 1 ? 'credit' : 'credits'}</option>
-              ))}
-            </select>
-            <button
-              type="button"
-              onClick={() => voicePreview.play(voice, language)}
-              disabled={voicePreview.loading}
-              aria-label={voicePreview.isCurrent(voice, language) ? 'Stop voice preview' : 'Preview voice'}
-              title={voicePreview.isCurrent(voice, language) ? 'Stop' : 'Preview'}
-              className="px-3 rounded-lg bg-white/5 hover:bg-white/10 text-purple-300 disabled:opacity-60"
-            >
-              {voicePreview.loading ? <RefreshCw className="w-4 h-4 animate-spin" /> : voicePreview.isCurrent(voice, language) ? <Square className="w-4 h-4" /> : <Play className="w-4 h-4" />}
-            </button>
-          </div>
+          <VoicePicker
+            voices={languageVoices}
+            value={voice}
+            onChange={setVoice}
+            language={language}
+            preview={voicePreview}
+            costLabel={`${NARRATION_CREDITS} ${NARRATION_CREDITS === 1 ? 'credit' : 'credits'}`}
+          />
         )}
         {!noNarration && voicePreview.error && <p className="text-xs text-red-400 mt-1">{voicePreview.error}</p>}
       </div>

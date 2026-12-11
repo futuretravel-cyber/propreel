@@ -460,6 +460,22 @@
   }
 }
 
+/* Narrator picker: live equalizer bars while a sample plays. */
+.eq-bar {
+  animation: eq 0.9s ease-in-out infinite;
+  transform-origin: bottom;
+  transform: scaleY(0.35);
+}
+
+@keyframes eq {
+  0%, 100% { transform: scaleY(0.3); }
+  50% { transform: scaleY(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .eq-bar { animation: none; transform: scaleY(0.7); }
+}
+
 @keyframes fade-in {
   from { opacity: 0; }
   to { opacity: 1; }
