@@ -91,10 +91,10 @@ export default function TutorialVideoPage() {
     {
       id: 4,
       title: 'Generate AI Voiceover',
-      description: 'Let AI write a professional voiceover script or write your own. Choose from 7 different voices.',
+      description: 'Let AI write a professional voiceover script or write your own. Choose from 10 different voices.',
       icon: <FileText className="w-6 h-6" />,
       duration: '4 min',
-      detail: 'Click "Generate Script" and the AI writes narration sized to your video length. Edit it freely, then pick a voice from the dropdown.',
+      detail: 'Click "Generate Script" and the AI writes narration sized to your video length. Edit it freely, then pick a voice from the cards — press play on any card to hear a sample first.',
     },
     {
       id: 5,

@@ -1473,8 +1473,8 @@ export function VideoTab({ sharedScript, onScriptChange, langCheck, initialImage
         ) : null}
       </div>
 
-      {/* Narrator Voice — one row: voice dropdown (only voices that natively
-          speak the selected language) with a play button beside it. */}
+      {/* Narrator Voice — on/off tiles, then voice cards (only voices that
+          natively speak the selected language), each with its own sample. */}
       <div>
         <div className="flex items-center gap-2 mb-2">
           <label className="label mb-0">Narrator</label>

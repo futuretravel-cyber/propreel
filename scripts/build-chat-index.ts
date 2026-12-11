@@ -592,7 +592,7 @@ chunks.push({
   href: '/dashboard/video',
   title: 'Voiceover step (step 5): the script, the word budget and AI Write',
   text: clean(
-    `Voiceover step (Video Generator step 5) — the script. Narration is optional: the Narrator toggle at the top switches it off and the reel renders with music only, and your script and language stay in place for AI Write and the AI Avatar tab. ` +
+    `Voiceover step (Video Generator step 5) — the script. Narration is optional: the Narrator choice offers two tiles, AI narrator and Music only; pick Music only and the reel renders with music only, and your script and language stay in place for AI Write and the AI Avatar tab. ` +
       `The script box carries a live word budget sized to the video's duration at roughly ${NARRATION_WORDS_PER_SEC} words per second — ${wordBudget}. The counter under the box says how many words are left and turns amber in the last 12 words and red once you are over. Going over never cuts your narration: the clip plays it in full and the final frame holds for a few seconds so the voiceover can finish, but trimming to the number the counter names gives a clean ending. ` +
       `AI Write drafts the script from your Listing details and the photos you uploaded, sized to the duration you picked. It costs ${scriptPrices} credits (1 per 30 seconds, capped at 6) and asks you to confirm the price before it runs. Clear empties the box.`
   ),
@@ -603,7 +603,7 @@ chunks.push({
   href: '/dashboard/video',
   title: 'Voiceover step: choosing the language and narrator voice, and the mismatch warning',
   text: clean(
-    `Voiceover step (step 5) — language and voice. Choose the Voiceover Language first: the Narrator list underneath only ever offers voices that natively speak that language, and changing the language re-picks the first voice for it. Each narrated render is charged ${NARRATION_CREDITS} credit for the narration, shown on the badge beside the Narrator label. The play button beside the list speaks a short sample in the chosen voice and language, and previewing is free. ` +
+    `Voiceover step (step 5) — language and voice. Choose the Voiceover Language first: the voice cards underneath only ever offer voices that natively speak that language, and changing the language re-picks the first voice for it. Each narrated render is charged ${NARRATION_CREDITS} credit for the narration, shown on the badge beside the Narrator label. Each card carries a play button that speaks a short sample in that voice and language, and previewing is free. ` +
       `As you type, the step checks whether the script is written in the selected language. On a mismatch it shows a banner offering to translate the script into that language — the banner states the price before you accept — or to keep it as is. Nothing renders while the mismatch is unresolved, because a voice cannot read a language it does not speak and the narration would come out mangled. If the narration runs longer than the tier's duration, the step also warns how many seconds the last frame will hold. ` +
       `The script, language and voice are shared with the AI Avatar Video tab, so what you choose here is what the avatar speaks.`
   ),
