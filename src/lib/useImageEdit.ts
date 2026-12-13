@@ -14,7 +14,7 @@ type Stage = 'idle' | 'uploading' | 'deducting' | 'rendering' | 'done';
 /**
  * Shared pipeline for all four image tools (Photo Editor, Staging, Removal,
  * Twilight): S3 upload → 2-credit atomic deduction → Modal /edit_image →
- * result URL. Failed renders refund the 2 credits automatically.
+ * result URL. Failed renders refund the credit automatically.
  */
 export function useImageEdit() {
   const { refundCredits, user, refresh } = useCredit() as any;
@@ -63,7 +63,7 @@ export function useImageEdit() {
       return null;
     }
 
-    // 2) Pay at mint: ?action=job_token charges the 2 credits server-side
+    // 2) Pay at mint: ?action=job_token charges the credit server-side
     //    (price lives in lib/renderPricing) and returns the single-use token
     //    the worker demands before it starts an edit job.
     setStage('deducting');
@@ -113,7 +113,7 @@ export function useImageEdit() {
     } catch (e: any) {
       // Failed renders auto-refund (spec: refund within 60s)
       await refundCredits('edit').catch(() => {});
-      setError(e.message || 'Render failed — your 2 credits were refunded');
+      setError(e.message || 'Render failed — your credit was refunded');
       setStage('idle');
       return null;
     }

@@ -4273,6 +4273,15 @@ def _gpt_flare_edit(image_url: str, prompt: str, quality: str = "high") -> bytes
             # the quality validated on fal.ai. Explicit so a future fal default
             # change cannot silently alter cost or latency.
             "quality": quality,
+            # Pinned output size (2026-12-13): the endpoint bills an edit per
+            # OUTPUT pixel, so `auto` followed a big upload up to 3840x2160
+            # ($0.1001 = ~R1.66) — more than the whole 1-credit price. Every
+            # editor already returns the 1920x1080 frame via _fit_image_bytes,
+            # so asking for it here fixes the cost at the 1920x1080 row
+            # ($0.0396 = ~R0.66) with no visible change; the fit then passes
+            # the frame through untouched. fal needs both edges a multiple of
+            # 16 and generates 1920x1072, billed as the 1920x1080 row.
+            "image_size": {"width": EDIT_OUTPUT_WIDTH, "height": EDIT_OUTPUT_HEIGHT},
             # jpeg is ~10x smaller than the png default; _fit_image_bytes
             # re-encodes to jpeg anyway, so nothing is lost.
             "output_format": "jpeg",

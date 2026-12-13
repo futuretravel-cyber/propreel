@@ -124,12 +124,22 @@ The billing is flat but cost is per-second (fal $0.005/s + Narakeet $0.0033/s). 
 
 ### Image editing (priced server-side by preset)
 
+**Repriced 2026-12-13: every presets edit is 1 credit (R1.50), and the
+flare call now pins `image_size` to 1920×1080 (see below), so cost is
+fixed at one row instead of 0.60–1.66.**
+
 | Path | fal calls | Price (R) | Cost (R) | Profit (R) | Margin |
 |---|---|---:|---:|---:|---:|
-| Photo-editor / twilight / HDR presets (Kontext) | 1× Kontext | 2 | 0.66 | 1.34 | 67% |
-| Virtual staging, preset (2-stage clear + furnish) | 2× Kontext | 4 | 1.32 | 2.68 | 67% |
-| Brush-mask staging (Fill Pro) | 1× Fill @3MP | 4 | 2.48 | 1.52 | 38% |
-| Furniture Removal (gpt-image-2.5 flare @high, `image_size: auto`) | 1× flare | 2 | 0.66–1.66 | 0.34–1.34 | **17%–67%** |
+| Photo-editor / twilight / HDR presets (flare @high, 1920×1080) | 1× flare | 1.50 | ~0.79 | ~0.71 | ~47% |
+| Virtual staging, preset (flare @high, 1920×1080) | 1× flare | 1.50 | ~0.79 | ~0.71 | ~47% |
+| Brush-mask staging (Fill Pro) | 1× Fill @1MP | 2.48 | **loss at 1 ⚡** | — |
+| Furniture Removal (flare @high, 1920×1080) | 1× flare | 1.50 | ~0.79 | ~0.71 | ~47% |
+
+Cost = 1920×1080 high row $0.0396 (R0.66) + reference-image input ~$0.008
+(R0.13) + ~R0.05 of prompt text, so ~R0.79 per edit. Plan credits sell at
+R1.04–1.17, so the same edit runs at 24–32% on a plan credit — under the
+40% floor. If that needs fixing, lower `quality` to medium (R0.17–0.43) or
+price plan-only edits at 2 ⚡. Do not raise the R1.50 top-up rate.
 
 #### Furniture Removal moved to gpt-image-2.5 (2026-10-15)
 
@@ -155,19 +165,14 @@ from fal 15 Oct 2026; FX $1 = R16.55, price 2 ⚡ = R2.00):
 Prompt text is on top: the removal prompt + its "Avoid:" negative is
 ~600 tokens ≈ $0.003 ≈ **R0.05**.
 
-`image_size: auto` derives the output from the source photo, so a large
-upload can land on the 4K row. Levers, best first:
+`image_size` now arrives pinned as `{width: 1920, height: 1080}` (shipped
+2026-12-13), so a render always lands on the 1920×1080 row and never on
+the 4K row below. fal generates 1920×1072 (edges must be multiples of 16)
+and bills the 1920×1080 row.
 
-1. Pin `image_size` to the source aspect at ≤1920 long side — that is
-   already the canvas `_fit_image_bytes` produces, so no visible loss, and
-   it caps COGS at ≈ R0.66–0.87 (57–70%). Only do this once a render has
-   been observed: fal's resize behaviour on a non-canonical size is
-   unverified here.
-2. Drop `quality` to `medium`: $0.0103–0.0260 = R0.17–0.43 at EVERY size
-   (78–91%), at an unknown fidelity cost.
-
-Until one of those lands, treat 2 ⚡ as **17%–67%**. Do not drop to 1 ⚡:
-at 4K a single render is already R1.66 of a R2.00 price.
+The rows below stay as the reference for what `auto` used to cost. The
+2026-12-13 change also cut the price from 2 ⚡ to 1 ⚡, which only works
+because of the pin.
 
 ### BUDGET tier (added 2026-10-20) — gentle Hailuo-02 motion
 

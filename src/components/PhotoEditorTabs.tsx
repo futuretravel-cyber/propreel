@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { ROOM_TYPES } from '../lib/constants';
+import { IMAGE_EDIT_CREDITS, STAGING_EDIT_CREDITS } from '../../lib/renderPricing';
 import { IMAGE_PRESETS } from '../lib/imagePrompts';
 import { ImageWorkbench } from './ui';
 import { Sofa, Trash2, Zap, Camera, Moon as MoonIcon } from 'lucide-react';
@@ -19,7 +20,7 @@ export function PhotoEditorTab() {
       <div className="bg-purple-950/30 border border-purple-500/20 rounded-lg p-3">
         <p className="text-xs text-purple-200 flex items-center gap-2">
           <Zap className="w-3 h-3" />
-          Each image render costs 2 credits
+          Each image render costs {IMAGE_EDIT_CREDITS} credit
         </p>
       </div>
       {/* Upload first — the drop zone sits at the top of the workflow */}
@@ -29,7 +30,7 @@ export function PhotoEditorTab() {
         strength={strength}
         guidanceScale={guidance}
         customPrompt={customPrompt.trim() ? customPrompt : undefined}
-        ctaLabel={`Enhance (2 credits)`}
+        ctaLabel={`Enhance (${IMAGE_EDIT_CREDITS} credit)`}
         emptyHint="JPEG, PNG, WEBP up to 25MB"
       />
       <div>
@@ -82,7 +83,7 @@ export function StagingTab() {
       <div className="bg-purple-950/30 border border-purple-500/20 rounded-lg p-3">
         <p className="text-xs text-purple-200 flex items-center gap-2">
           <Zap className="w-3 h-3" />
-          ⚡2 Virtual Staging — 2 credits per render
+          ⚡{STAGING_EDIT_CREDITS} Virtual Staging — {STAGING_EDIT_CREDITS} credit per render
         </p>
       </div>
       {/* Upload first — the drop zone sits at the top of the workflow */}
@@ -91,7 +92,7 @@ export function StagingTab() {
         draftSlot="staging"
         strength={selectedPreset?.strength.default}
         guidanceScale={selectedPreset?.guidanceScale.default}
-        ctaLabel="Stage Room (2 credits)"
+        ctaLabel={`Stage Room (${STAGING_EDIT_CREDITS} credit)`}
         emptyHint="Upload an empty room photo — JPEG/PNG/WEBP up to 25MB"
       />
       <div>
@@ -137,7 +138,7 @@ export function RemovalTab() {
       <div className="bg-purple-950/30 border border-purple-500/20 rounded-lg p-3">
         <p className="text-xs text-purple-200 flex items-center gap-2">
           <Zap className="w-3 h-3" />
-          Furniture Removal costs 2 credits per render
+          Furniture Removal costs {IMAGE_EDIT_CREDITS} credit per render
         </p>
       </div>
       {/* Upload first — the drop zone sits at the top of the workflow */}
@@ -146,7 +147,7 @@ export function RemovalTab() {
         draftSlot="removal"
         strength={selectedPreset?.strength.default}
         guidanceScale={selectedPreset?.guidanceScale.default}
-        ctaLabel="Remove (2 credits)"
+        ctaLabel={`Remove (${IMAGE_EDIT_CREDITS} credit)`}
         emptyHint="Upload a photo with furniture or clutter to remove"
       />
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -179,7 +180,7 @@ export function TwilightTab() {
       <div className="bg-purple-950/30 border border-purple-500/20 rounded-lg p-3">
         <p className="text-xs text-purple-200 flex items-center gap-2">
           <Zap className="w-3 h-3" />
-          Each image render costs 2 credits
+          Each image render costs {IMAGE_EDIT_CREDITS} credit
         </p>
       </div>
       {/* Upload first — the drop zone sits at the top of the workflow */}
@@ -188,7 +189,7 @@ export function TwilightTab() {
         draftSlot="twilight"
         strength={selectedPreset?.strength.default}
         guidanceScale={selectedPreset?.guidanceScale.default}
-        ctaLabel="Convert to Twilight (2 credits)"
+        ctaLabel={`Convert to Twilight (${IMAGE_EDIT_CREDITS} credit)`}
         emptyHint="Upload a daytime exterior photo — best results on clear shots of the full property"
       />
       <div>

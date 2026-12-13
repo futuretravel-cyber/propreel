@@ -30,7 +30,7 @@ export const FAQS: FaqItem[] = [
   {
     category: 'Getting started',
     q: 'How do credits work?',
-    a: `Every action in PropReel uses credits: AI photo edits (including staging) cost 2 credits, video tiers cost ${tierCreditSpan} credits depending on tier (${tierCreditRanges}), a property description is 1 credit, a social post is 2 credits, and AI Avatar videos are billed at 2 credits per 10 seconds of narration (90-second cap). You get ${SIGNUP_BONUS} free credits on signup — enough for one Essential 30-second reel (${essential30} credits). Credits are listed at R${CREDIT_PACK_RAND.toFixed(2)} each, so a balance always shows its rand value.`,
+    a: `Every action in PropReel uses credits: AI photo edits (including staging) cost 1 credit, video tiers cost ${tierCreditSpan} credits depending on tier (${tierCreditRanges}), a property description is 1 credit, a social post is 2 credits, and AI Avatar videos are billed at 2 credits per 10 seconds of narration (90-second cap). You get ${SIGNUP_BONUS} free credits on signup — enough for one Essential 30-second reel (${essential30} credits). Credits are listed at R${CREDIT_PACK_RAND.toFixed(2)} each, so a balance always shows its rand value.`,
   },
   {
     category: 'Getting started',
@@ -80,7 +80,7 @@ export const FAQS: FaqItem[] = [
   {
     category: 'Tools',
     q: 'What is the AI Photo Editor?',
-    a: 'It enhances listing photos in one click: sky replacement, lawn greening, decluttering, twilight conversion and virtual staging across eight furniture styles. Every edit costs 2 credits, and you can compare before and after side by side before downloading.',
+    a: 'It enhances listing photos in one click: sky replacement, lawn greening, decluttering, twilight conversion and virtual staging across eight furniture styles. Every edit costs 1 credit, and you can compare before and after side by side before downloading.',
   },
   {
     category: 'Account & agency',

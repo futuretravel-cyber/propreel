@@ -111,7 +111,7 @@ export async function falEditImage(params: FalEditParams, jobToken?: Record<stri
       };
     }
     if (job.status === 'failed') {
-      throw new Error(job.error || 'Image edit failed — your 2 credits were refunded');
+      throw new Error(job.error || 'Image edit failed — your credit was refunded');
     }
     // queued | processing → keep polling
   }

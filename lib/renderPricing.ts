@@ -136,19 +136,25 @@ export function scriptCreditsForDuration(duration: number | null | undefined): n
   // the cost of an Essential 30s render without a deliberate pricing bump.
   return Math.min(6, Math.ceil(s / 30) * SCRIPT_CREDITS_PER_30S);
 }
-/** Preset image edit (gpt-image-2.5 flare whole-image pass) — fixed price. */
-export const IMAGE_EDIT_CREDITS = 2;
+/** Preset image edit (gpt-image-2.5 flare whole-image pass) — fixed price.
+ *  Cut from 2 to 1 credit on 2026-12-13, together with the pinned 1920x1080
+ *  output size in `_gpt_flare_edit` (modal/app_propreel_minimax.py): the pin
+ *  holds the fal cost at the 1920x1080 row (~R0.66) instead of letting a 4K
+ *  upload reach ~R1.66, so 1 credit (R1.50) still keeps a wide margin while
+ *  an agent pays half as much for a 20-photo listing. */
+export const IMAGE_EDIT_CREDITS = 1;
 /** Staging presets price at the same base rate as every other edit since
  *  2026-10-16: all categories run the same whole-image gpt-image-2.5/flare
  *  call, so the old 4-credit Fill-Pro-era premium no longer applies. The
  *  separate constant stays so a future cost-based re-split only edits here
- *  (the mint still decides by presetId via isStagingPreset). */
-export const STAGING_EDIT_CREDITS = 2;
-/** Preset ids priced at the 4-credit staging rate. Only the staging presets
- *  belong here — they run the gpt-image-2.5 whole-image path (kept in sync
- *  with modal/image_prompts.py categories). Removal presets run the same
- *  engine at the base 2-credit edit, so they are NOT listed; every other
- *  preset still prices at the base edit too. */
+ *  (the mint still decides by presetId via isStagingPreset).
+ *  Priced at the same 1 credit as every other edit since 2026-12-13. */
+export const STAGING_EDIT_CREDITS = 1;
+/** Preset ids priced at the staging rate. Only the staging presets belong
+ *  here — they run the gpt-image-2.5 whole-image path (kept in sync with
+ *  modal/image_prompts.py categories). Removal presets run the same engine at
+ *  the base edit rate, so they are NOT listed; every other preset still
+ *  prices at the base edit too. */
 export const STAGING_PRESET_IDS = [
   'luxury_modern', 'scandinavian_minimal', 'contemporary_dark', 'coastal_relaxed',
   'family_comfortable', 'luxury_bedroom', 'home_office', 'industrial_loft',

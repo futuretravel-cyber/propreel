@@ -122,7 +122,7 @@ function enginePhase() {
   }
   check('description scope == 1 credit (server-priced)', jobCredits('description') === DESCRIPTION_CREDITS && DESCRIPTION_CREDITS === 1);
   check('social_post scope == 2 credits (server-priced)', jobCredits('social_post') === SOCIAL_POST_CREDITS && SOCIAL_POST_CREDITS === 2);
-  check('plain preset edit == 2', jobCredits('edit', { presetId: 'sky_fix' }) === IMAGE_EDIT_CREDITS);
+  check(`plain preset edit == ${IMAGE_EDIT_CREDITS}`, jobCredits('edit', { presetId: 'sky_fix' }) === IMAGE_EDIT_CREDITS);
   for (const id of STAGING_PRESET_IDS) check(`staging preset ${id} == ${STAGING_EDIT_CREDITS}`, jobCredits('edit', { presetId: id }) === STAGING_EDIT_CREDITS);
   check('edit unknown preset falls back to base rate', jobCredits('edit', { presetId: 'not_a_preset' }) === IMAGE_EDIT_CREDITS);
   // FlashHead: per-10s blocks at 2.4 words/s, hard 90s cap (≈216 words)

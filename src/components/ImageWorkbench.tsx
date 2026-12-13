@@ -42,7 +42,7 @@ interface ImageWorkbenchProps {
 
 /**
  * Upload → render → before/after workbench shared by all four image tools.
- * Renders via Modal (openai/gpt-image-2.5/flare/edit) and deducts 2 credits
+ * Renders via Modal (openai/gpt-image-2.5/flare/edit) and deducts 1 credit
  * (every category — staging included — prices at the base edit rate).
  */
 export default function ImageWorkbench({ presetId, draftSlot, strength, guidanceScale, customPrompt, ctaLabel, emptyHint, accept = 'image/*' }: ImageWorkbenchProps) {

@@ -581,7 +581,7 @@ export default function EnhancedBilling() {
             <div className="mt-4 p-3 bg-purple-950/30 border border-purple-500/20 rounded-lg">
               <p className="text-xs text-purple-300 flex items-center gap-2">
                 <Sparkles className="w-3 h-3" />
-                Each AI photo edit costs 2 credits.
+                Each AI photo edit costs 1 credit.
               </p>
             </div>
           </div>

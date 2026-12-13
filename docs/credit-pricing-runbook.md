@@ -124,8 +124,14 @@ fallback constant only.
 
 | Path | Price |
 |---|---:|
-| Plain presets (photo editor, removal/erase, twilight, sky, HDR tone-map) | 2 ⚡ |
-| Virtual Staging presets (gpt-image-2.5 whole-photo pass: `luxury_modern`, `scandinavian_minimal`, `contemporary_dark`, `coastal_relaxed`, `family_comfortable`, `luxury_bedroom`, `home_office`, `industrial_loft`) | 2 ⚡ (repriced from 4 on 2026-10-16 — same whole-image flare pass as every other edit) |
+| Plain presets (photo editor, removal/erase, twilight, sky, HDR tone-map) | 1 ⚡ (from 2 on 2026-12-13) |
+| Virtual Staging presets (gpt-image-2.5 whole-photo pass: `luxury_modern`, `scandinavian_minimal`, `contemporary_dark`, `coastal_relaxed`, `family_comfortable`, `luxury_bedroom`, `home_office`, `industrial_loft`) | 1 ⚡ (4 → 2 on 2026-10-16, 2 → 1 on 2026-12-13) |
+
+The 2026-12-13 cut to 1 ⚡ came with a pinned `image_size` of 1920×1080 in
+`_gpt_flare_edit` (`modal/app_propreel_minimax.py`). Before that the size
+followed the upload (`auto`), so a 4K source cost ~R1.66 — more than the
+whole 1-credit price. The pin holds cost at ~R0.79 (≈47% at the R1.50
+top-up rate, 24–32% on a plan credit).
 
 ## Refund semantics — the three rules
 

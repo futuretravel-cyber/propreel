@@ -70,7 +70,7 @@ export default function OnboardingTutorial({ onComplete }: { onComplete?: () => 
     {
       id: 'photo',
       title: 'AI Photo Editor',
-      description: 'Upload a photo, pick a preset (day-to-dusk, sky fix, declutter…), and let AI enhance it — 2 credits per render.',
+      description: 'Upload a photo, pick a preset (day-to-dusk, sky fix, declutter…), and let AI enhance it — 1 credit per render.',
       icon: Camera,
       action: '/dashboard/photo-editor',
     },

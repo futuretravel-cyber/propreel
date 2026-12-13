@@ -23,7 +23,7 @@ import { useStudioDraft, studioDraftKey } from './lib/studioDrafts';
 import { formatZar, formatDate, creditValueZar, zarComma, zarCommaCompact } from './lib/utils';
 import { useApprovedReviews } from './lib/useReviews';
 import { useActivity } from './lib/useActivity';
-import { CREDIT_PACK_RAND, BLACK_FRIDAY_BONUS_RATE, BLACK_FRIDAY_PACK_CREDITS, IMAGE_EDIT_CREDITS, STAGING_EDIT_CREDITS, DESCRIPTION_CREDITS, SOCIAL_POST_CREDITS, SOCIAL_PACK_CREDITS, FLASHHEAD_CREDITS_PER_10S, SCRIPT_CREDITS_PER_30S, TRANSLATE_CREDITS, NARRATION_CREDITS } from '../lib/renderPricing';
+import { CREDIT_PACK_RAND, BLACK_FRIDAY_BONUS_RATE, BLACK_FRIDAY_PACK_CREDITS, IMAGE_EDIT_CREDITS, STAGING_EDIT_CREDITS, DESCRIPTION_CREDITS, SOCIAL_POST_CREDITS, SOCIAL_PACK_CREDITS } from '../lib/renderPricing';
 import { TIERS } from '../lib/videoTiers';
 import { useVoiceoverLanguageCheck } from './lib/useVoiceoverLanguageCheck';
 import { takeVideoRender } from './lib/videoPrefill';
@@ -228,10 +228,6 @@ const PRODUCT_PRICES: [string, number, string][] = [
   ['Property Description', DESCRIPTION_CREDITS, 'per description'],
   ['Social Media Post', SOCIAL_POST_CREDITS, 'per post'],
   ['Social Media Pack', SOCIAL_PACK_CREDITS, 'all 7 platforms'],
-  ['AI Avatar video', FLASHHEAD_CREDITS_PER_10S, 'per 10 seconds of narration'],
-  ['Voiceover script', SCRIPT_CREDITS_PER_30S, 'per 30 seconds of video'],
-  ['Script translate', TRANSLATE_CREDITS, 'per rewrite'],
-  ['Narration on a video', NARRATION_CREDITS, 'per narrated render'],
 ];
 
 const PRICE_BUDGET_MIN = Math.min(
@@ -454,7 +450,7 @@ function AboutPage() {
           <ul className="mt-6 space-y-4 text-ink-400 leading-relaxed">
             <li><span className="font-semibold text-white">AI property videos.</span> Social, Cinematic and Premium tiers animate listing photos with AI motion at 512p, 768p and 1080p.</li>
             <li><span className="font-semibold text-white">AI avatar videos.</span> An AI presenter narrates a listing, billed at 2 credits per 10 seconds of narration.</li>
-            <li><span className="font-semibold text-white">AI photo editing and virtual staging.</span> Each edit or staged photo costs 2 credits.</li>
+            <li><span className="font-semibold text-white">AI photo editing and virtual staging.</span> Each edit or staged photo costs {IMAGE_EDIT_CREDITS} credit.</li>
             <li><span className="font-semibold text-white">AI listing descriptions and social posts.</span> A description costs 1 credit and a social post costs 2 credits.</li>
           </ul>
 
@@ -881,6 +877,20 @@ function PhotoEditorServicePage() {
               <p className="mt-4 text-ink-400 leading-relaxed text-center">
                 A property reel generated from listing photos, shown here from before to after.
               </p>
+              {/* Same tier table as the pricing page, read from lib/videoTiers so
+                  the reel prices cannot drift from what the server charges. */}
+              <div className="mt-6 max-w-3xl mx-auto bg-ink-800/50 border border-white/10 rounded-xl divide-y divide-white/5">
+                {TIERS.map((tier) => (
+                  <div key={tier.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-3">
+                    <span className="text-sm font-semibold text-white">{tier.label}</span>
+                    <span className="text-sm text-ink-200 text-right">
+                      {tier.configurations.map((c) =>
+                        `${c.duration}s: ${c.credits} credits (${formatZar(c.credits * CREDIT_PACK_RAND)})${tier.id === 'BUDGET' ? ` at ${c.resolution}` : ''}`
+                      ).join(' · ')}
+                    </span>
+                  </div>
+                ))}
+              </div>
               <h3 className="mt-12 text-xl font-bold text-white text-center">Before</h3>
               <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                 {[1, 2, 3, 4, 5, 6].map((n) => (
