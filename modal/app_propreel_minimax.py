@@ -62,8 +62,9 @@ from fastapi.middleware.cors import CORSMiddleware
 # allow_origins=["*"] invited ANY site to fire calls with a stolen token and
 # was an invalid combination with allow_credentials=True per the CORS spec.
 _ALLOWED_ORIGINS = [
-    "https://www.propreel.co.za",
+    "https://www.propreel.co.za",       # SA site (canonical)
     "https://propreel.co.za",
+    "https://propreel.net",             # international site (canonical)
     "https://propreel-xi.vercel.app",   # canonical Vercel production alias
     "http://localhost:3000",            # vite dev (npm run dev, strictPort 3000)
     "http://127.0.0.1:3000",
