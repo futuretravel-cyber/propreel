@@ -10,6 +10,17 @@ import { Check, ArrowRight, ArrowLeft, Building2, User, Mail, RefreshCw, AlertTr
 
 type Step = 'plan' | 'details' | 'payment' | 'confirm';
 
+function GoogleGIcon() {
+  return (
+    <svg className="w-4 h-4" viewBox="0 0 24 24" aria-hidden="true">
+      <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92a5.06 5.06 0 0 1-2.2 3.32v2.77h3.57c2.08-1.92 3.27-4.74 3.27-8.1z" />
+      <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84A11 11 0 0 0 12 23z" />
+      <path fill="#FBBC05" d="M5.84 14.1a6.6 6.6 0 0 1 0-4.2V7.06H2.18a11 11 0 0 0 0 9.88l3.66-2.84z" />
+      <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15A11 11 0 0 0 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z" />
+    </svg>
+  );
+}
+
 // Shape of GET /api/users?action=signup_invite&email=… — what the invited
 // signup banner shows about the agency they're joining.
 interface AgencyInviteInfo {
@@ -127,6 +138,11 @@ export default function SignupPage() {
         return;
       }
       setError('');
+      // Picking a plan and pressing Continue is a subscription intent. Without
+      // this, the details step's "Subscribe now" box started unticked, and the
+      // Google button — which has no box to tick — sent the visitor to a free
+      // dashboard with the chosen plan dropped.
+      setSubscribeNow(true);
       setStep('details');
     }
   };
@@ -476,6 +492,40 @@ export default function SignupPage() {
                 <button type="button" onClick={() => setStep('plan')} className="btn btn-secondary"><ArrowLeft className="w-4 h-4" /> Back</button>
                 <button type="submit" disabled={loading || !altchaPayload || (invited && !!inviteLoadError)} className="btn btn-primary flex-1">{loading ? 'Creating account...' : invited ? 'Create account & join agency' : subscribeSelected ? 'Continue to Payment' : 'Create free account'}</button>
               </div>
+
+              {/* Google sign-up: same first-party OAuth flow as /login. The
+                  callback signs the visitor in, and this page's effect above
+                  sends them to the plan checkout or the dashboard. Hidden for
+                  agency invites — those must attach the invited email. */}
+              {!invited && (
+                <>
+                  <div className="flex items-center gap-3 my-1">
+                    <div className="h-px flex-1 bg-white/10" />
+                    <span className="text-xs text-ink-500">or</span>
+                    <div className="h-px flex-1 bg-white/10" />
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      import('../lib/postAuth').then(({ setPostAuthRedirect }) => setPostAuthRedirect(postAuthUrl));
+                      // Carry plan, cycle and referral into the OAuth state. The
+                      // server keeps them on the landing URL and records the
+                      // referral, so the visitor comes back to this plan's
+                      // payment page instead of a free dashboard.
+                      const q = new URLSearchParams({ redirect: postAuthUrl });
+                      if (subscribeSelected) {
+                        q.set('plan', selectedPlan);
+                        q.set('cycle', cycle);
+                      }
+                      if (referralCode) q.set('ref', referralCode);
+                      window.location.href = `/api/users?action=auth_google_start&${q.toString()}`;
+                    }}
+                    className="btn w-full text-sm justify-center gap-2 bg-white text-gray-900 hover:bg-gray-100 font-medium border-0"
+                  >
+                    <GoogleGIcon /> Continue with Google
+                  </button>
+                </>
+              )}
             </form>
 
             <div className="mt-4 text-center">

@@ -832,7 +832,24 @@ export async function authRoutes(req: VercelRequest, res: VercelResponse, action
         return res.status(503).send(googleConfigError());
       }
       const redirect = String(req.query.redirect || '/dashboard');
-      const safe = redirect.startsWith('/') && !redirect.startsWith('//') ? redirect : '/dashboard';
+      let safe = redirect.startsWith('/') && !redirect.startsWith('//') ? redirect : '/dashboard';
+      // Plan intent + referral ride along in the state (the part after the
+      // nonce), so the callback lands the visitor on the chosen plan's payment
+      // page and can record the referral. Both are validated here: an unknown
+      // plan id is dropped, and the referral is only ever a short string.
+      {
+        const PLAN_IDS = ['STARTER', 'PROFESSIONAL', 'PREMIUM', 'AGENCY'];
+        const planParam = String(req.query.plan || '').toUpperCase();
+        const cycleParam = String(req.query.cycle || '').toUpperCase() === 'ANNUAL' ? 'ANNUAL' : 'MONTHLY';
+        const refParam = String(req.query.ref || '').trim().slice(0, 200);
+        const destUrl = new URL(safe, 'https://propreel.co.za');
+        if (PLAN_IDS.includes(planParam)) {
+          if (!destUrl.searchParams.get('plan')) destUrl.searchParams.set('plan', planParam);
+          if (!destUrl.searchParams.get('cycle')) destUrl.searchParams.set('cycle', cycleParam);
+        }
+        if (refParam && !destUrl.searchParams.get('ref')) destUrl.searchParams.set('ref', refParam);
+        safe = `${destUrl.pathname}${destUrl.search}`;
+      }
       // CSRF guard: bind a one-time nonce into both the state param and an
       // HttpOnly cookie; the callback rejects any state whose nonce mismatches.
       const nonce = randomToken();
@@ -936,6 +953,15 @@ export async function authRoutes(req: VercelRequest, res: VercelResponse, action
         if (existing && !existing.emailVerified) {
           await updateUser(existing.id, { emailVerified: true } as any);
           user = { ...existing, emailVerified: true };
+        }
+        // 3a) Referral carried through the OAuth state: stored on a NEW account
+        //     so the referrer is paid on this account's first purchase, exactly
+        //     as the email signup path stores it.
+        if (!existing) {
+          const ref = new URL(dest, 'https://propreel.co.za').searchParams.get('ref');
+          if (ref) {
+            await updateUser(user.id, { pendingReferralCode: String(ref).slice(0, 200) } as any).catch(() => {});
+          }
         }
 
         // 3b) Expired temporary account → send back to login with a clear reason
