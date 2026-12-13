@@ -23,7 +23,8 @@ import { useStudioDraft, studioDraftKey } from './lib/studioDrafts';
 import { formatZar, formatDate, creditValueZar, zarComma, zarCommaCompact } from './lib/utils';
 import { useApprovedReviews } from './lib/useReviews';
 import { useActivity } from './lib/useActivity';
-import { CREDIT_PACK_RAND } from '../lib/renderPricing';
+import { CREDIT_PACK_RAND, BLACK_FRIDAY_BONUS_RATE, BLACK_FRIDAY_PACK_CREDITS, IMAGE_EDIT_CREDITS, STAGING_EDIT_CREDITS, DESCRIPTION_CREDITS, SOCIAL_POST_CREDITS, SOCIAL_PACK_CREDITS, FLASHHEAD_CREDITS_PER_10S, SCRIPT_CREDITS_PER_30S, TRANSLATE_CREDITS, NARRATION_CREDITS } from '../lib/renderPricing';
+import { TIERS } from '../lib/videoTiers';
 import { useVoiceoverLanguageCheck } from './lib/useVoiceoverLanguageCheck';
 import { takeVideoRender } from './lib/videoPrefill';
 import { Video, Sofa, Trash2, Share2, LayoutDashboard, List, BarChart3, CreditCard, Building2, Settings, Shield, Star, Check, X, Menu, LogOut, Zap, Crown, Sparkles, Loader2, Clock, AlertCircle, AlertTriangle, RefreshCw, Mail, MapPin, ChevronDown, Camera, Palette, Moon as MoonIcon, Bell, FileText, XCircle, User, Keyboard, HelpCircle, FolderOpen, GraduationCap, PiggyBank, Facebook, Twitter, Youtube, Instagram, Linkedin, MessageCircle, Music2 } from 'lucide-react';
@@ -216,6 +217,39 @@ export { KeyboardShortcutsModal, Tooltip };
 // PUBLIC PAGES
 // ═══════════════════════════════════════════════════════════════════════════
 
+// Per-product price list on the pricing page: { name, credits, note }. The
+// credit counts come from lib/renderPricing, so the list can never disagree
+// with what the server charges.
+const PRODUCT_PRICES: [string, number, string][] = [
+  ['AI Photo Editor', IMAGE_EDIT_CREDITS, 'per photo'],
+  ['Virtual Staging', STAGING_EDIT_CREDITS, 'per photo'],
+  ['Furniture Removal', IMAGE_EDIT_CREDITS, 'per photo'],
+  ['Twilight Photography', IMAGE_EDIT_CREDITS, 'per photo'],
+  ['Property Description', DESCRIPTION_CREDITS, 'per description'],
+  ['Social Media Post', SOCIAL_POST_CREDITS, 'per post'],
+  ['Social Media Pack', SOCIAL_PACK_CREDITS, 'all 7 platforms'],
+  ['AI Avatar video', FLASHHEAD_CREDITS_PER_10S, 'per 10 seconds of narration'],
+  ['Voiceover script', SCRIPT_CREDITS_PER_30S, 'per 30 seconds of video'],
+  ['Script translate', TRANSLATE_CREDITS, 'per rewrite'],
+  ['Narration on a video', NARRATION_CREDITS, 'per narrated render'],
+];
+
+const PRICE_BUDGET_MIN = Math.min(
+  ...(TIERS.find((t) => t.id === 'BUDGET')?.configurations ?? []).map((c) => c.credits),
+);
+const PRICE_VIDEO_MIN = Math.min(
+  ...TIERS.filter((t) => t.id !== 'BUDGET').flatMap((t) => t.configurations.map((c) => c.credits)),
+);
+
+/** Credit cost as cash, e.g. "2 credits (R 3,00) — per photo". */
+function FeaturePrice({ credits, note, prefix }: { credits: number; note?: string; prefix?: string }) {
+  return (
+    <p className="mt-2 text-center text-sm font-semibold text-purple-300">
+      {prefix ? `${prefix} ` : ''}{credits} {credits === 1 ? 'credit' : 'credits'} ({formatZar(credits * CREDIT_PACK_RAND)}){note ? ` — ${note}` : ''}
+    </p>
+  );
+}
+
 function PricingPage() {
   const [annual, setAnnual] = useState(false);
   // Signed-in visitors (e.g. Billing → "Choose a Plan") go straight to this
@@ -246,6 +280,10 @@ function PricingPage() {
             <div className="mt-8 inline-flex items-center gap-3 bg-ink-900 border border-white/10 rounded-full p-1">
               <button onClick={() => { track('pricing_toggle', { to: 'monthly' }); setAnnual(false); }} className={`px-5 py-2 rounded-full text-sm font-semibold transition ${!annual ? 'bg-purple-700 text-white' : 'text-ink-400 hover:text-white'}`}>Monthly</button>
               <button onClick={() => { track('pricing_toggle', { to: 'annual' }); setAnnual(true); }} className={`px-5 py-2 rounded-full text-sm font-semibold transition ${annual ? 'bg-purple-700 text-white' : 'text-ink-400 hover:text-white'}`}>Annual <span className="text-green-400 text-xs">Save 15%</span></button>
+            </div>
+            <div className="mt-6 mx-auto max-w-2xl rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-5 py-3">
+              <p className="font-semibold text-emerald-300">Black Friday: first purchase bonus</p>
+              <p className="text-sm text-ink-200">Buy the R{zarComma(Math.round(BLACK_FRIDAY_PACK_CREDITS * CREDIT_PACK_RAND))} credit pack on your first purchase and get {Math.round(BLACK_FRIDAY_PACK_CREDITS * BLACK_FRIDAY_BONUS_RATE)} bonus credits free.</p>
             </div>
             <p className="mt-6 text-sm text-ink-400">
               Every plan bundles credits at <span className="font-semibold text-ink-200">R{rateLo.toFixed(2)}–R{rateHi.toFixed(2)} each</span> — up to {bundleSavingPct}% below the R{CREDIT_PACK_RAND.toFixed(2)}/credit top-up rate. From {PLANS[0].monthlyCredits} to {PLANS[PLANS.length - 1].monthlyCredits.toLocaleString('en-ZA')} credits a month.
@@ -292,6 +330,40 @@ function PricingPage() {
             </p>
           </div>
           
+          {/* Per-product price list — every action in credits and in rand,
+              between the free-signup offer and the credit rules */}
+          <div className="mt-12 max-w-3xl mx-auto">
+            <h3 className="text-lg font-bold text-white text-center mb-2">What each product costs</h3>
+            <p className="text-center text-sm text-ink-400 mb-6">
+              All prices include VAT. One credit costs {formatZar(CREDIT_PACK_RAND)} at the top-up rate — plan credits cost less.
+            </p>
+            <div className="bg-ink-800/50 border border-white/10 rounded-xl divide-y divide-white/5">
+              {PRODUCT_PRICES.map(([name, credits, note]) => (
+                <div key={name} className="flex flex-wrap items-center justify-between gap-2 px-4 py-3">
+                  <span className="text-sm text-ink-200">
+                    {name} <span className="text-ink-500">({note})</span>
+                  </span>
+                  <span className="text-sm font-semibold text-white whitespace-nowrap">
+                    {credits} {credits === 1 ? 'credit' : 'credits'} ({formatZar(credits * CREDIT_PACK_RAND)})
+                  </span>
+                </div>
+              ))}
+            </div>
+            <h4 className="mt-8 text-center font-semibold text-white">Video reels</h4>
+            <div className="mt-3 bg-ink-800/50 border border-white/10 rounded-xl divide-y divide-white/5">
+              {TIERS.map((tier) => (
+                <div key={tier.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-3">
+                  <span className="text-sm font-semibold text-white">{tier.label}</span>
+                  <span className="text-sm text-ink-200 text-right">
+                    {tier.configurations.map((c) =>
+                      `${c.duration}s: ${c.credits} credits (${formatZar(c.credits * CREDIT_PACK_RAND)})${tier.id === 'BUDGET' ? ` at ${c.resolution}` : ''}`
+                    ).join(' · ')}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+
           {/* Credit Policy Summary */}
           <div className="mt-12 max-w-3xl mx-auto">
             <h3 className="text-lg font-bold text-white text-center mb-6">How credits work</h3>
@@ -480,6 +552,7 @@ function PhotoEditorServicePage() {
               {photoSub === 'Virtual Staging' ? (
                 <div className="mt-12">
                   <h2 className="text-2xl font-black text-white text-center">🛋️ Virtual Staging - Luxury Modern</h2>
+                  <FeaturePrice credits={IMAGE_EDIT_CREDITS} note="per photo" />
                   <p className="mt-4 text-ink-400 leading-relaxed text-center">
                     Furnishes an empty or dated room in a luxury modern style. The layout and view stay as photographed.
                   </p>
@@ -494,6 +567,7 @@ function PhotoEditorServicePage() {
                   </div>
                   <p className="text-center text-xs text-ink-500 mt-3">Drag the handle to compare the original photo with the Luxury Modern staging.</p>
                   <h2 className="mt-16 text-2xl font-black text-white text-center">🪵 Virtual Staging - Scandinavian Minimal</h2>
+                  <FeaturePrice credits={IMAGE_EDIT_CREDITS} note="per photo" />
                   <p className="mt-4 text-ink-400 leading-relaxed text-center">
                     Furnishes the room in a light, minimal Scandinavian style with natural wood and neutral tones. The layout and view stay as photographed.
                   </p>
@@ -508,6 +582,7 @@ function PhotoEditorServicePage() {
                   </div>
                   <p className="text-center text-xs text-ink-500 mt-3">Drag the handle to compare the original photo with the Scandinavian Minimal staging.</p>
                   <h2 className="mt-16 text-2xl font-black text-white text-center">🌑 Virtual Staging - Contemporary Dark</h2>
+                  <FeaturePrice credits={IMAGE_EDIT_CREDITS} note="per photo" />
                   <p className="mt-4 text-ink-400 leading-relaxed text-center">
                     Furnishes the room in a moody contemporary style with dark tones, warm accent lighting and brass details. The layout and view stay as photographed.
                   </p>
@@ -522,6 +597,7 @@ function PhotoEditorServicePage() {
                   </div>
                   <p className="text-center text-xs text-ink-500 mt-3">Drag the handle to compare the original photo with the Contemporary Dark staging.</p>
                   <h2 className="mt-16 text-2xl font-black text-white text-center">🌊 Virtual Staging - Coastal Relaxed</h2>
+                  <FeaturePrice credits={IMAGE_EDIT_CREDITS} note="per photo" />
                   <p className="mt-4 text-ink-400 leading-relaxed text-center">
                     Furnishes the room in a light, relaxed coastal style with white upholstery, rattan and soft blue accents. The layout and view stay as photographed.
                   </p>
@@ -536,6 +612,7 @@ function PhotoEditorServicePage() {
                   </div>
                   <p className="text-center text-xs text-ink-500 mt-3">Drag the handle to compare the original photo with the Coastal Relaxed staging.</p>
                   <h2 className="mt-16 text-2xl font-black text-white text-center">👨‍👩‍👧 Virtual Staging - Family Comfortable</h2>
+                  <FeaturePrice credits={IMAGE_EDIT_CREDITS} note="per photo" />
                   <p className="mt-4 text-ink-400 leading-relaxed text-center">
                     Furnishes the room for everyday family living with soft, durable upholstery, warm textures and cosy lighting. The layout and view stay as photographed.
                   </p>
@@ -550,6 +627,7 @@ function PhotoEditorServicePage() {
                   </div>
                   <p className="text-center text-xs text-ink-500 mt-3">Drag the handle to compare the original photo with the Family Comfortable staging.</p>
                   <h2 className="mt-16 text-2xl font-black text-white text-center">🛏️ Virtual Staging - Luxury Bedroom</h2>
+                  <FeaturePrice credits={IMAGE_EDIT_CREDITS} note="per photo" />
                   <p className="mt-4 text-ink-400 leading-relaxed text-center">
                     Dresses the bedroom with a made-up luxury bed, layered linens, warm lighting and accent seating. The layout and view stay as photographed.
                   </p>
@@ -564,6 +642,7 @@ function PhotoEditorServicePage() {
                   </div>
                   <p className="text-center text-xs text-ink-500 mt-3">Drag the handle to compare the original bedroom photo with the Luxury Bedroom staging.</p>
                   <h2 className="mt-16 text-2xl font-black text-white text-center">💻 Virtual Staging - Home Office</h2>
+                  <FeaturePrice credits={IMAGE_EDIT_CREDITS} note="per photo" />
                   <p className="mt-4 text-ink-400 leading-relaxed text-center">
                     Turns the open living space into a working home office with a wood desk, task chair, warm task lighting and a rug. The layout and view stay as photographed.
                   </p>
@@ -578,6 +657,7 @@ function PhotoEditorServicePage() {
                   </div>
                   <p className="text-center text-xs text-ink-500 mt-3">Drag the handle to compare the original photo with the Home Office staging.</p>
                   <h2 className="mt-16 text-2xl font-black text-white text-center">🏭 Virtual Staging - Industrial Loft</h2>
+                  <FeaturePrice credits={IMAGE_EDIT_CREDITS} note="per photo" />
                   <p className="mt-4 text-ink-400 leading-relaxed text-center">
                     Furnishes the space in an industrial loft style with brown leather seating, dark metal accents, a reclaimed-wood coffee table and pendant lighting. The layout and view stay as photographed.
                   </p>
@@ -595,6 +675,7 @@ function PhotoEditorServicePage() {
               ) : photoSub === 'Furniture Removal' ? (
                 <div className="mt-12">
                   <h2 className="text-2xl font-black text-white text-center">🪑 Furniture Removal - Remove All Furniture</h2>
+                  <FeaturePrice credits={IMAGE_EDIT_CREDITS} note="per photo" />
                   <p className="mt-4 text-ink-400 leading-relaxed text-center">
                     Removes all furniture and décor from the room, leaving the empty floors, walls and architecture visible. The layout and view stay as photographed.
                   </p>
@@ -609,6 +690,7 @@ function PhotoEditorServicePage() {
                   </div>
                   <p className="text-center text-xs text-ink-500 mt-3">Drag the handle to compare the original photo with the furniture removed.</p>
                   <h2 className="mt-16 text-2xl font-black text-white text-center">🧺 Furniture Removal - Remove Clutter Only</h2>
+                  <FeaturePrice credits={IMAGE_EDIT_CREDITS} note="per photo" />
                   <p className="mt-4 text-ink-400 leading-relaxed text-center">
                     Removes loose clutter and small items while keeping the main furniture in place. The layout and view stay as photographed.
                   </p>
@@ -623,6 +705,7 @@ function PhotoEditorServicePage() {
                   </div>
                   <p className="text-center text-xs text-ink-500 mt-3">Drag the handle to compare the original photo with the clutter removed.</p>
                   <h2 className="mt-16 text-2xl font-black text-white text-center">👤 Furniture Removal - Remove Personal Items</h2>
+                  <FeaturePrice credits={IMAGE_EDIT_CREDITS} note="per photo" />
                   <p className="mt-4 text-ink-400 leading-relaxed text-center">
                     Removes personal items such as decor, plants, photos and small belongings, leaving the furniture in place. The layout and view stay as photographed.
                   </p>
@@ -640,6 +723,7 @@ function PhotoEditorServicePage() {
               ) : photoSub === 'Twilight' ? (
                 <div className="mt-12">
                   <h2 className="text-2xl font-black text-white text-center">🌆 Twilight Photography - Blue Hour</h2>
+                  <FeaturePrice credits={IMAGE_EDIT_CREDITS} note="per photo" />
                   <p className="mt-4 text-ink-400 leading-relaxed text-center">
                     Turns a daytime exterior into a blue hour twilight shot, with warm interior and landscape lighting and a deep blue sky. The layout and view stay as photographed.
                   </p>
@@ -654,6 +738,7 @@ function PhotoEditorServicePage() {
                   </div>
                   <p className="text-center text-xs text-ink-500 mt-3">Drag the handle to compare the original daytime photo with the blue hour version.</p>
                   <h2 className="mt-16 text-2xl font-black text-white text-center">🌇 Twilight Photography - Golden Dusk</h2>
+                  <FeaturePrice credits={IMAGE_EDIT_CREDITS} note="per photo" />
                   <p className="mt-4 text-ink-400 leading-relaxed text-center">
                     Turns a daytime exterior into a golden dusk shot, with a warm pink and gold sky and glowing interior and landscape lights. The layout and view stay as photographed.
                   </p>
@@ -668,6 +753,7 @@ function PhotoEditorServicePage() {
                   </div>
                   <p className="text-center text-xs text-ink-500 mt-3">Drag the handle to compare the original daytime photo with the golden dusk version.</p>
                   <h2 className="mt-16 text-2xl font-black text-white text-center">🌃 Twilight Photography - Night Lights</h2>
+                  <FeaturePrice credits={IMAGE_EDIT_CREDITS} note="per photo" />
                   <p className="mt-4 text-ink-400 leading-relaxed text-center">
                     Turns a daytime exterior into a night scene, with a deep navy sky and glowing interior and landscape lights. The layout and view stay as photographed.
                   </p>
@@ -682,6 +768,7 @@ function PhotoEditorServicePage() {
                   </div>
                   <p className="text-center text-xs text-ink-500 mt-3">Drag the handle to compare the original daytime photo with the night lights version.</p>
                   <h2 className="mt-16 text-2xl font-black text-white text-center">🌅 Twilight Photography - Dramatic Sunset</h2>
+                  <FeaturePrice credits={IMAGE_EDIT_CREDITS} note="per photo" />
                   <p className="mt-4 text-ink-400 leading-relaxed text-center">
                     Turns a daytime exterior into a dramatic sunset shot, with a fiery orange and magenta sky and a glowing horizon. The layout and view stay as photographed.
                   </p>
@@ -696,6 +783,7 @@ function PhotoEditorServicePage() {
                   </div>
                   <p className="text-center text-xs text-ink-500 mt-3">Drag the handle to compare the original daytime photo with the dramatic sunset version.</p>
                   <h2 className="mt-16 text-2xl font-black text-white text-center">🌫️ Twilight Photography - Moody &amp; Atmospheric</h2>
+                  <FeaturePrice credits={IMAGE_EDIT_CREDITS} note="per photo" />
                   <p className="mt-4 text-ink-400 leading-relaxed text-center">
                     Turns a daytime exterior into a moody, atmospheric shot, with a soft overcast sky and muted, cinematic light. The layout and view stay as photographed.
                   </p>
@@ -710,6 +798,7 @@ function PhotoEditorServicePage() {
                   </div>
                   <p className="text-center text-xs text-ink-500 mt-3">Drag the handle to compare the original daytime photo with the moody atmospheric version.</p>
                   <h2 className="mt-16 text-2xl font-black text-white text-center">🎄 Twilight Photography - Festive Evening</h2>
+                  <FeaturePrice credits={IMAGE_EDIT_CREDITS} note="per photo" />
                   <p className="mt-4 text-ink-400 leading-relaxed text-center">
                     Turns a daytime exterior into a festive evening shot, with a deep blue dusk sky and warm string lights along the roofline, palms and landscaping. The layout and view stay as photographed.
                   </p>
@@ -731,6 +820,7 @@ function PhotoEditorServicePage() {
           ) : mainTab === 'Property Description' ? (
             <div className="mt-12">
               <h2 className="text-2xl font-black text-white text-center">📝 Property Description - 15 Vineyard Road, Constantia</h2>
+              <FeaturePrice credits={DESCRIPTION_CREDITS} note="per description" />
               <p className="mt-4 text-ink-400 leading-relaxed text-center">
                 A 5-bedroom, 4-bathroom house on 1800m² with 683m² floor size, priced at R 15 500 000. Listing details were entered once and the AI wrote the full description below.
               </p>
@@ -754,10 +844,11 @@ function PhotoEditorServicePage() {
           ) : mainTab === 'Social Media' ? (
             <div className="mt-12">
               <h2 className="text-2xl font-black text-white text-center">📱 Social Media Post Generator - Sandton Apartment</h2>
+              <FeaturePrice credits={SOCIAL_POST_CREDITS} note="per post, for each platform" />
               <p className="mt-4 text-ink-400 leading-relaxed text-center">
                 One listing, written for each platform: apartment in Sandton, Johannesburg, R 11 800 000, 4 beds, 4 baths, 1 garage.
               </p>
-              <img src="/images/social-media/sandton-apartment-living.webp" alt="Sandton apartment open-plan living area with ocean view and pool" loading="lazy" className="mt-8 w-full aspect-video object-cover rounded-2xl" />
+              <img src="/images/social-media/sandton-apartment-living.webp" alt="Sandton apartment open-plan living area with pool" loading="lazy" className="mt-8 w-full aspect-video object-cover rounded-2xl" />
               <div className="mt-8 grid gap-4 sm:grid-cols-2">
                 {SOCIAL_MEDIA_POSTS.map(([platform, text]) => (
                   <div key={platform} className="glass-strong rounded-3xl p-6 space-y-3">
@@ -770,6 +861,7 @@ function PhotoEditorServicePage() {
           ) : mainTab === 'Budget AI Video' ? (
             <div className="mt-12">
               <h2 className="text-2xl font-black text-white text-center">🎬 Budget AI Video - Gentle Motion</h2>
+              <FeaturePrice credits={PRICE_BUDGET_MIN} prefix="From" note="512p; the 768p option costs more" />
               <p className="mt-4 text-ink-400 leading-relaxed text-center">
                 A calm reel with gentle motion and no voiceover, generated from listing photos.
               </p>
@@ -780,11 +872,12 @@ function PhotoEditorServicePage() {
                 ))}
               </div>
               <h3 className="mt-12 text-xl font-bold text-white text-center">After</h3>
-              <video src="/Videos/Budget%20Video.mp4" poster="/images/video-posters/budget-video.jpg" controls playsInline preload="none" className="mt-6 mx-auto max-h-[80vh] w-auto max-w-full rounded-2xl" />
+              <video src="/Videos/Budget%20Video.mp4" poster="/images/video-posters/budget-video.jpg" controls playsInline preload="auto" className="mt-6 mx-auto max-h-[80vh] w-auto max-w-full rounded-2xl" />
             </div>
           ) : mainTab === 'Video Generator' ? (
             <div className="mt-12">
               <h2 className="text-2xl font-black text-white text-center">🎥 Video Generator</h2>
+              <FeaturePrice credits={PRICE_VIDEO_MIN} prefix="From" note="Essential 30s; higher tiers and longer reels cost more" />
               <p className="mt-4 text-ink-400 leading-relaxed text-center">
                 A property reel generated from listing photos, shown here from before to after.
               </p>
@@ -795,7 +888,7 @@ function PhotoEditorServicePage() {
                 ))}
               </div>
               <h3 className="mt-12 text-xl font-bold text-white text-center">After</h3>
-              <video src="/Videos/Video.mp4" poster="/images/video-posters/video-generator.jpg" controls playsInline preload="none" className="mt-6 mx-auto max-h-[80vh] w-auto max-w-full rounded-2xl" />
+              <video src="/Videos/Video.mp4" poster="/images/video-posters/video-generator.jpg" controls playsInline preload="auto" className="mt-6 mx-auto max-h-[80vh] w-auto max-w-full rounded-2xl" />
             </div>
           ) : (
             <p className="mt-12 text-center text-ink-400">{mainTab} coming soon.</p>
@@ -805,10 +898,11 @@ function PhotoEditorServicePage() {
           <>
           <h1 className="mt-12 text-4xl font-black text-white text-center">AI Photo Editor</h1>
           <p className="mt-6 text-lg text-ink-400 leading-relaxed text-center">
-            Pick an enhancement preset and PropReel edits your listing photo with AI. Each edit costs 2 credits.
+            Pick an enhancement preset and PropReel edits your listing photo with AI. Each edit costs {IMAGE_EDIT_CREDITS} credits ({formatZar(IMAGE_EDIT_CREDITS * CREDIT_PACK_RAND)}).
           </p>
 
           <h2 className="mt-16 text-2xl font-black text-white text-center">🌅 Golden Sunset Sky</h2>
+          <FeaturePrice credits={IMAGE_EDIT_CREDITS} note="per photo" />
           <p className="mt-4 text-ink-400 leading-relaxed text-center">
             Replaces the sky with a warm golden sunset. The property itself stays as it was photographed.
           </p>
@@ -824,6 +918,7 @@ function PhotoEditorServicePage() {
           <p className="text-center text-xs text-ink-500 mt-3">Drag the handle to compare the original photo with the Golden Sunset Sky edit.</p>
 
           <h2 className="mt-16 text-2xl font-black text-white text-center">☀️ Clear Blue Sky</h2>
+          <FeaturePrice credits={IMAGE_EDIT_CREDITS} note="per photo" />
           <p className="mt-4 text-ink-400 leading-relaxed text-center">
             Replaces the sky with a clear blue sky. The property itself stays as it was photographed.
           </p>
@@ -839,6 +934,7 @@ function PhotoEditorServicePage() {
           <p className="text-center text-xs text-ink-500 mt-3">Drag the handle to compare the original photo with the Clear Blue Sky edit.</p>
 
           <h2 className="mt-16 text-2xl font-black text-white text-center">🌿 Lush Green Lawn</h2>
+          <FeaturePrice credits={IMAGE_EDIT_CREDITS} note="per photo" />
           <p className="mt-4 text-ink-400 leading-relaxed text-center">
             Turns the lawn into a lush, green lawn. The property itself stays as it was photographed.
           </p>
@@ -854,6 +950,7 @@ function PhotoEditorServicePage() {
           <p className="text-center text-xs text-ink-500 mt-3">Drag the handle to compare the original photo with the Lush Green Lawn edit.</p>
 
           <h2 className="mt-16 text-2xl font-black text-white text-center">✨ Brighten &amp; Warm</h2>
+          <FeaturePrice credits={IMAGE_EDIT_CREDITS} note="per photo" />
           <p className="mt-4 text-ink-400 leading-relaxed text-center">
             Brightens the whole photo and adds a warm tone. The property itself stays as it was photographed.
           </p>
@@ -869,6 +966,7 @@ function PhotoEditorServicePage() {
           <p className="text-center text-xs text-ink-500 mt-3">Drag the handle to compare the original photo with the Brighten &amp; Warm edit.</p>
 
           <h2 className="mt-16 text-2xl font-black text-white text-center">🧹 Declutter &amp; Clean</h2>
+          <FeaturePrice credits={IMAGE_EDIT_CREDITS} note="per photo" />
           <p className="mt-4 text-ink-400 leading-relaxed text-center">
             Removes clutter from the room and tidies the surfaces. The property itself stays as it was photographed.
           </p>
@@ -884,6 +982,7 @@ function PhotoEditorServicePage() {
           <p className="text-center text-xs text-ink-500 mt-3">Drag the handle to compare the original photo with the Declutter &amp; Clean edit.</p>
 
           <h2 className="mt-16 text-2xl font-black text-white text-center">📸 HDR Boost</h2>
+          <FeaturePrice credits={IMAGE_EDIT_CREDITS} note="per photo" />
           <p className="mt-4 text-ink-400 leading-relaxed text-center">
             Boosts the dynamic range so the windows, sky and interior details all show clearly. The property itself stays as it was photographed.
           </p>
@@ -899,6 +998,7 @@ function PhotoEditorServicePage() {
           <p className="text-center text-xs text-ink-500 mt-3">Drag the handle to compare the original photo with the HDR Boost edit.</p>
 
           <h2 className="mt-16 text-2xl font-black text-white text-center">🚗 Remove Cars</h2>
+          <FeaturePrice credits={IMAGE_EDIT_CREDITS} note="per photo" />
           <p className="mt-4 text-ink-400 leading-relaxed text-center">
             Removes the cars from the driveway and parking area. The property itself stays as it was photographed.
           </p>
@@ -914,6 +1014,7 @@ function PhotoEditorServicePage() {
           <p className="text-center text-xs text-ink-500 mt-3">Drag the handle to compare the original photo with the Remove Cars edit.</p>
 
           <h2 className="mt-16 text-2xl font-black text-white text-center">💧 Crystal Pool</h2>
+          <FeaturePrice credits={IMAGE_EDIT_CREDITS} note="per photo" />
           <p className="mt-4 text-ink-400 leading-relaxed text-center">
             Makes the pool water clear and bright blue. The property itself stays as it was photographed.
           </p>
@@ -929,6 +1030,7 @@ function PhotoEditorServicePage() {
           <p className="text-center text-xs text-ink-500 mt-3">Drag the handle to compare the original photo with the Crystal Pool edit.</p>
 
           <h2 className="mt-16 text-2xl font-black text-white text-center">🎨 Fresh White Walls</h2>
+          <FeaturePrice credits={IMAGE_EDIT_CREDITS} note="per photo" />
           <p className="mt-4 text-ink-400 leading-relaxed text-center">
             Brightens the walls to a clean, fresh white while keeping the room's layout and furnishings unchanged.
           </p>
@@ -944,6 +1046,7 @@ function PhotoEditorServicePage() {
           <p className="text-center text-xs text-ink-500 mt-3">Drag the handle to compare the original photo with the Fresh White Walls edit.</p>
 
           <h2 className="mt-16 text-2xl font-black text-white text-center">🌄 Magic Hour</h2>
+          <FeaturePrice credits={IMAGE_EDIT_CREDITS} note="per photo" />
           <p className="mt-4 text-ink-400 leading-relaxed text-center">
             Turns the dusk sky into a warm, colourful magic hour glow while keeping the house and grounds as photographed.
           </p>
@@ -959,6 +1062,7 @@ function PhotoEditorServicePage() {
           <p className="text-center text-xs text-ink-500 mt-3">Drag the handle to compare the original photo with the Magic Hour edit.</p>
 
           <h2 className="mt-16 text-2xl font-black text-white text-center">💡 Fix Dark Corners</h2>
+          <FeaturePrice credits={IMAGE_EDIT_CREDITS} note="per photo" />
           <p className="mt-4 text-ink-400 leading-relaxed text-center">
             Lifts the shadowy corners of the room so the whole space reads evenly lit, with the layout unchanged.
           </p>
