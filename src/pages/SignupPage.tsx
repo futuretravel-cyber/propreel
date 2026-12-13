@@ -98,8 +98,15 @@ export default function SignupPage() {
       setAltchaPayload(d?.state === 'verified' ? String(d.payload || '') : '');
     };
     el.addEventListener('statechange', onState);
+    // Returning to this step remounts the widget: pick up a payload it already
+    // solved instead of asking the visitor to tick the box twice.
+    if (el.value) setAltchaPayload(String(el.value));
     return () => el.removeEventListener('statechange', onState);
-  }, []);
+    // The widget only exists on the details step. With an empty dependency list
+    // this ran while the plan step was showing (ref = null, early return), so
+    // the listener was never attached and the submit button stayed disabled
+    // forever — the same fault fixed on the international register page.
+  }, [step]);
   const [resending, setResending] = useState(false);
   // Registration created/reused the (still-unconfirmed) account but the
   // confirmation email failed — the confirm step shows resend/sign-in
