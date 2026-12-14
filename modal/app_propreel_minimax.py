@@ -858,7 +858,10 @@ def _finish_edit_job(edit_id: str, status: str, extra: dict):
     _write_job_status(edit_id, status, extra)
 
 
-# Credit cost per image render
+# Credit cost per image render — ECHO ONLY, for the credits_used field in
+# job status. The charge is minted server-side from lib/renderPricing
+# (IMAGE_EDIT_CREDITS = STAGING_EDIT_CREDITS = 2 since the 2026-12-14
+# R1.00 reprice: 2 credits = R2.00 per photo).
 IMAGE_RENDER_CREDIT_COST = 2
 
 # Pydantic models for API requests/responses
@@ -1130,45 +1133,51 @@ TIER_CONFIGS = {
         "processing_type": "local",
         "resolution": "1080p",
         "configurations": [
-            {"duration": 30, "images": 6, "credits": 5},
-            {"duration": 60, "images": 12, "credits": 10}
+            {"duration": 30, "images": 6, "credits": 8},
+            {"duration": 60, "images": 12, "credits": 15}
         ]
     },
     # 2026-10-19 repriced with lib/videoTiers.ts (single source of truth):
     # R-ladder at 1 credit = R1.50, rounded up — Social 34/60/89, Cinematic
     # 47/63/95, Premium 60/80/100 (60/90s floored to the 40% margin floor
     # the same day). Keep this mirror identical to the TS copy.
+    # 2026-12-14: 1 credit = R1.00 on the SA site, so every credit count
+    # moved 1.5x and the Rand price per render is unchanged — Essential 8/15,
+    # Social 51/90/134, Cinematic 71/95/143, Premium 90/120/150, Budget 30/51.
+    # These credit counts are an ECHO for logs
+    # and job status only — the charge is minted server-side from
+    # lib/videoTiers.ts, so this mirror never moves money.
     # 2026-10-21 engine unification: SOCIAL 480p → 512p, CINEMATIC 720p →
     # 768p — Hailuo-02 standard's two native rungs replace wan-25's ladder.
     "SOCIAL": {
         "processing_type": "ai",
         "resolution": "512p",
         "configurations": [
-            {"duration": 30, "images": 6, "credits": 34},
-            {"duration": 60, "images": 12, "credits": 60},
-            {"duration": 90, "images": 18, "credits": 89}
+            {"duration": 30, "images": 6, "credits": 51},
+            {"duration": 60, "images": 12, "credits": 90},
+            {"duration": 90, "images": 18, "credits": 134}
         ]
     },
     "CINEMATIC": {
         "processing_type": "ai",
         "resolution": "768p",
         "configurations": [
-            {"duration": 30, "images": 6, "credits": 47},
-            {"duration": 60, "images": 12, "credits": 63},
-            {"duration": 90, "images": 18, "credits": 95}
+            {"duration": 30, "images": 6, "credits": 71},
+            {"duration": 60, "images": 12, "credits": 95},
+            {"duration": 90, "images": 18, "credits": 143}
         ]
     },
     "PREMIUM": {
         "processing_type": "ai",
         "resolution": "1080p",
         "configurations": [
-            {"duration": 30, "images": 6, "credits": 60},
-            {"duration": 60, "images": 12, "credits": 80},
-            {"duration": 90, "images": 18, "credits": 100}
+            {"duration": 30, "images": 6, "credits": 90},
+            {"duration": 60, "images": 12, "credits": 120},
+            {"duration": 90, "images": 18, "credits": 150}
         ]
     },
     # 2026-10-20: BUDGET — the gentle-motion tier, mirror of lib/videoTiers.ts
-    # (20⚡ 512p / 34⚡ 768p — repriced from the 10/26 launch floor the same
+    # (20⚡ 512p / 35⚡ 768p — repriced from the 10/26 launch floor the same
     # day on the client's call). Hailuo-02 standard — since 2026-10-21 the
     # engine EVERY AI tier shares (wan-25-preview removed): one length (30s
     # from 5 photos), no voiceover and no avatar ever — the agent-facing copy
@@ -1182,8 +1191,8 @@ TIER_CONFIGS = {
         "processing_type": "ai",
         "resolution": "512p",
         "configurations": [
-            {"duration": 30, "images": 6, "credits": 20, "resolution": "512p"},
-            {"duration": 30, "images": 6, "credits": 34, "resolution": "768p"}
+            {"duration": 30, "images": 6, "credits": 30, "resolution": "512p"},
+            {"duration": 30, "images": 6, "credits": 51, "resolution": "768p"}
         ]
     }
 }

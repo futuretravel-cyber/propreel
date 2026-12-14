@@ -3,6 +3,7 @@ import { getUser, updateUser } from '../../lib/userService';
 import { initializePayment } from '../../lib/paystack';
 import { requireOwner } from '../../lib/auth';
 import { CREDIT_PACK_RAND, blackFridayBonusCredits } from '../../lib/renderPricing';
+import { getBundle, BUNDLE_MONTHS } from '../../lib/bundles';
 
 /**
  * Initialize a Paystack credit purchase.
@@ -28,10 +29,20 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   }
 
   try {
-    const { user_id, credits, email, pool, confirm_repeat } = req.body;
+    const { user_id, credits: rawCredits, email, pool, confirm_repeat, bundle_id } = req.body;
 
-    // Validate input (50 credits × CREDIT_PACK_RAND is the cash minimum)
-    if (!user_id || !credits || credits < 50 || !email) {
+    // 12-month bundle: the bundle table owns the price AND the credit count, so
+    // a bundle is never charged at the per-credit top-up rate (that would
+    // overcharge: R99 must buy 110 credits, not 99).
+    const bundle = bundle_id ? getBundle(String(bundle_id)) : undefined;
+    if (bundle_id && !bundle) {
+      return res.status(400).json({ error: 'Unknown bundle' });
+    }
+    const credits = bundle ? bundle.credits : Number(rawCredits);
+
+    // Validate input (50 credits × CREDIT_PACK_RAND is the cash minimum).
+    // A bundle carries its own price, so the per-credit minimum does not apply.
+    if (!user_id || !email || (!bundle && (!credits || credits < 50))) {
       return res.status(400).json({
         error: `Invalid request. Minimum purchase is 50 credits (R${50 * CREDIT_PACK_RAND}).`
       });
@@ -52,7 +63,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     }
 
     const lastInitMs = user.lastCheckoutInitAt ? Date.parse(user.lastCheckoutInitAt) : NaN;
-    const repeatWithinWindow = Number.isFinite(lastInitMs) && Date.now() - lastInitMs < repeatWindowMs();
+    // Bundles skip the repeat window: "buy again before your year ends" is the
+    // product, and the bundle CTA is always an explicit click on a fixed price.
+    const repeatWithinWindow =
+      !bundle && Number.isFinite(lastInitMs) && Date.now() - lastInitMs < repeatWindowMs();
     if (repeatWithinWindow && confirm_repeat !== true) {
       return res.status(409).json({
         ok: false,
@@ -61,19 +75,21 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       });
     }
 
-    // Initialize Paystack payment — charge Rands at the pack rate; the
-    // GRANT side (verify/webhook) reads metadata.credits (the count), never
-    // this Rand amount, so the two can never drift apart.
-    const chargeZar = Math.round(credits * CREDIT_PACK_RAND);
+    // Initialize Paystack payment — charge Rands at the pack rate (or the
+    // bundle price); the GRANT side (verify/webhook) reads metadata.credits
+    // (the count), never this Rand amount, so the two can never drift apart.
+    const chargeZar = bundle ? bundle.zar : Math.round(credits * CREDIT_PACK_RAND);
 
     // Black Friday: 15% bonus credits on the first purchase of the R200 pack,
     // 27 Nov 2026 – 31 Dec 2026 only. Eligibility is decided here and stamped
     // into metadata.bonus_credits, so verify/webhook grant exactly this amount.
-    const bonusCredits = blackFridayBonusCredits(credits, {
-      nowMs: Date.now(),
-      pool,
-      hasPurchased: !!user.firstPurchaseAt,
-    });
+    const bonusCredits = bundle
+      ? 0
+      : blackFridayBonusCredits(credits, {
+          nowMs: Date.now(),
+          pool,
+          hasPurchased: !!user.firstPurchaseAt,
+        });
 
     const paymentData = await initializePayment(email, chargeZar, {
       user_id,
@@ -82,6 +98,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       // 'agency_pool' purchases land in the shared agency pool on charge.success
       type: pool === 'agency' ? 'agency_pool_purchase' : 'credit_purchase',
       pool: pool === 'agency' ? 'agency' : 'personal',
+      ...(bundle
+        ? { bundle_id: bundle.id, bundle_name: bundle.name, bundle_months: BUNDLE_MONTHS }
+        : {}),
     });
 
     await updateUser(user_id, { lastCheckoutInitAt: new Date().toISOString() });

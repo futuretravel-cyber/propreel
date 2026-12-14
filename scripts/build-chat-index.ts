@@ -675,7 +675,7 @@ chunks.push({
       `Tap the move or light you want: the button highlights to show it is selected but nothing renders yet. The re-roll button at the bottom right of the card changes from "Re-roll" to "Re-roll with changes" and shows its price, and a "reset" link appears so you can drop the change and keep the clip's current move and light. ` +
       `Press "Re-roll with changes" to regenerate only that clip with the new instruction; the card shows "Re-rolling…" and the other clips are untouched. ` +
       `Press "Re-roll" without picking anything to get a fresh attempt at the exact same shot — that is the fix for artefacts like an invented room, a warped wall or fire where there should be none, because a new attempt is a new generation. ` +
-      `The price is that clip's share of the tier: the tier's credit price divided by its photo count, rounded up — a 6-photo Social 30-second reel is 34 credits, so one clip is 6 credits — and the button always shows the exact amount before you commit. A failed re-roll keeps the original clip and refunds the charge. Only one re-roll runs at a time, and you cannot create the final video while a re-roll is still in flight.`
+      `The price is that clip's share of the tier: the tier's credit price divided by its photo count, rounded up — a 6-photo Social 30-second reel is ${(TIERS.find(t => t.id === 'SOCIAL')?.configurations[0].credits ?? 0)} credits, so one clip is ${Math.ceil((TIERS.find(t => t.id === 'SOCIAL')?.configurations[0].credits ?? 0) / 6)} credits — and the button always shows the exact amount before you commit. A failed re-roll keeps the original clip and refunds the charge. Only one re-roll runs at a time, and you cannot create the final video while a re-roll is still in flight.`
   ),
 });
 

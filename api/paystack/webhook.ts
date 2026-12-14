@@ -409,6 +409,13 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       // row itself idempotent, so duplicate/re-delivered webhooks (and
       // renewals sharing a reference pattern) can never double-credit.
       const eventId = data.id != null ? `ps_${data.id}` : undefined;
+      // 12-month bundle (lib/bundles.ts) — same grant path as a top-up, with the
+      // bundle named in the ledger and on the invoice (see verify.ts).
+      const bundleId = String(data.metadata?.bundle_id || '');
+      const bundleName = String(data.metadata?.bundle_name || '');
+      const grantLabel = bundleName
+        ? `12-month ${bundleName} bundle: R${amount} (${creditsGranted} credits)`
+        : `Credit purchase: R${amount} (${creditsGranted} credits)`;
       let addResult: Awaited<ReturnType<typeof addCredits>>;
       if (isPoolPurchase) {
         const { addAgencyPoolCredits } = await import('../../lib/userService');
@@ -424,8 +431,13 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           userId,
           creditsGranted,
           'purchase',
-          `Credit purchase: R${amount} (${creditsGranted} credits)`,
-          { paystackReference: reference, paystackEventId: data.id ?? null, channel: data.channel },
+          grantLabel,
+          {
+            paystackReference: reference,
+            paystackEventId: data.id ?? null,
+            channel: data.channel,
+            ...(bundleId ? { bundle_id: bundleId, bundle_name: bundleName } : {}),
+          },
           new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toISOString(), // 1 year expiry
           eventId
         );
@@ -475,8 +487,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           userEmail: payer?.email || '',
           amountZar: amount,
           credits: creditsGranted,
-          description: `PropReel credit top-up (${creditsGranted} credits)`,
+          description: bundleName
+            ? `PropReel 12-month ${bundleName} bundle (${creditsGranted} credits)`
+            : `PropReel credit top-up (${creditsGranted} credits)`,
           paidAt: new Date().toISOString(),
+          expiresAt: new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toISOString(),
           userId,
         });
       } catch (invErr) {

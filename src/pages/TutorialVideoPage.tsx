@@ -67,7 +67,7 @@ export default function TutorialVideoPage() {
     {
       id: 1,
       title: 'Create Your Account',
-      description: 'Sign up and get 5 free credits to start creating property videos.',
+      description: 'Sign up and get 8 free credits to start creating property videos.',
       icon: <Sparkles className="w-6 h-6" />,
       duration: '2 min',
       detail: 'Click "Start Free", choose a plan (or skip to free credits), and sign in with Google or email. Your 5 bonus credits land in your dashboard immediately.',
@@ -348,7 +348,7 @@ export default function TutorialVideoPage() {
         <div className="mt-16 bg-gradient-to-r from-purple-700 to-purple-900 rounded-2xl p-8 text-center text-white">
           <h2 className="text-3xl font-bold mb-4">Ready to Create Your First Video?</h2>
           <p className="text-purple-100 mb-6 max-w-2xl mx-auto">
-            Sign up now and get 5 free credits. Create your first property video in under 20 minutes!
+            Sign up now and get 8 free credits. Create your first property video in under 20 minutes!
           </p>
           <Link to="/register" className="btn bg-white text-ink-900 hover:bg-white/90 text-lg px-8 py-4">
             <Sparkles className="w-5 h-5" /> Start Free — 5 Credits

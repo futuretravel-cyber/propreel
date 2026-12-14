@@ -5,6 +5,7 @@ import { useToast } from '../context/ToastContext';
 import { useConfirm } from '../context/ConfirmContext';
 import { formatZar, formatDate, creditListZar } from '../lib/utils';
 import { PLANS, TIERS, CREDIT_PACK_RAND, SIGNUP_BONUS } from '../lib/constants';
+import { BUNDLES, bundleZarPerCredit } from '../../lib/bundles';
 import { blackFridayBonusCredits } from '../../lib/renderPricing';
 import { PropReelAPI, CreditReportData, ReferralStats } from '../lib/api';
 import { BackendAPI } from '../lib/backendAPI';
@@ -19,7 +20,9 @@ import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContaine
 const bundles = [
   { credits: 50, price: 50, popular: false },
   { credits: 100, price: 100, popular: true },
-  { credits: 133, price: 133, popular: false },
+  // 200 = the Black Friday pack (BLACK_FRIDAY_PACK_CREDITS). It must exist in
+  // this grid or the advertised pack with 30 bonus credits cannot be bought.
+  { credits: 200, price: 200, popular: false },
   { credits: 250, price: 250, popular: false },
   { credits: 500, price: 500, popular: false },
 ];
@@ -240,22 +243,17 @@ export default function EnhancedBilling() {
       return formatDate(iso);
     }
   };
+  // Plans are closed (2026-12-14). A trial account continues by buying a
+  // 12-month bundle, so this button hands over to the bundle payment page.
+  // The trial's projects, branding and credits are kept when it does.
   const trialUpgrade = async () => {
     if (!user || upgrading) return;
     setUpgrading(true);
     try {
-      track('trial_upgrade_clicked', { plan: trialPlanId });
-      const res = await BackendAPI.checkoutSubscription(user.id, trialPlanId, 'MONTHLY');
-      if (res.authorization_url) { window.location.href = res.authorization_url; return; }
-      if (!res.success) throw new Error(res.message || 'Subscription could not be created');
-      track('trial_converted', { plan: trialPlanId });
-      await refresh();
-      toast.success(
-        `${trialPlan.name} activated — ${res.credits_allocated} credits loaded. Your trial account is now a full account.`,
-        'Welcome to PropReel!'
-      );
+      track('trial_upgrade_clicked', { bundle: 'BUNDLE_350' });
+      navigate('/payment?bundle=BUNDLE_350');
     } catch (e: any) {
-      toast.error(e.message || 'Upgrade failed — please try again');
+      toast.error(e.message || 'Could not open the bundle page');
       setUpgrading(false);
     }
   };
@@ -554,7 +552,7 @@ export default function EnhancedBilling() {
             </div>
             <div className="pt-4 border-t border-white/5 flex gap-3">
               {!user?.agencyId && (
-                <button onClick={() => navigate('/pricing')} className="btn btn-primary flex-1">{plan ? 'Change Plan' : 'Choose a Plan'}</button>
+                <button onClick={() => navigate('/pricing')} className="btn btn-primary flex-1">{plan ? 'View bundles' : 'Buy a bundle'}</button>
               )}
               {plan && (
                 <button onClick={() => navigate('/dashboard/cancel-subscription')} className="btn btn-secondary flex-1">
@@ -581,7 +579,7 @@ export default function EnhancedBilling() {
             <div className="mt-4 p-3 bg-purple-950/30 border border-purple-500/20 rounded-lg">
               <p className="text-xs text-purple-300 flex items-center gap-2">
                 <Sparkles className="w-3 h-3" />
-                Each AI photo edit costs 1 credit.
+                Each AI photo edit costs 2 credits.
               </p>
             </div>
           </div>
@@ -716,36 +714,39 @@ export default function EnhancedBilling() {
             </div>
           </div>
 
-          {/* Plans */}
+          {/* 12-month credit bundles — the only thing on sale since 2026-12-14.
+              A grandfathered subscription keeps running and is named below. */}
           <div className="card-dark p-6">
             <h3 className="font-semibold text-white mb-2 flex items-center gap-2">
-              <Star className="w-4 h-4 text-yellow-400" /> Subscription Plans
+              <Star className="w-4 h-4 text-yellow-400" /> 12-month credit bundles
             </h3>
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-              {PLANS.map(p => {
-                const isCurrent = plan?.id === p.id;
-                return (
-                  <div key={p.id} className={`rounded-xl p-5 ${isCurrent ? 'bg-purple-950/50 border border-purple-500/30' : 'bg-ink-800/50'}`}>
-                    {isCurrent && <span className="badge badge-brand mb-2">Current Plan</span>}
-                    <h4 className="font-bold text-white">{p.name}</h4>
-                    <p className="text-2xl font-black text-white mt-2">{formatZar(p.monthlyZar)}<span className="text-sm text-ink-400 font-normal">/mo</span></p>
-                    <p className="text-xs text-purple-400 mt-1">{p.monthlyCredits} credits/month ≈ {creditListZar(p.monthlyCredits)}</p>
-                    <ul className="mt-4 space-y-2">
-                      {p.features.map((f, i) => (
-                        <li key={i} className="text-xs text-ink-300 flex items-center gap-1"><Check className="w-3 h-3 text-green-400" /> {f}</li>
-                      ))}
-                    </ul>
-                    <button
-                      onClick={() => navigate(`/payment?plan=${p.id}&cycle=MONTHLY&price=${p.monthlyZar}`)}
-                      disabled={isCurrent}
-                      className="btn btn-secondary w-full mt-4 text-xs disabled:opacity-50"
-                    >
-                      {isCurrent ? 'Current plan' : 'Switch plan'}
-                    </button>
+            <p className="text-xs text-ink-400 mb-4">
+              One payment, 12 months of credits. Buy again before your year ends and the new credits are added to your balance.
+            </p>
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4">
+              {BUNDLES.map(b => (
+                <div key={b.id} className="rounded-xl p-5 bg-ink-800/50">
+                  <div className="flex items-center justify-between gap-1">
+                    <h4 className="font-bold text-white">{b.name}</h4>
+                    <span className="text-[10px] font-semibold text-purple-300 border border-purple-500/40 rounded-full px-2 py-0.5 whitespace-nowrap">12 months</span>
                   </div>
-                );
-              })}
+                  <p className="text-2xl font-black text-white mt-2">{formatZar(b.zar)}<span className="text-sm text-ink-400 font-normal"> once</span></p>
+                  <p className="text-xs text-purple-400 mt-1">{b.credits.toLocaleString('en-ZA')} credits ≈ {creditListZar(b.credits)}</p>
+                  <p className="text-[11px] text-ink-500 mt-1">R{bundleZarPerCredit(b).toFixed(2)} per credit</p>
+                  <button
+                    onClick={() => navigate(`/payment?bundle=${b.id}`)}
+                    className="btn btn-secondary w-full mt-4 text-xs"
+                  >
+                    Buy bundle
+                  </button>
+                </div>
+              ))}
             </div>
+            {plan && (
+              <p className="text-xs text-ink-400 mt-4">
+                Your {plan.name} subscription runs as before — it is closed to new customers and stays unchanged while you are on it.
+              </p>
+            )}
           </div>
         </div>
       )}

@@ -328,37 +328,37 @@ export const TWILIGHT_STYLES = getPresetsByCategory('twilight').map(p => ({
  */
 export const PLANS = [
   {
-    id: 'STARTER', name: 'Starter', monthlyZar: 129, annualZar: 110, monthlyCredits: 110,
+    id: 'STARTER', name: 'Starter', monthlyZar: 129, annualZar: 110, monthlyCredits: 144,
     tagline: 'For the solo agent getting started.',
-    features: ['110 credits every month', 'Every Studio tool — reels, photo editing, descriptions, social', 'Landscape & portrait reels', 'Agent branding watermark', 'Email support'],
+    features: ['144 credits every month', 'Every Studio tool — reels, photo editing, descriptions, social', 'Landscape & portrait reels', 'Agent branding watermark', 'Email support'],
   },
   {
-    id: 'PROFESSIONAL', name: 'Professional', monthlyZar: 589, annualZar: 560, monthlyCredits: 520, popular: true,
+    id: 'PROFESSIONAL', name: 'Professional', monthlyZar: 589, annualZar: 560, monthlyCredits: 655, popular: true,
     tagline: 'For the active agent with a full pipeline.',
-    features: ['520 credits every month', 'Everything in Starter, with credits for weekly listings', 'Landscape & portrait reels', 'Agent branding watermark', 'Priority email support'],
+    features: ['655 credits every month', 'Everything in Starter, with credits for weekly listings', 'Landscape & portrait reels', 'Agent branding watermark', 'Priority email support'],
   },
   {
-    id: 'PREMIUM', name: 'Premium', monthlyZar: 1270, annualZar: 1200, monthlyCredits: 1150,
+    id: 'PREMIUM', name: 'Premium', monthlyZar: 1270, annualZar: 1200, monthlyCredits: 1412,
     tagline: 'For top producers and boutique teams.',
-    features: ['1 150 credits every month', 'Everything in Professional, with credits for daily listings', 'Landscape & portrait reels', 'Agent branding watermark', 'Dedicated support line'],
+    features: ['1 412 credits every month', 'Everything in Professional, with credits for daily listings', 'Landscape & portrait reels', 'Agent branding watermark', 'Dedicated support line'],
   },
   {
-    id: 'AGENCY', name: 'Agency', monthlyZar: 5000, annualZar: 5000, monthlyCredits: 4300,
+    id: 'AGENCY', name: 'Agency', monthlyZar: 5000, annualZar: 5000, monthlyCredits: 5556,
     tagline: 'For brokerages with a team of agents.',
-    features: ['4 300 shared credits every month', 'Up to 25 agent seats', 'Shared credit pool', 'Per-agent spend analytics', 'White-glove onboarding'],
+    features: ['5 556 shared credits every month', 'Up to 25 agent seats', 'Shared credit pool', 'Per-agent spend analytics', 'White-glove onboarding'],
   },
 ];
 
-export const SIGNUP_BONUS = 5;
+export const SIGNUP_BONUS = 8;
 /**
  * LIST value of one credit — what the price list assigns to a credit
- * (docs/pricing-cost-analysis.md: actions are valued at credits × R1.50,
- * e.g. a Social 30s reel = 34⚡ = R51). Pricing UI shows these equivalents
+ * (docs/pricing-cost-analysis.md: actions are valued at credits × R1.00,
+ * e.g. a Social 30s reel = 51⚡ = R51). Pricing UI shows these equivalents
  * so customers see the Rand worth of what they hold. NOTE: this is the
  * valuation anchor for the ≈ displays. Top-up packs charge exactly this
- * per credit since 2026-10-21 (CREDIT_PACK_RAND in lib/renderPricing).
+ * per credit since 2026-12-14 (CREDIT_PACK_RAND in lib/renderPricing).
  */
-export const CREDIT_LIST_RAND = 1.5;
+export const CREDIT_LIST_RAND = 1;
 export const STRENGTH_MIN = 0.25;
 export const STRENGTH_MAX = 0.35;
 

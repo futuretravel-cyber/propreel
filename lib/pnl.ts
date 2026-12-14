@@ -266,6 +266,9 @@ export async function deletePnlExpense(month: string, itemId: string): Promise<b
 interface MonthAgg {
   subscriptionZar: number;
   topupZar: number;
+  /** Share of topupZar that came from 12-month bundles (metadata.bundle_id). */
+  bundleZar: number;
+  bundleEvents: number;
   refundZar: number;
   creditsConsumed: number;
   creditsGranted: number;
@@ -283,7 +286,7 @@ interface MonthAgg {
 }
 
 const emptyAgg = (): MonthAgg => ({
-  subscriptionZar: 0, topupZar: 0, refundZar: 0,
+  subscriptionZar: 0, topupZar: 0, bundleZar: 0, bundleEvents: 0, refundZar: 0,
   creditsConsumed: 0, creditsGranted: 0,
   subscriptionEvents: 0, topupEvents: 0,
   subscriptionUsers: new Set(), topupUsers: new Set(), spenders: new Set(),
@@ -306,7 +309,7 @@ export interface PnlStatement {
   month: string;
   monthLabel: string;
   inProgress: boolean;
-  revenue: { subscription: number; topups: number; refunds: number; total: number };
+  revenue: { subscription: number; topups: number; bundles: number; refunds: number; total: number };
   usage: { creditsConsumed: number; recognizedRevenue: number; creditsGranted: number };
   expenses: { items: PnlExpense[]; total: number; byCategory: Array<{ category: string; total: number }> };
   net: { cash: number; usage: number };
@@ -510,6 +513,13 @@ export async function buildPnlReport(month: string): Promise<PnlReport> {
         a.topupEvents += 1;
         a.topupUsers.add(t.userId);
         a.creditsGranted += amount; // top-ups expand the outstanding credit supply
+        // 12-month bundles (lib/bundles.ts) are purchases too; the bundle id on
+        // the ledger row is what separates them from an ordinary top-up. The
+        // money stays inside topupZar — this is a split, not a new total.
+        if (t.metadata?.bundle_id) {
+          a.bundleZar += amount;
+          a.bundleEvents += 1;
+        }
       } else if (t.metadata?.kind === 'PLAN_UPGRADE') {
         // Prorated upgrade charge recorded as a negative purchase row.
         const upgradeZar = Number(t.metadata.chargeZar) || Math.abs(amount);
@@ -578,6 +588,7 @@ export async function buildPnlReport(month: string): Promise<PnlReport> {
     revenue: {
       subscription: cur.subscriptionZar,
       topups: cur.topupZar,
+      bundles: cur.bundleZar,
       refunds: -cur.refundZar,
       total: curRevenue,
     },

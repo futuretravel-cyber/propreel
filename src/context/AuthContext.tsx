@@ -404,13 +404,10 @@ export function CreditProvider({ children }: { children: ReactNode }) {
       return { chargedZar: data.charged_zar as number | undefined };
     }
 
-    // No active subscription → pay-before-activate hosted checkout; the
-    // callback's server-side verify activates and refreshes the plan.
-    const response = await BackendAPI.checkoutSubscription(user.id, planId, cycle);
-    if (response.authorization_url) {
-      return { authorizationUrl: response.authorization_url };
-    }
-    throw new Error('Failed to create subscription');
+    // Plans are closed to new customers (2026-12-14). Only an existing
+    // subscriber can change plan (the prorated upgrade above); everyone else
+    // buys a 12-month credit bundle instead.
+    throw new Error('Plans are no longer for sale — buy a 12-month credit bundle instead.');
   }, [user, refresh]);
 
   const downgradePlan = useCallback((planId: PlanId) => {

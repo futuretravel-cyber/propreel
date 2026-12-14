@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Download, Loader2, RefreshCw, User, Video, Zap, AlertCircle, Sparkles } from 'lucide-react';
 import { useFlashHead } from '../lib/useFlashHead';
-import { flashheadCreditsForText, narrationSecondsForText, FLASHHEAD_MAX_SECONDS, NARRATION_WORDS_PER_SEC } from '../../lib/renderPricing';
+import { flashheadCreditsForText, narrationSecondsForText, FLASHHEAD_MAX_SECONDS, NARRATION_WORDS_PER_SEC, FLASHHEAD_CREDITS_PER_10S } from '../../lib/renderPricing';
 import { useCredit } from '../context/AuthContext';
 import { useConfirm } from '../context/ConfirmContext';
 import { useRenderProgress, typicalFlashheadSeconds } from '../lib/useRenderProgress';
@@ -249,7 +249,7 @@ export default function FlashHeadVideo({ initialScript = '', onScriptChange, onV
       <div className="bg-purple-950/30 border border-purple-500/20 rounded-lg p-3">
         <p className="text-xs text-purple-200 flex items-center gap-2">
           <Zap className="w-3 h-3" />
-          Billed by length: 2 credits per 10 seconds of narration (90s cap)
+          Billed by length: {FLASHHEAD_CREDITS_PER_10S} credits per 10 seconds of narration (90s cap)
           {script.trim() && avatarCost != null && ` — this script ≈ ${Math.round(narrationSecs)}s ⇒ ${avatarCost} credits`}
         </p>
         {overCap && (
@@ -392,7 +392,7 @@ export default function FlashHeadVideo({ initialScript = '', onScriptChange, onV
             }
             const balance = user?.credits ?? 0;
             confirm(
-              `This AI Avatar video costs ${avatarCost} credits for ~${Math.round(narrationSecs)}s of narration (2 credits per 10 seconds).\n\nYou have ${balance} credit${balance === 1 ? '' : 's'}. A failed render is refunded automatically.\n\nGenerate now?`,
+              `This AI Avatar video costs ${avatarCost} credits for ~${Math.round(narrationSecs)}s of narration (${FLASHHEAD_CREDITS_PER_10S} credits per 10 seconds).\n\nYou have ${balance} credit${balance === 1 ? '' : 's'}. A failed render is refunded automatically.\n\nGenerate now?`,
               { title: 'Generate AI Avatar Video?', confirmLabel: 'Generate' },
             ).then((ok) => {
               if (ok) void guardAIRender(run);

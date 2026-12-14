@@ -8,6 +8,8 @@ export interface InvoiceData {
   description: string;
   paidAt: string;
   userId: string;
+  /** Credit expiry stamped on the invoice (bundles: 12 months from payment). */
+  expiresAt?: string;
 }
 
 const VAT_NUMBER = process.env.COMPANY_VAT_NUMBER || 'VAT REGISTRATION PENDING';
@@ -43,6 +45,9 @@ export async function generateInvoicePdf(invoice: InvoiceData): Promise<string> 
   doc.text(`Invoice No: ${invoiceNumber}`);
   doc.text(`Date: ${new Date(invoice.paidAt).toLocaleDateString('en-ZA')}`);
   doc.text(`Paystack Reference: ${invoice.reference}`);
+  if (invoice.expiresAt) {
+    doc.text(`Credits valid until: ${new Date(invoice.expiresAt).toLocaleDateString('en-ZA')}`);
+  }
   doc.moveDown(1);
 
   // Customer block

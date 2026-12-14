@@ -1,11 +1,10 @@
 import { Link } from 'react-router-dom';
 import { Crown, Sparkles, ArrowRight, Zap, Video, Image } from 'lucide-react';
 import { useCredit } from '../context/AuthContext';
-import { PLANS } from '../lib/constants';
+import { BUNDLES, type CreditBundle } from '../../lib/bundles';
 
-// Read from PLANS — never hardcode a plan's credits (the old "1,300" went
-// stale every time the ladder changed).
-const PREMIUM_CREDITS = PLANS.find(pl => pl.id === 'PREMIUM')?.monthlyCredits ?? 0;
+// Plans are closed (2026-12-14): the upsell is the 900-credit 12-month bundle.
+const BUNDLE = BUNDLES.find((pl: CreditBundle) => pl.id === 'BUNDLE_900') ?? BUNDLES[0];
 
 export default function UpgradeToProCTA() {
   const { user } = useCredit();
@@ -24,16 +23,16 @@ export default function UpgradeToProCTA() {
           </div>
           <div>
             <h3 className="text-lg font-bold text-white flex items-center gap-2">
-              Upgrade to Premium
+              More credits, all year
               <Sparkles className="w-4 h-4 text-yellow-400" />
             </h3>
             <p className="text-ink-400 text-sm mt-1">
-              More credits every month — render every listing without watching the meter.
+              One payment for 12 months — render every listing without watching the meter.
             </p>
             <div className="flex flex-wrap gap-3 mt-3">
               <div className="flex items-center gap-1 text-xs text-ink-300">
                 <Video className="w-3 h-3 text-purple-400" />
-                <span>{PREMIUM_CREDITS.toLocaleString('en-ZA')} credits/month</span>
+                <span>{BUNDLE.credits.toLocaleString('en-ZA')} credits for 12 months</span>
               </div>
               <div className="flex items-center gap-1 text-xs text-ink-300">
                 <Image className="w-3 h-3 text-purple-400" />
@@ -41,13 +40,13 @@ export default function UpgradeToProCTA() {
               </div>
               <div className="flex items-center gap-1 text-xs text-ink-300">
                 <Zap className="w-3 h-3 text-purple-400" />
-                <span>Everything in Professional</span>
+                <span>R{BUNDLE.zar.toLocaleString('en-ZA')} once — no subscription</span>
               </div>
             </div>
           </div>
         </div>
         <Link to="/pricing" className="btn btn-primary whitespace-nowrap">
-          View plans <ArrowRight className="w-4 h-4" />
+          View bundles <ArrowRight className="w-4 h-4" />
         </Link>
       </div>
     </div>

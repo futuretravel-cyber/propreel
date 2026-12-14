@@ -4,7 +4,8 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { track } from '../lib/analytics';
 import { useCredit } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
-import { PLANS, SIGNUP_BONUS, PHONE_COUNTRY_CODES } from '../lib/constants';
+import { SIGNUP_BONUS, PHONE_COUNTRY_CODES } from '../lib/constants';
+import { BUNDLES, getBundle } from '../../lib/bundles';
 import { formatZar, creditListZar } from '../lib/utils';
 import { Check, ArrowRight, ArrowLeft, Building2, User, Mail, RefreshCw, AlertTriangle } from 'lucide-react';
 
@@ -58,16 +59,17 @@ export default function SignupPage() {
     return () => { cancelled = true; };
   }, [inviteEmailParam]);
   const [step, setStep] = useState<Step>(invited ? 'details' : 'plan');
-  const [selectedPlan, setSelectedPlan] = useState(() => {
-    const p = searchParams.get('plan')?.toUpperCase();
-    return p && PLANS.some(plan => plan.id === p) ? p : 'PROFESSIONAL';
-  });
-  const [cycle, setCycle] = useState<'MONTHLY' | 'ANNUAL'>(() =>
-    searchParams.get('cycle')?.toUpperCase() === 'ANNUAL' ? 'ANNUAL' : 'MONTHLY'
+  // 12-month credit bundles replaced plans (2026-12-14): signup picks a bundle,
+  // never a subscription. A `?bundle=` deep link from the pricing page
+  // preselects one and skips straight to the account details.
+  const [selectedBundle, setSelectedBundle] = useState(() =>
+    getBundle(searchParams.get('bundle'))?.id ?? 'BUNDLE_350'
   );
-  // Deep-linked plans (from pricing CTAs) skip straight to account details
+  // Kept for the register payload's shape; registration itself is always a
+  // free account and the bundle is bought on its own payment page.
+  const cycle = 'MONTHLY' as const;
   useEffect(() => {
-    if (searchParams.get('plan')) setStep('details');
+    if (searchParams.get('bundle')) setStep('details');
   }, [searchParams]);
   // Remember referral code from ?ref= across the multi-step flow
   const referralCode = searchParams.get('ref') || '';
@@ -78,7 +80,7 @@ export default function SignupPage() {
   // path to plan checkout, and ?plan= deep-links (pricing CTAs) pre-check it.
   // Nothing here starts a new trial clock; the lib/trial.ts machinery still
   // runs for rows that already carry one.
-  const [subscribeNow, setSubscribeNow] = useState(() => !!searchParams.get('plan'));
+  const [subscribeNow, setSubscribeNow] = useState(() => !!searchParams.get('bundle'));
   const [dial, setDial] = useState('+27');
   const [formData, setFormData] = useState({
     fullName: '', email: inviteEmailParam, password: '', phone: '',
@@ -119,8 +121,7 @@ export default function SignupPage() {
   const toast = useToast();
   const navigate = useNavigate();
 
-  const plan = PLANS.find(p => p.id === selectedPlan)!;
-  const price = cycle === 'ANNUAL' ? plan.annualZar : plan.monthlyZar;
+  const bundle = getBundle(selectedBundle) ?? BUNDLES[1];
 
   // Google OAuth signup returns to this page signed-in — complete the
   // stored post-auth redirect (plan checkout for the selected plan).
@@ -128,8 +129,8 @@ export default function SignupPage() {
   // silently back to the dashboard (the Billing → "Choose a Plan" dead end).
   useEffect(() => {
     if (!user) return;
-    if (searchParams.get('plan')) {
-      navigate(`/payment?plan=${selectedPlan}&cycle=${cycle}&price=${price}`, { replace: true });
+    if (searchParams.get('bundle')) {
+      navigate(`/payment?bundle=${bundle.id}`, { replace: true });
       return;
     }
     import('../lib/postAuth').then(({ takePostAuthRedirect }) => {
@@ -140,10 +141,6 @@ export default function SignupPage() {
 
   const handleNext = () => {
     if (step === 'plan') {
-      if (isAgency && selectedPlan !== 'AGENCY') {
-        setError('Agency accounts require the Agency plan');
-        return;
-      }
       setError('');
       // Picking a plan and pressing Continue is a subscription intent. Without
       // this, the details step's "Subscribe now" box started unticked, and the
@@ -154,13 +151,13 @@ export default function SignupPage() {
     }
   };
 
-  const paymentUrl = `/payment?plan=${selectedPlan}&cycle=${cycle}&price=${price}`;
+  const paymentUrl = `/payment?bundle=${bundle.id}`;
   // Free accounts (the default) skip checkout entirely — post-auth lands on
   // the dashboard and they can subscribe later from Billing. Agency accounts
   // always pay (the Agency plan funds the shared pool); agency-invited agents
   // never see a payment page — the confirmation link goes straight to their
   // (agency-linked) dashboard.
-  const subscribeSelected = !invited && (isAgency || subscribeNow);
+  const subscribeSelected = !invited && subscribeNow;
   const postAuthUrl = subscribeSelected ? paymentUrl : '/dashboard';
   // Combine the selected dial code with the number; if the user typed an
   // international number (+…) themselves, strip that prefix so it isn't
@@ -190,7 +187,7 @@ export default function SignupPage() {
         phone: fullPhone,
         emailRedirectTo,
         agencyName: isAgency ? formData.companyName : formData.agencyName,
-        planId: invited ? 'STARTER' : subscribeSelected ? (selectedPlan as any) : 'FREE',
+        planId: invited ? 'STARTER' : 'FREE',
         cycle,
         aiAcknowledged: formData.agreed,
         companyName: formData.companyName,
@@ -202,7 +199,7 @@ export default function SignupPage() {
         // startTrial deliberately omitted: no NEW signup starts a 7-day
         // temporary-account clock — free is permanent (2026-10-21).
       });
-      track('signup_completed', invited ? { plan: 'agency_invite' } : { plan: selectedPlan, cycle, mode: subscribeSelected ? 'plan' : 'free' });
+      track('signup_completed', invited ? { plan: 'agency_invite' } : { bundle: selectedBundle, mode: subscribeSelected ? 'bundle' : 'free' });
       if (result.needsConfirmation) {
         // Email confirmation required (mailer_autoconfirm=false): there is no
         // session yet, so we can't go to the payment page — show the
@@ -280,7 +277,7 @@ export default function SignupPage() {
                 {(['plan', 'details', 'payment'].indexOf(step) > i) ? <Check className="w-4 h-4" /> : i + 1}
               </div>
               <span className={`text-sm hidden sm:inline ${step === s ? 'text-white font-medium' : 'text-ink-500'}`}>
-                {s === 'plan' ? 'Choose Plan' : s === 'details' ? 'Your Details' : 'Payment'}
+                {s === 'plan' ? 'Choose Bundle' : s === 'details' ? 'Your Details' : 'Payment'}
               </span>
               {i < 2 && <div className="w-8 h-px bg-ink-700" />}
             </div>
@@ -306,43 +303,38 @@ export default function SignupPage() {
         {/* Step 1: Plan Selection */}
         {step === 'plan' && (
           <div className="card-dark p-8 animate-fade-in">
-            <h2 className="text-2xl font-bold text-white text-center mb-2">Choose Your Plan</h2>
-            <p className="text-ink-400 text-center mb-6">All prices include VAT. Cancel anytime.</p>
+            <h2 className="text-2xl font-bold text-white text-center mb-2">Choose Your Credit Bundle</h2>
+            <p className="text-ink-400 text-center mb-6">One payment, 12 months of credits — all prices include VAT. No subscription, nothing to cancel.</p>
 
             {/* Account Type Toggle */}
             <div className="flex justify-center gap-4 mb-8">
-              <button onClick={() => { setIsAgency(false); setSelectedPlan('PROFESSIONAL'); }} className={`flex items-center gap-2 px-6 py-3 rounded-xl transition ${!isAgency ? 'bg-purple-700/20 border border-purple-500/30 text-purple-300' : 'bg-ink-800 text-ink-400'}`}>
+              <button onClick={() => { setIsAgency(false); setSelectedBundle('BUNDLE_350'); }} className={`flex items-center gap-2 px-6 py-3 rounded-xl transition ${!isAgency ? 'bg-purple-700/20 border border-purple-500/30 text-purple-300' : 'bg-ink-800 text-ink-400'}`}>
                 <User className="w-5 h-5" /> Individual Agent
               </button>
-              <button onClick={() => { setIsAgency(true); setSelectedPlan('AGENCY'); }} className={`flex items-center gap-2 px-6 py-3 rounded-xl transition ${isAgency ? 'bg-purple-700/20 border border-purple-500/30 text-purple-300' : 'bg-ink-800 text-ink-400'}`}>
+              <button onClick={() => { setIsAgency(true); setSelectedBundle('BUNDLE_5000'); }} className={`flex items-center gap-2 px-6 py-3 rounded-xl transition ${isAgency ? 'bg-purple-700/20 border border-purple-500/30 text-purple-300' : 'bg-ink-800 text-ink-400'}`}>
                 <Building2 className="w-5 h-5" /> Agency
               </button>
             </div>
 
-            {/* Billing Cycle */}
-            <div className="flex justify-center gap-3 mb-8">
-              <button onClick={() => setCycle('MONTHLY')} className={`px-5 py-2 rounded-full text-sm font-semibold transition ${cycle === 'MONTHLY' ? 'bg-white shadow text-purple-700' : 'text-ink-400 bg-ink-800'}`}>Monthly</button>
-              <button onClick={() => setCycle('ANNUAL')} className={`px-5 py-2 rounded-full text-sm font-semibold transition ${cycle === 'ANNUAL' ? 'bg-white shadow text-purple-700' : 'text-ink-400 bg-ink-800'}`}>Annual <span className="text-green-500 text-xs">Save 15%</span></button>
-            </div>
-
-            {/* Plans Grid */}
-            <div className={`grid gap-4 ${isAgency ? 'grid-cols-1 max-w-md mx-auto' : 'grid-cols-1 md:grid-cols-3'}`}>
-              {(isAgency ? PLANS.filter(p => p.id === 'AGENCY') : PLANS.filter(p => p.id !== 'AGENCY')).map(p => (
-                <button key={p.id} onClick={() => setSelectedPlan(p.id)} className={`relative p-6 rounded-xl text-left transition ${selectedPlan === p.id ? 'bg-purple-700/20 border-2 border-purple-500/50' : 'bg-ink-800/50 border border-white/5 hover:border-purple-500/20'}`}>
+            {/* Bundles (lib/bundles.ts) — all five, because an agency can buy
+                a big bundle or a small one. */}
+            <div className="grid gap-4 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3">
+              {BUNDLES.map(p => (
+                <button key={p.id} onClick={() => setSelectedBundle(p.id)} className={`relative p-5 rounded-xl text-left transition ${selectedBundle === p.id ? 'bg-purple-700/20 border-2 border-purple-500/50' : 'bg-ink-800/50 border border-white/5 hover:border-purple-500/20'}`}>
                   {p.popular && <div className="absolute -top-3 left-1/2 -translate-x-1/2 badge badge-brand">Most Popular</div>}
                   <h3 className="font-bold text-lg text-white">{p.name}</h3>
                   <p className="text-xs text-ink-400 mt-1">{p.tagline}</p>
-                  <div className="mt-3">
-                    <span className="text-3xl font-black text-white">{formatZar(cycle === 'ANNUAL' ? p.annualZar : p.monthlyZar)}</span>
-                    <span className="text-ink-400 text-sm">/month</span>
+                  <div className="mt-3 flex flex-wrap items-baseline gap-x-2 gap-y-1">
+                    <span className="text-2xl font-black text-white">{formatZar(p.zar)}</span>
+                    <span className="text-[10px] font-semibold text-purple-300 border border-purple-500/40 rounded-full px-2 py-0.5 whitespace-nowrap">12 months</span>
                   </div>
-                  <p className="text-sm text-purple-400 font-semibold mt-2">{p.monthlyCredits} credits/month ≈ {creditListZar(p.monthlyCredits)}</p>
+                  <p className="text-sm text-purple-400 font-semibold mt-2">{p.credits.toLocaleString('en-ZA')} credits ≈ {creditListZar(p.credits)}</p>
                   <ul className="mt-4 space-y-2">
-                    {p.features.slice(0, 4).map((f, i) => (
+                    {p.features.slice(0, 3).map((f, i) => (
                       <li key={i} className="flex items-center gap-2 text-xs text-ink-300"><Check className="w-3 h-3 text-purple-400" /> {f}</li>
                     ))}
                   </ul>
-                  {isAgency && (
+                  {isAgency && p.id === 'BUNDLE_5000' && (
                     <div className="mt-4 p-2 bg-yellow-950/30 border border-yellow-500/20 rounded-lg">
                       <p className="text-xs text-yellow-300">⚠️ Limited to 10 agents per agency. Create additional agencies for more.</p>
                     </div>
@@ -356,7 +348,7 @@ export default function SignupPage() {
                 Continue <ArrowRight className="w-5 h-5" />
               </button>
               <p className="mt-4 text-sm text-ink-400">
-                No card needed to start — you'll create a free account unless you choose to subscribe.
+                No card needed to start — you'll create a free account unless you choose to buy a bundle.
               </p>
 
               {/* Zero-risk entry — skip plan selection entirely and register
@@ -366,7 +358,7 @@ export default function SignupPage() {
                   <span className="font-semibold text-white">Just exploring?</span>{' '}
                   <button
                     type="button"
-                    onClick={() => { setIsAgency(false); setSelectedPlan('PROFESSIONAL'); setSubscribeNow(false); setError(''); setStep('details'); }}
+                    onClick={() => { setIsAgency(false); setSelectedBundle('BUNDLE_350'); setSubscribeNow(false); setError(''); setStep('details'); }}
                     className="text-purple-400 hover:text-purple-300 font-medium underline"
                   >
                     Create a free account
@@ -468,8 +460,8 @@ export default function SignupPage() {
                 <label className="flex items-start gap-3 cursor-pointer p-3 rounded-xl bg-purple-950/30 border border-purple-500/20">
                   <input type="checkbox" checked={subscribeNow} onChange={e => setSubscribeNow(e.target.checked)} className="mt-1 w-4 h-4 rounded" />
                   <span className="text-xs text-ink-300">
-                    <span className="text-white font-semibold">Subscribe to {plan.name} now — {formatZar(price)}{cycle === 'ANNUAL' ? ' per month, billed annually' : ' per month'}.</span>{' '}
-                    You'll continue to secure Paystack checkout after creating your account. Leave this unchecked to create a free account — no card, {SIGNUP_BONUS} free credits, upgrade any time from Billing.
+                    <span className="text-white font-semibold">Buy the {bundle.name} bundle now — {formatZar(bundle.zar)} once for {bundle.credits.toLocaleString('en-ZA')} credits, valid 12 months.</span>{' '}
+                    You'll continue to secure Paystack checkout after creating your account. Leave this unchecked to create a free account — no card, {SIGNUP_BONUS} free credits, buy a bundle any time from Billing.
                   </span>
                 </label>
               )}
@@ -520,10 +512,7 @@ export default function SignupPage() {
                       // referral, so the visitor comes back to this plan's
                       // payment page instead of a free dashboard.
                       const q = new URLSearchParams({ redirect: postAuthUrl });
-                      if (subscribeSelected) {
-                        q.set('plan', selectedPlan);
-                        q.set('cycle', cycle);
-                      }
+                      if (subscribeSelected) q.set('bundle', selectedBundle);
                       if (referralCode) q.set('ref', referralCode);
                       window.location.href = `/api/users?action=auth_google_start&${q.toString()}`;
                     }}
@@ -581,11 +570,11 @@ export default function SignupPage() {
                 ) : !subscribeSelected ? (
                   <>
                     <li>You'll land on your dashboard with {SIGNUP_BONUS} free credits</li>
-                    <li>No card needed — subscribe any time from Billing, whenever you're ready</li>
+                    <li>No card needed — buy a bundle any time from Billing, whenever you're ready</li>
                   </>
                 ) : (
                   <>
-                    <li>You'll land on the {plan.name} payment page, signed in</li>
+                    <li>You'll land on the {bundle.name} bundle payment page, signed in</li>
                     <li>Pay with Paystack → straight to your dashboard, where a welcome message and a short tour are waiting</li>
                   </>
                 )}

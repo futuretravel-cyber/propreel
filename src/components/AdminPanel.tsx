@@ -829,6 +829,7 @@ function AdminPnl() {
             rows={s ? [
               { line: 'Subscription revenue', amount: s.revenue.subscription },
               { line: 'Credit top-ups (one-off)', amount: s.revenue.topups },
+              { line: '  of which 12-month bundles', amount: s.revenue.bundles },
               { line: 'Refunds & adjustments', amount: s.revenue.refunds },
               { line: 'Total revenue', amount: s.revenue.total },
               { line: 'Recognised revenue @ R1.00/credit', amount: s.usage.recognizedRevenue },
@@ -871,6 +872,7 @@ function AdminPnl() {
                 <PnlSectionRow title="Revenue — cash collected" />
                 <PnlLine label="Subscription revenue" value={fmt(s.revenue.subscription)} />
                 <PnlLine label="Credit top-ups (one-off)" value={fmt(s.revenue.topups)} />
+                <PnlLine label="· of which 12-month bundles" value={fmt(s.revenue.bundles)} />
                 {s.revenue.refunds !== 0 && <PnlLine label="Refunds & adjustments" value={fmt(s.revenue.refunds)} />}
                 <PnlLine label="Total revenue" value={fmt(s.revenue.total)} bold />
 

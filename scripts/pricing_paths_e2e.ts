@@ -38,7 +38,7 @@
  * account's balance untouched (asserted) — only ledger rows accumulate.
  */
 import { SESSION_COOKIE as COOKIE_NAME } from '../lib/auth';
-import { TIERS, jobCredits, SCRIPT_CREDITS, scriptCreditsForDuration, IMAGE_EDIT_CREDITS, STAGING_EDIT_CREDITS, STAGING_PRESET_IDS, DESCRIPTION_CREDITS, SOCIAL_POST_CREDITS, TRANSLATE_CREDITS, flashheadCreditsForText, FLASHHEAD_MAX_SECONDS, NARRATION_WORDS_PER_SEC } from '../lib/renderPricing';
+import { TIERS, jobCredits, SCRIPT_CREDITS, scriptCreditsForDuration, IMAGE_EDIT_CREDITS, STAGING_EDIT_CREDITS, STAGING_PRESET_IDS, DESCRIPTION_CREDITS, SOCIAL_POST_CREDITS, TRANSLATE_CREDITS, flashheadCreditsForText, FLASHHEAD_MAX_SECONDS, FLASHHEAD_CREDITS_PER_10S, NARRATION_WORDS_PER_SEC } from '../lib/renderPricing';
 
 // ── Config ────────────────────────────────────────────────────────────────
 const EMAIL = process.env.E2E_ACCOUNT_EMAIL || 'futuretravel@gmail.com';
@@ -60,7 +60,7 @@ const RESTORE_OVERRIDE = process.env.E2E_RESTORE_PLAN; // 'NONE' | 'STARTER' | �
 const PLANS = ['STARTER', 'PROFESSIONAL', 'PREMIUM', 'AGENCY'] as const;
 // Expected plan allowances (docs/credit-pricing-runbook.md; DB row is truth —
 // a mismatch fails the run so a plan-allowance typo gets caught here).
-const EXPECTED_PLAN_CREDITS: Record<string, number> = { STARTER: 110, PROFESSIONAL: 520, PREMIUM: 1150, AGENCY: 4300 };
+const EXPECTED_PLAN_CREDITS: Record<string, number> = { STARTER: 144, PROFESSIONAL: 655, PREMIUM: 1412, AGENCY: 5556 };
 /** Worker per-attempt cap is 110s × ≤3 fallback attempts; heaviest path ≤210s. */
 const GEN_TIMEOUT_MS = 240_000;
 
@@ -121,14 +121,14 @@ function enginePhase() {
     check(`script ${dur}s == ${expect} credit${expect === 1 ? '' : 's'} (server-priced)`, scriptCreditsForDuration(dur) === expect && jobCredits('script', { duration: dur }) === expect);
   }
   check('description scope == 1 credit (server-priced)', jobCredits('description') === DESCRIPTION_CREDITS && DESCRIPTION_CREDITS === 1);
-  check('social_post scope == 2 credits (server-priced)', jobCredits('social_post') === SOCIAL_POST_CREDITS && SOCIAL_POST_CREDITS === 2);
+  check(`social_post scope == ${SOCIAL_POST_CREDITS} credits (server-priced)`, jobCredits('social_post') === SOCIAL_POST_CREDITS);
   check(`plain preset edit == ${IMAGE_EDIT_CREDITS}`, jobCredits('edit', { presetId: 'sky_fix' }) === IMAGE_EDIT_CREDITS);
   for (const id of STAGING_PRESET_IDS) check(`staging preset ${id} == ${STAGING_EDIT_CREDITS}`, jobCredits('edit', { presetId: id }) === STAGING_EDIT_CREDITS);
   check('edit unknown preset falls back to base rate', jobCredits('edit', { presetId: 'not_a_preset' }) === IMAGE_EDIT_CREDITS);
   // FlashHead: per-10s blocks at 2.4 words/s, hard 90s cap (≈216 words)
-  const words30 = 30; const expect30 = Math.ceil((words30 / NARRATION_WORDS_PER_SEC) / 10) * 2;
+  const words30 = 30; const expect30 = Math.ceil((words30 / NARRATION_WORDS_PER_SEC) / 10) * FLASHHEAD_CREDITS_PER_10S;
   const got30 = flashheadCreditsForText('x '.repeat(words30).trim());
-  check(`flashhead 30 words == ${expect30} (2 per 10s block)`, got30 === expect30, got30);
+  check(`flashhead 30 words == ${expect30} (${FLASHHEAD_CREDITS_PER_10S} per 10s block)`, got30 === expect30, got30);
   check('flashhead just over 90s cap → null', flashheadCreditsForText('x '.repeat(Math.ceil(FLASHHEAD_MAX_SECONDS * NARRATION_WORDS_PER_SEC) + 10).trim()) === null);
 }
 

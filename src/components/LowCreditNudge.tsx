@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { Zap, X, ArrowRight, CreditCard } from 'lucide-react';
 import { useCredit, isFreeTierUser } from '../context/AuthContext';
-import { PLANS, SIGNUP_BONUS } from '../lib/constants';
+import { SIGNUP_BONUS } from '../lib/constants';
+import { BUNDLES } from '../../lib/bundles';
 
 /**
  * Out-of-credits conversion nudge (free tier).
@@ -61,7 +62,9 @@ export default function LowCreditNudge() {
 
   if (!open) return null;
 
-  const starter = PLANS.find(p => p.id === 'STARTER');
+  // Plans are closed (2026-12-14) — the smallest 12-month bundle is the
+  // cheapest way out of an empty balance.
+  const starter = BUNDLES[0];
 
   return (
     <div className="fixed inset-0 z-[10000] flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="out-of-credits-title">
@@ -88,8 +91,8 @@ export default function LowCreditNudge() {
         </p>
         <p className="text-ink-400 text-sm mb-5">
           {starter
-            ? `Upgrade to keep creating: ${starter.name} is R${starter.monthlyZar}/mo for ${starter.monthlyCredits.toLocaleString('en-ZA')} credits — every render, description and social post unlocked.`
-            : 'Upgrade to keep creating — every render, description and social post unlocked.'}
+            ? `Keep creating: the ${starter.name} bundle is R${starter.zar} once for ${starter.credits.toLocaleString('en-ZA')} credits, valid 12 months — every render, description and social post unlocked.`
+            : 'Keep creating — every render, description and social post unlocked.'}
         </p>
 
         <div className="flex flex-col sm:flex-row gap-2">
@@ -98,7 +101,7 @@ export default function LowCreditNudge() {
             onClick={dismiss}
             className="btn btn-primary flex-1 justify-center whitespace-nowrap"
           >
-            View plans <ArrowRight className="w-4 h-4" />
+            View bundles <ArrowRight className="w-4 h-4" />
           </Link>
           <Link
             to="/payment?topup=true&amount=50"

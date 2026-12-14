@@ -1495,7 +1495,7 @@ export function VideoTab({ sharedScript, onScriptChange, langCheck, initialImage
             onChange={setVoice}
             language={language}
             preview={voicePreview}
-            costLabel={`${NARRATION_CREDITS} ${NARRATION_CREDITS === 1 ? 'credit' : 'credits'}`}
+            costLabel={`${NARRATION_CREDITS} ${Number(NARRATION_CREDITS) === 1 ? 'credit' : 'credits'}`}
           />
         )}
         {!noNarration && voicePreview.error && <p className="text-xs text-red-400 mt-1">{voicePreview.error}</p>}

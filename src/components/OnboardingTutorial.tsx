@@ -70,7 +70,7 @@ export default function OnboardingTutorial({ onComplete }: { onComplete?: () => 
     {
       id: 'photo',
       title: 'AI Photo Editor',
-      description: 'Upload a photo, pick a preset (day-to-dusk, sky fix, declutter…), and let AI enhance it — 1 credit per render.',
+      description: 'Upload a photo, pick a preset (day-to-dusk, sky fix, declutter…), and let AI enhance it — 2 credits per render.',
       icon: Camera,
       action: '/dashboard/photo-editor',
     },
@@ -84,7 +84,7 @@ export default function OnboardingTutorial({ onComplete }: { onComplete?: () => 
     {
       id: 'social',
       title: 'Social Media Posts',
-      description: 'Fill in the property details (beds, baths, features, photos) and AI writes platform-ready posts — 2 credits per post.',
+      description: 'Fill in the property details (beds, baths, features, photos) and AI writes platform-ready posts — 3 credits per post.',
       icon: Image,
       action: '/dashboard/social',
     },

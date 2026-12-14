@@ -60,6 +60,11 @@ export interface Tier {
  * ESSENTIAL was not in the ladder and stays 5/10 (now R7.50/R15 at the
  * new credit value). Avatar is 2 credits per 10s (lib/renderPricing.ts).
  *
+ * 2026-12-14: 1 credit = R1.00 (client's call). Every tier's credit count
+ * moved 1.5x so the Rand price per render is unchanged: Essential 8/15,
+ * Social 51/90/134, Cinematic 71/95/143, Premium 90/120/150, Budget 30/51.
+ * Avatar is now 3 credits per 10s, edits 2, description 1, social post 3.
+ *
  * Same-day floor raise (2026-10-19): the ladder's long reels breached the
  * 40% margin floor (Social 60/90s at 24/21%, Cinematic 60/90s at 37/29%),
  * so 60/90s moved to the exact floor prices at R1.50/credit — Social
@@ -103,8 +108,8 @@ export const TIERS: Tier[] = [
     resolution: '1080p',
     engine: null,
     configurations: [
-      { duration: 30, images: 6, credits: 5 },
-      { duration: 60, images: 12, credits: 10 },
+      { duration: 30, images: 6, credits: 8 },
+      { duration: 60, images: 12, credits: 15 },
     ],
   },
   {
@@ -117,9 +122,9 @@ export const TIERS: Tier[] = [
     resolution: '512p',
     engine: 'motion-standard',
     configurations: [
-      { duration: 30, images: 6, credits: 34 },
-      { duration: 60, images: 12, credits: 60 },
-      { duration: 90, images: 18, credits: 89 },
+      { duration: 30, images: 6, credits: 51 },
+      { duration: 60, images: 12, credits: 90 },
+      { duration: 90, images: 18, credits: 134 },
     ],
   },
   {
@@ -133,9 +138,9 @@ export const TIERS: Tier[] = [
     resolution: '768p',
     engine: 'motion-standard',
     configurations: [
-      { duration: 30, images: 6, credits: 47 },
-      { duration: 60, images: 12, credits: 63 },
-      { duration: 90, images: 18, credits: 95 },
+      { duration: 30, images: 6, credits: 71 },
+      { duration: 60, images: 12, credits: 95 },
+      { duration: 90, images: 18, credits: 143 },
     ],
   },
   {
@@ -151,9 +156,9 @@ export const TIERS: Tier[] = [
     resolution: '1080p',
     engine: 'motion-standard',
     configurations: [
-      { duration: 30, images: 6, credits: 60 },
-      { duration: 60, images: 12, credits: 80 },
-      { duration: 90, images: 18, credits: 100 },
+      { duration: 30, images: 6, credits: 90 },
+      { duration: 60, images: 12, credits: 120 },
+      { duration: 90, images: 18, credits: 150 },
     ],
   },
   {
@@ -172,8 +177,8 @@ export const TIERS: Tier[] = [
     resolution: '512p', // display fallback — the real pick is per-config below
     engine: 'motion-standard',
     configurations: [
-      { duration: 30, images: 6, credits: 20, resolution: '512p' },
-      { duration: 30, images: 6, credits: 34, resolution: '768p' },
+      { duration: 30, images: 6, credits: 30, resolution: '512p' },
+      { duration: 30, images: 6, credits: 51, resolution: '768p' },
     ],
   },
 ];

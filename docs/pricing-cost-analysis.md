@@ -1,5 +1,13 @@
 # Cost vs Price = Profit — per-service rundown (Oct 2026)
 
+> **2026-12-14 — 1 credit = R1.00.** The SA site now sells credits at **R1.00**
+> (`CREDIT_PACK_RAND`). Every credit count moved 1.5x in the same change and
+> every wallet balance was scaled 1.5x, so the **Rand price of every row below
+> is unchanged**; only the ⚡ counts in brackets are now 1.5x the old figure
+> (e.g. photo edit 1 ⚡ → 2 ⚡ = R2.00, Social 30s 34 ⚡ → 51 ⚡ = R51.00).
+> Read every "R1.50" below as "R1.00", and every margin as **unchanged**.
+> The international site still charges $0.10 per credit.
+
 **Assumption: 1 credit = R1.50 retail (list value)** since the 2026-10-19 reprice (top-up packs charge R1.50/credit cash via `CREDIT_PACK_RAND` in `lib/renderPricing.ts` since the 2026-10-21 parity reprice; plans bundle ≈R1.10–1.17/credit since the final 2026-10-21 ladder — Starter 110, Professional 520, Premium 1 150, Agency 4 300 credits at unchanged prices).
 
 ## Source prices (verified from vendor pages, 13 Oct 2026)

@@ -181,6 +181,26 @@ export const BackendAPI = {
   },
 
   /**
+   * Buy a 12-month credit bundle. The server owns the price and the credit
+   * count (lib/bundles.ts) — the browser only names the bundle, so a modified
+   * client can never choose what it pays or what it receives.
+   */
+  async initializeBundlePayment(userId: string, bundleId: string, email: string): Promise<PaymentInitializeResponse> {
+    const response = await fetch(`${API_BASE}/api/paystack/initialize`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ user_id: userId, bundle_id: bundleId, email, confirm_repeat: true }),
+    });
+
+    if (!response.ok) {
+      const error = await response.json();
+      throw new Error(error.error || 'Failed to initialize payment');
+    }
+
+    return response.json();
+  },
+
+  /**
    * Verify Paystack payment
    */
   async verifyPayment(reference: string): Promise<PaymentVerifyResponse> {
@@ -199,28 +219,11 @@ export const BackendAPI = {
   },
 
   /**
-   * Create subscription
+   * Plan checkout was removed on 2026-12-14 with the plan ladder: new plan
+   * sales are closed and /api/subscriptions?action=checkout answers 410
+   * PLANS_RETIRED. Bundles are bought through initializeBundlePayment above;
+   * existing subscribers renew through Paystack, not through the browser.
    */
-  /**
-   * Start pay-before-activate plan checkout. Returns a Paystack hosted
-   * authorization_url to redirect to; the callback's server-side verify
-   * activates the subscription (action=create is a reference-gated
-   * fallback for stale bundles, never a free path).
-   */
-  async checkoutSubscription(userId: string, planId: string, cycle: 'MONTHLY' | 'ANNUAL') {
-    const response = await fetch(`${API_BASE}/api/subscriptions?action=checkout`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ user_id: userId, plan_id: planId, cycle }),
-    });
-
-    if (!response.ok) {
-      const error = await response.json();
-      throw new Error(error.error || 'Failed to start checkout');
-    }
-
-    return response.json();
-  },
 
   /**
    * Cancel subscription

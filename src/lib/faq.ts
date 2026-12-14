@@ -1,10 +1,12 @@
-import { TIERS, CREDIT_PACK_RAND } from '../../lib/renderPricing';
-import { PLANS, SIGNUP_BONUS, RETENTION_DAYS } from './constants';
+import { TIERS, CREDIT_PACK_RAND, IMAGE_EDIT_CREDITS, SOCIAL_POST_CREDITS, FLASHHEAD_CREDITS_PER_10S } from '../../lib/renderPricing';
+import { SIGNUP_BONUS, RETENTION_DAYS } from './constants';
+import { BUNDLES } from '../../lib/bundles';
 import {
   CREDIT_EXPIRY_RULE,
   CREDIT_ROLLOVER_RULE,
   CREDIT_CANCEL_RULE,
   CREDIT_SPEND_RULE,
+  BUNDLE_RULE,
 } from '../../lib/creditPolicy';
 
 export interface FaqItem {
@@ -22,7 +24,7 @@ const tierCreditRanges = TIERS.map((t) => {
 const allTierCredits = TIERS.flatMap((t) => t.configurations.map((c) => c.credits));
 const tierCreditSpan = `${Math.min(...allTierCredits)}–${Math.max(...allTierCredits)}`;
 const essential30 = TIERS.find((t) => t.id === 'ESSENTIAL')?.configurations[0]?.credits ?? 5;
-const agencyCredits = PLANS.find((p) => p.id === 'AGENCY')?.monthlyCredits ?? 0;
+const biggestBundle = BUNDLES[BUNDLES.length - 1];
 
 /** The single FAQ list — rendered both in the in-app Help modal and on the
  *  public /faq page, which the marketing footer links to. */
@@ -30,7 +32,7 @@ export const FAQS: FaqItem[] = [
   {
     category: 'Getting started',
     q: 'How do credits work?',
-    a: `Every action in PropReel uses credits: AI photo edits (including staging) cost 1 credit, video tiers cost ${tierCreditSpan} credits depending on tier (${tierCreditRanges}), a property description is 1 credit, a social post is 2 credits, and AI Avatar videos are billed at 2 credits per 10 seconds of narration (90-second cap). You get ${SIGNUP_BONUS} free credits on signup — enough for one Essential 30-second reel (${essential30} credits). Credits are listed at R${CREDIT_PACK_RAND.toFixed(2)} each, so a balance always shows its rand value.`,
+    a: `Every action in PropReel uses credits: AI photo edits (including staging) cost ${IMAGE_EDIT_CREDITS} credits, video tiers cost ${tierCreditSpan} credits depending on tier (${tierCreditRanges}), a property description is 1 credit, a social post is ${SOCIAL_POST_CREDITS} credits, and AI Avatar videos are billed at ${FLASHHEAD_CREDITS_PER_10S} credits per 10 seconds of narration (90-second cap). You get ${SIGNUP_BONUS} free credits on signup — enough for one Essential 30-second reel (${essential30} credits). Credits are listed at R${CREDIT_PACK_RAND.toFixed(2)} each, so a balance always shows its rand value.`,
   },
   {
     category: 'Getting started',
@@ -54,8 +56,8 @@ export const FAQS: FaqItem[] = [
   },
   {
     category: 'Credits & billing',
-    q: 'Can I cancel anytime?',
-    a: `Yes — no contracts. Cancel from Credits → Billing → Cancel subscription; your plan stays active until the end of the paid period. ${CREDIT_CANCEL_RULE}`,
+    q: 'Do I have to subscribe?',
+    a: `No. There is no subscription any more — you buy a 12-month credit bundle once and spend the credits whenever you like. ${BUNDLE_RULE} ${CREDIT_CANCEL_RULE}`,
   },
   {
     category: 'Credits & billing',
@@ -80,12 +82,12 @@ export const FAQS: FaqItem[] = [
   {
     category: 'Tools',
     q: 'What is the AI Photo Editor?',
-    a: 'It enhances listing photos in one click: sky replacement, lawn greening, decluttering, twilight conversion and virtual staging across eight furniture styles. Every edit costs 1 credit, and you can compare before and after side by side before downloading.',
+    a: 'It enhances listing photos in one click: sky replacement, lawn greening, decluttering, twilight conversion and virtual staging across eight furniture styles. Every edit costs 2 credits, and you can compare before and after side by side before downloading.',
   },
   {
     category: 'Account & agency',
-    q: 'How does the Agency plan work?',
-    a: `The Agency plan gives your brokerage a shared pool of ${agencyCredits.toLocaleString('en-ZA')} credits a month for up to 25 agents. Invite team members from the Agency page, set per-agent limits, and see team-wide spend analytics.`,
+    q: 'How does a team use PropReel?',
+    a: `Create an agency account, invite up to 25 agents and buy a bundle for the shared pool — the biggest is ${biggestBundle.credits.toLocaleString('en-ZA')} credits for ${('R' + biggestBundle.zar.toLocaleString('en-ZA'))}, valid for 12 months. Set per-agent limits from the Agency page and see team-wide spend analytics.`,
   },
   {
     category: 'Account & agency',

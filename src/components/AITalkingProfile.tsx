@@ -5,7 +5,7 @@ import { useCredit } from '../context/AuthContext';
 import { useConfirm } from '../context/ConfirmContext';
 import type { VoiceoverLanguageCheck } from '../lib/useVoiceoverLanguageCheck';
 import { useAvatarPhotoIssue } from '../lib/useAvatarPhotoIssue';
-import { flashheadCreditsForText, narrationSecondsForText, FLASHHEAD_MAX_SECONDS, NARRATION_WORDS_PER_SEC } from '../../lib/renderPricing';
+import { flashheadCreditsForText, narrationSecondsForText, FLASHHEAD_MAX_SECONDS, NARRATION_WORDS_PER_SEC, FLASHHEAD_CREDITS_PER_10S } from '../../lib/renderPricing';
 
 interface AITalkingProfileProps {
   enabled: boolean;
@@ -141,7 +141,7 @@ export default function AITalkingProfile({
               <h3 id="avatar-credit-warning-title" className="text-lg font-bold text-white">AI Avatar adds {CREDIT_COST ?? '—'} credits</h3>
             </div>
             <p className="text-sm text-ink-300 mb-3">
-              Billed by length: <strong className="text-amber-300">2 credits per 10 seconds of narration</strong> — this script is ≈{Math.round(narrationSecs)}s, so <strong className="text-amber-300">{CREDIT_COST ?? '—'} credits will be added to the final render</strong>. Step 8's Generate Video button shows the combined total before you pay.
+              Billed by length: <strong className="text-amber-300">{FLASHHEAD_CREDITS_PER_10S} credits per 10 seconds of narration</strong> — this script is ≈{Math.round(narrationSecs)}s, so <strong className="text-amber-300">{CREDIT_COST ?? '—'} credits will be added to the final render</strong>. Step 8's Generate Video button shows the combined total before you pay.
             </p>
             <p className="text-xs text-ink-400 mb-4">
               When you press Generate Video, your avatar renders first, then the video with the avatar in the top-left corner. The avatar's voiceover replaces the reel's narration — pick the script and voice on Step 5.

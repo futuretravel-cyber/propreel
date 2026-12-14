@@ -162,7 +162,7 @@ const POSTS: BlogPost[] = [
         items: [
           '**Videographer on site:** roughly R1 500–R5 000 per property depending on location and edits — worth it for R5m+ listings, hard to justify for every new instruction.',
           '**DIY on a phone:** free, but the editing time is real — most agents underestimate it at 2–4 hours per listing.',
-          '**AI from your existing photos:** upload the photos you already took, pick a tier and voice, and get a narrated reel back in minutes. On [PropReel pricing](/pricing) this works out to a few rand per video in credits — [create a free account](/register) and you start with 5 free credits.',
+          '**AI from your existing photos:** upload the photos you already took, pick a tier and voice, and get a narrated reel back in minutes. On [PropReel pricing](/pricing) this works out to a few rand per video in credits — [create a free account](/register) and you start with 8 free credits.',
         ],
       },
       { type: 'h2', text: 'Formats portals and social platforms actually accept' },

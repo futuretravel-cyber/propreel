@@ -17,13 +17,14 @@ import { ToastProvider, useToast } from './context/ToastContext';
 import { ConfirmProvider } from './context/ConfirmContext';
 import { SearchButton } from './components/GlobalSearch';
 import { DEFAULT_VOICE_LANGUAGE, PLANS, SIGNUP_BONUS, RETENTION_NOTICE, RETENTION_NOTICE_LONG, RETENTION_DAYS, SOCIAL_LINKS } from './lib/constants';
+import { BUNDLES, BUNDLE_RATE, bundleZarPerCredit } from '../lib/bundles';
 import { CREDIT_EXPIRY_RULE, CREDIT_ROLLOVER_RULE } from '../lib/creditPolicy';
 import { AI_DISCLAIMER_TEXT } from './lib/aiDisclaimer';
 import { useStudioDraft, studioDraftKey } from './lib/studioDrafts';
 import { formatZar, formatDate, creditValueZar, zarComma, zarCommaCompact } from './lib/utils';
 import { useApprovedReviews } from './lib/useReviews';
 import { useActivity } from './lib/useActivity';
-import { CREDIT_PACK_RAND, BLACK_FRIDAY_BONUS_RATE, BLACK_FRIDAY_PACK_CREDITS, IMAGE_EDIT_CREDITS, STAGING_EDIT_CREDITS, DESCRIPTION_CREDITS, SOCIAL_POST_CREDITS, SOCIAL_PACK_CREDITS } from '../lib/renderPricing';
+import { CREDIT_PACK_RAND, BLACK_FRIDAY_BONUS_RATE, BLACK_FRIDAY_PACK_CREDITS, IMAGE_EDIT_CREDITS, STAGING_EDIT_CREDITS, DESCRIPTION_CREDITS, SOCIAL_POST_CREDITS, SOCIAL_PACK_CREDITS, FLASHHEAD_CREDITS_PER_10S } from '../lib/renderPricing';
 import { TIERS } from '../lib/videoTiers';
 import { useVoiceoverLanguageCheck } from './lib/useVoiceoverLanguageCheck';
 import { takeVideoRender } from './lib/videoPrefill';
@@ -247,60 +248,50 @@ function FeaturePrice({ credits, note, prefix }: { credits: number; note?: strin
 }
 
 function PricingPage() {
-  const [annual, setAnnual] = useState(false);
-  // Signed-in visitors (e.g. Billing → "Choose a Plan") go straight to this
-  // plan's payment page; only new visitors need the register step first.
+  // ONE product since 2026-12-14: 12-month credit bundles (lib/bundles.ts).
+  // Plans are closed to new customers. The two grandfathered subscribers keep
+  // renewing — that is why PLANS still exists in constants — but nothing on
+  // this page sells a plan any more.
   const { user } = useAuth();
-  const cycle = annual ? 'ANNUAL' : 'MONTHLY';
-  const chooseHref = (planId: string, price: number) =>
-    user
-      ? `/payment?plan=${planId}&cycle=${cycle}&price=${price}`
-      : `/register?plan=${planId}&cycle=${cycle}`;
-  // Plan bundle economics derived from PLANS: what each credit costs on the
-  // monthly ladder vs the R1.50 top-up rate — the "plans are cheaper per
-  // credit" line can never drift from what checkout actually charges.
-  const planRates = PLANS.map(p => p.monthlyZar / p.monthlyCredits);
-  const rateLo = Math.min(...planRates);
-  const rateHi = Math.max(...planRates);
+  // Signed-in visitors go straight to the bundle's payment page; new visitors
+  // make the account first and land on the same payment page.
+  const buyHref = (bundleId: string) =>
+    user ? `/payment?bundle=${bundleId}` : `/register?bundle=${bundleId}`;
+  const rateLo = BUNDLE_RATE.lo;
+  const rateHi = BUNDLE_RATE.hi;
   const bundleSavingPct = Math.round((1 - rateLo / CREDIT_PACK_RAND) * 100);
   return (
     <PublicLayout>
       <section className="py-20 bg-ink-950">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="text-center mb-12">
-            <h1 className="text-4xl sm:text-5xl font-black text-white">Simple, transparent pricing</h1>
-            <p className="mt-4 text-lg text-ink-300">All prices include VAT. Cancel anytime.</p>
+            <h1 className="text-4xl sm:text-5xl font-black text-white">Pay once. Create for 12 months.</h1>
+            <p className="mt-4 text-lg text-ink-300">Credit bundles: one payment, 12 months of credits. No subscription, nothing to cancel.</p>
             <p className="mt-2 text-sm text-ink-400">
-              New here? <Link to="/register" className="text-purple-300 hover:text-purple-200 font-medium">Start free with {SIGNUP_BONUS} free credits</Link> — no card needed, upgrade any time.
+              New here? <Link to="/register" className="text-purple-300 hover:text-purple-200 font-medium">Start free with {SIGNUP_BONUS} free credits</Link> — no card needed, buy a bundle whenever you are ready.
             </p>
-            <div className="mt-8 inline-flex items-center gap-3 bg-ink-900 border border-white/10 rounded-full p-1">
-              <button onClick={() => { track('pricing_toggle', { to: 'monthly' }); setAnnual(false); }} className={`px-5 py-2 rounded-full text-sm font-semibold transition ${!annual ? 'bg-purple-700 text-white' : 'text-ink-400 hover:text-white'}`}>Monthly</button>
-              <button onClick={() => { track('pricing_toggle', { to: 'annual' }); setAnnual(true); }} className={`px-5 py-2 rounded-full text-sm font-semibold transition ${annual ? 'bg-purple-700 text-white' : 'text-ink-400 hover:text-white'}`}>Annual <span className="text-green-400 text-xs">Save 15%</span></button>
-            </div>
             <div className="mt-6 mx-auto max-w-2xl rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-5 py-3">
               <p className="font-semibold text-emerald-300">Black Friday: first purchase bonus</p>
               <p className="text-sm text-ink-200">Buy the R{zarComma(Math.round(BLACK_FRIDAY_PACK_CREDITS * CREDIT_PACK_RAND))} credit pack on your first purchase and get {Math.round(BLACK_FRIDAY_PACK_CREDITS * BLACK_FRIDAY_BONUS_RATE)} bonus credits free.</p>
             </div>
             <p className="mt-6 text-sm text-ink-400">
-              Every plan bundles credits at <span className="font-semibold text-ink-200">R{rateLo.toFixed(2)}–R{rateHi.toFixed(2)} each</span> — up to {bundleSavingPct}% below the R{CREDIT_PACK_RAND.toFixed(2)}/credit top-up rate. From {PLANS[0].monthlyCredits} to {PLANS[PLANS.length - 1].monthlyCredits.toLocaleString('en-ZA')} credits a month.
+              Bundle credits cost <span className="font-semibold text-ink-200">R{rateLo.toFixed(2)}–R{rateHi.toFixed(2)} each</span> — up to {bundleSavingPct}% below the R{CREDIT_PACK_RAND.toFixed(2)}/credit top-up rate. From {BUNDLES[0].credits} to {BUNDLES[BUNDLES.length - 1].credits.toLocaleString('en-ZA')} credits, valid for 12 months.
             </p>
           </div>
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-            {PLANS.map(plan => {
-              const price = annual ? plan.annualZar : plan.monthlyZar;
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-6">
+            {BUNDLES.map(plan => {
+              const price = plan.zar;
               return (
                 <div key={plan.id} className={`card-dark p-6 relative ${plan.popular ? 'ring-2 ring-purple-600 shadow-xl' : ''}`}>
                   {plan.popular && <div className="absolute -top-3 left-1/2 -translate-x-1/2 badge badge-brand">Most popular</div>}
                   <h3 className="font-bold text-xl text-white">{plan.name}</h3>
                   <p className="text-sm text-ink-400 mt-1">{plan.tagline}</p>
-                  <div className="mt-4">
-                    <span className="text-4xl font-black text-white">{formatZar(price)}</span>
-                    <span className="text-ink-400 text-sm">/month</span>
+                  <div className="mt-4 flex flex-wrap items-baseline gap-x-2 gap-y-1">
+                    <span className="text-3xl font-black text-white">{formatZar(price)}</span>
+                    <span className="text-xs font-semibold text-purple-300 border border-purple-500/40 rounded-full px-2 py-0.5 whitespace-nowrap">12 months</span>
                   </div>
-                  <p className="text-xs text-ink-500 mt-1">
-                    {annual ? `Billed ${formatZar(plan.annualZar * 12)} once a year` : 'Billed monthly, cancel anytime'}
-                  </p>
-                  <p className="text-sm text-purple-300 font-semibold mt-2">{plan.monthlyCredits.toLocaleString('en-ZA')} credits/month = {creditValueZar(plan.monthlyCredits)}</p>
+                  <p className="text-xs text-ink-500 mt-1">One payment · no renewal</p>
+                  <p className="text-sm text-purple-300 font-semibold mt-2">{plan.credits.toLocaleString('en-ZA')} credits = {creditValueZar(plan.credits)} <span className="text-ink-400 font-normal">· R{bundleZarPerCredit(plan).toFixed(2)}/credit</span></p>
                   <ul className="mt-6 space-y-3">
                     {plan.features.map((f, i) => (
                       <li key={i} className="flex items-start gap-2 text-sm text-ink-300">
@@ -308,14 +299,14 @@ function PricingPage() {
                       </li>
                     ))}
                   </ul>
-                  <Link to={chooseHref(plan.id, price)} className={`btn w-full mt-6 min-h-[48px] flex items-center justify-center ${plan.popular ? 'btn-primary' : 'btn-secondary'}`}>
-                    Choose {plan.name}
+                  <Link to={buyHref(plan.id)} className={`btn w-full mt-6 min-h-[48px] flex items-center justify-center ${plan.popular ? 'btn-primary' : 'btn-secondary'}`}>
+                    Buy {plan.name}
                   </Link>
                 </div>
               );
             })}
           </div>
-          <p className="text-center text-sm text-ink-400 mt-8">All prices include VAT. Credit top-ups available at R{zarComma(CREDIT_PACK_RAND)}/credit (minimum 50 credits — R{zarCommaCompact(50 * CREDIT_PACK_RAND)}).</p>
+          <p className="text-center text-sm text-ink-400 mt-8">All prices include VAT — one payment, no recurring charge. Credit top-ups available at R{zarComma(CREDIT_PACK_RAND)}/credit (minimum 50 credits — R{zarCommaCompact(50 * CREDIT_PACK_RAND)}).</p>
 
           {/* Free-signup path — the zero-risk entry for undecided visitors */}
           <div className="mt-6 max-w-2xl mx-auto text-center bg-purple-950/30 border border-purple-500/20 rounded-xl p-4">
@@ -331,7 +322,7 @@ function PricingPage() {
           <div className="mt-12 max-w-3xl mx-auto">
             <h3 className="text-lg font-bold text-white text-center mb-2">What each product costs</h3>
             <p className="text-center text-sm text-ink-400 mb-6">
-              All prices include VAT. One credit costs {formatZar(CREDIT_PACK_RAND)} at the top-up rate — plan credits cost less.
+              All prices include VAT. One credit costs {formatZar(CREDIT_PACK_RAND)} at the top-up rate — bundle credits cost less.
             </p>
             <div className="bg-ink-800/50 border border-white/10 rounded-xl divide-y divide-white/5">
               {PRODUCT_PRICES.map(([name, credits, note]) => (
@@ -449,14 +440,14 @@ function AboutPage() {
           <h2 className="mt-16 text-2xl font-black text-white">What you can make</h2>
           <ul className="mt-6 space-y-4 text-ink-400 leading-relaxed">
             <li><span className="font-semibold text-white">AI property videos.</span> Social, Cinematic and Premium tiers animate listing photos with AI motion at 512p, 768p and 1080p.</li>
-            <li><span className="font-semibold text-white">AI avatar videos.</span> An AI presenter narrates a listing, billed at 2 credits per 10 seconds of narration.</li>
-            <li><span className="font-semibold text-white">AI photo editing and virtual staging.</span> Each edit or staged photo costs {IMAGE_EDIT_CREDITS} credit.</li>
-            <li><span className="font-semibold text-white">AI listing descriptions and social posts.</span> A description costs 1 credit and a social post costs 2 credits.</li>
+            <li><span className="font-semibold text-white">AI avatar videos.</span> An AI presenter narrates a listing, billed at {FLASHHEAD_CREDITS_PER_10S} credits per 10 seconds of narration.</li>
+            <li><span className="font-semibold text-white">AI photo editing and virtual staging.</span> Each edit or staged photo costs {IMAGE_EDIT_CREDITS} credits.</li>
+            <li><span className="font-semibold text-white">AI listing descriptions and social posts.</span> A description costs {DESCRIPTION_CREDITS} credit and a social post costs {SOCIAL_POST_CREDITS} credits.</li>
           </ul>
 
           <h2 className="mt-16 text-2xl font-black text-white">Credits, simply</h2>
           <div className="mt-6 grid grid-cols-1 md:grid-cols-2 gap-8 text-left">
-            <div><p className="text-3xl font-black text-purple-400">R{zarComma(CREDIT_PACK_RAND)}</p><p className="text-ink-400">Per credit, VAT included. Top-ups start at 50 credits (R75).</p></div>
+            <div><p className="text-3xl font-black text-purple-400">R{zarComma(CREDIT_PACK_RAND)}</p><p className="text-ink-400">Per credit, VAT included. Top-ups start at 50 credits (R{zarComma(50 * CREDIT_PACK_RAND)}).</p></div>
             <div><p className="text-3xl font-black text-purple-400">365 days</p><p className="text-ink-400">Every credit expires 365 days after it is added. PropReel spends your oldest credits first.</p></div>
           </div>
           <p className="mt-6 text-ink-400 leading-relaxed">
@@ -1361,7 +1352,7 @@ function LoginPage() {
               >
                 {loading ? 'Signing in…' : 'Keep browsing — sign in again'}
               </button>
-              <Link to="/pricing" className="btn btn-primary w-full text-sm">View plans to upgrade</Link>
+              <Link to="/pricing" className="btn btn-primary w-full text-sm">Buy a credit bundle</Link>
               <p className="text-[11px] text-ink-500 text-center">Rendering stays locked until you subscribe.</p>
             </div>
           )}
@@ -1659,12 +1650,12 @@ function DashboardLayout({ children }: { children: React.ReactNode }) {
           </nav>
           <div className="p-3 border-t border-white/5">
             {user?.subscription?.planId !== 'PREMIUM' && user?.subscription?.planId !== 'AGENCY' && user?.role !== 'ADMIN' && !user?.agencyId && !user?.trialExpiresAt && (
-              <Link to={`/payment?plan=PREMIUM&cycle=MONTHLY&price=${PLANS.find(pl => pl.id === 'PREMIUM')?.monthlyZar ?? ''}`} className="block mb-3 p-3 rounded-xl bg-gradient-to-r from-purple-700/20 to-purple-900/20 border border-purple-500/20 hover:border-purple-500/40 transition">
+              <Link to="/payment?bundle=BUNDLE_900" className="block mb-3 p-3 rounded-xl bg-gradient-to-r from-purple-700/20 to-purple-900/20 border border-purple-500/20 hover:border-purple-500/40 transition">
                 <div className="flex items-center gap-2">
                   <Crown className="w-4 h-4 text-yellow-400" />
-                  <span className="text-sm font-semibold text-white">Upgrade to Premium</span>
+                  <span className="text-sm font-semibold text-white">Get more credits</span>
                 </div>
-                <p className="text-xs text-ink-400 mt-1">{(PLANS.find(pl => pl.id === 'PREMIUM')?.monthlyCredits ?? 0).toLocaleString('en-ZA')} credits every month • Dedicated support</p>
+                <p className="text-xs text-ink-400 mt-1">{(BUNDLES.find(pl => pl.id === 'BUNDLE_900')?.credits ?? 0).toLocaleString('en-ZA')} credits for 12 months • Dedicated support</p>
               </Link>
             )}
             <div className="card-dark p-3 mb-3">
@@ -1828,7 +1819,7 @@ function DashboardLayout({ children }: { children: React.ReactNode }) {
               <div className="flex gap-2">
                 {isFreeTier ? (
                   <>
-                    <button onClick={() => navigate('/pricing')} className="btn btn-primary text-xs py-2 px-3 whitespace-nowrap">View plans</button>
+                    <button onClick={() => navigate('/pricing')} className="btn btn-primary text-xs py-2 px-3 whitespace-nowrap">Buy a bundle</button>
                     <button onClick={() => navigate('/payment?topup=true&amount=50')} className="btn btn-ghost text-xs py-2 px-3 whitespace-nowrap">Buy credits</button>
                   </>
                 ) : (

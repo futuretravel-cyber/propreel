@@ -17,7 +17,11 @@ export const CREDIT_EXPIRY_RULE =
   'top-up, bonus and gift credits alike. We always spend your oldest credits first.';
 
 export const CREDIT_ROLLOVER_RULE =
-  'Plan credits roll over month to month while your plan is active — they do not reset when your plan renews.';
+  'Credits are a balance, not a monthly reset. Buy another 12-month bundle before your credits expire and the new credits are added to what is left, so your balance carries over.';
+
+/** Copy for the 12-month bundle cards (lib/bundles.ts). */
+export const BUNDLE_RULE =
+  'One payment covers 12 months. Every credit in the bundle is valid for 365 days from the day you buy it, and buying again adds to your balance.';
 
 export const CREDIT_CANCEL_RULE =
   'If you cancel, credits already in your account stay usable until their expiry date.';

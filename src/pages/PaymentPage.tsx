@@ -4,6 +4,7 @@ import { useCredit } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { formatZar, creditListZar } from '../lib/utils';
 import { PLANS, CREDIT_PACK_RAND } from '../lib/constants';
+import { getBundle, BUNDLE_MONTHS } from '../../lib/bundles';
 import { CREDIT_EXPIRY_RULE, CREDIT_SPEND_RULE, CREDIT_CANCEL_RULE } from '../../lib/creditPolicy';
 import { BackendAPI } from '../lib/backendAPI';
 import { CreditCard, Check, Shield, Lock, Loader2, LogIn } from 'lucide-react';
@@ -22,6 +23,10 @@ export default function PaymentPage() {
   const priceParam = Number(searchParams.get('price')) || 0;
   const isTopup = searchParams.get('topup') === 'true';
   const topupAmount = Number(searchParams.get('amount')) || 0;
+  // 12-month bundle (lib/bundles.ts): the server owns the price and the credit
+  // count, so this page only names the bundle in the URL.
+  const bundle = getBundle(searchParams.get('bundle'));
+  const isBundle = !!bundle;
 
   // Paystack hosted-checkout redirect lands here as
   // /payment/callback?trxref=<ref>&reference=<ref>. Verify server-side so the
@@ -42,9 +47,11 @@ export default function PaymentPage() {
   // billed for the full year (annualZar × 12, matching Paystack's plan).
   // Printing `amount` for a top-up showed credits as rand (100 credits →
   // "R100" instead of R150) on the receipt.
-  const chargeZar = isTopup
-    ? Math.round(topupAmount * CREDIT_PACK_RAND)
-    : (cycle === 'ANNUAL' ? priceParam * 12 : priceParam);
+  const chargeZar = bundle
+    ? bundle.zar
+    : isTopup
+      ? Math.round(topupAmount * CREDIT_PACK_RAND)
+      : (cycle === 'ANNUAL' ? priceParam * 12 : priceParam);
   const loginPath = `/login?next=${encodeURIComponent(location.pathname + location.search)}`;
 
   const runVerify = async (reference: string) => {
@@ -92,6 +99,12 @@ export default function PaymentPage() {
         return;
       }
 
+      if (bundle) {
+        const response = await BackendAPI.initializeBundlePayment(user.id, bundle.id, user.email);
+        window.location.href = response.authorization_url;
+        return; // page navigates away
+      }
+
       if (isTopup) {
         const response = await BackendAPI.initializePayment(user.id, topupAmount, user.email);
         // Redirect to Paystack's hosted checkout page (real payment)
@@ -99,13 +112,10 @@ export default function PaymentPage() {
         return; // page navigates away
       }
 
-      // Pay-before-activate: hosted checkout for the plan's first period;
-      // the callback's server-side verify activates the subscription and
-      // refresh() reloads the plan + credits.
-      const response = await BackendAPI.checkoutSubscription(user.id, planId, cycle as 'MONTHLY' | 'ANNUAL');
-      if (!response.success) throw new Error(response.message || 'Could not start checkout');
-      window.location.href = response.authorization_url;
-      return; // page navigates away
+      // No bundle and no top-up: this is an old plan link. Plans are closed
+      // (2026-12-14) and the server refuses them with 410 PLANS_RETIRED, so
+      // send the visitor to the bundle page instead of a dead checkout.
+      navigate('/pricing');
     } catch (err: any) {
       toast.error(err.message || 'Payment failed');
       setProcessing(false);
@@ -122,18 +132,22 @@ export default function PaymentPage() {
           </div>
           <h1 className="text-2xl font-bold text-white mb-2">Payment successful</h1>
           <p className="text-ink-400 mb-4">
-            {isTopup
+            {isBundle
               ? creditsAdded
-                ? `${creditsAdded} credits added — your balance is now ${balance}.`
-                : 'Your payment went through. Your credits are in your account.'
-              : `Your ${planName} plan is now active with ${balance} credits available.`
+                ? `${creditsAdded} credits added — valid for ${BUNDLE_MONTHS} months. Your balance is now ${balance}.`
+                : `Your payment went through. Your credits are in your account, valid for ${BUNDLE_MONTHS} months.`
+              : isTopup
+                ? creditsAdded
+                  ? `${creditsAdded} credits added — your balance is now ${balance}.`
+                  : 'Your payment went through. Your credits are in your account.'
+                : `Your ${planName} plan is now active with ${balance} credits available.`
             }
           </p>
           <div className="bg-ink-800/50 rounded-xl p-4 mb-6">
             <p className="text-sm text-ink-400">Amount paid</p>
             <p className="text-2xl font-bold text-white">{formatZar(chargeZar)}</p>
-            {!isTopup && cycle === 'ANNUAL' && (
-              <p className="text-xs text-ink-500 mt-1">Annual plan — {formatZar(chargeZar)} for 12 months</p>
+            {isBundle && (
+              <p className="text-xs text-ink-500 mt-1">{bundle!.credits} credits · valid for {BUNDLE_MONTHS} months</p>
             )}
           </div>
           <Link to="/dashboard?welcome=1" className="btn btn-primary mt-4 w-full">Go to Dashboard</Link>
@@ -186,9 +200,11 @@ export default function PaymentPage() {
           </div>
           <h1 className="text-2xl font-bold text-white mb-2">Sign in to continue</h1>
           <p className="text-ink-400 text-sm mb-6">
-            {plan && !isTopup
-              ? `Sign in (or create an account) to subscribe to the ${plan.name} plan — you'll come straight back to this page.`
-              : 'Sign in (or create an account) to complete this payment — you’ll come straight back to this page.'}
+            {bundle
+              ? `Sign in (or create an account) to buy the ${bundle.name} bundle — you'll come straight back to this page.`
+              : plan && !isTopup
+                ? `Sign in (or create an account) to subscribe to the ${plan.name} plan — you'll come straight back to this page.`
+                : 'Sign in (or create an account) to complete this payment — you’ll come straight back to this page.'}
           </p>
           <Link
             to={`/login?next=${encodeURIComponent(backTo)}`}
@@ -197,7 +213,7 @@ export default function PaymentPage() {
             Sign In
           </Link>
           <Link
-            to={isTopup ? '/register' : `/register?plan=${planId}&cycle=${cycle}&price=${priceParam}`}
+            to={bundle ? `/register?bundle=${bundle.id}` : '/register'}
             className="btn w-full mt-3"
           >
             Create an account
@@ -226,23 +242,31 @@ export default function PaymentPage() {
 
         <div className="card-dark p-8">
           <h1 className="text-2xl font-bold text-white text-center mb-2">
-            {isTopup ? 'Top Up Credits' : 'Complete Your Subscription'}
+            {bundle ? 'Buy your 12-month bundle' : isTopup ? 'Top Up Credits' : 'Complete Your Subscription'}
           </h1>
           <p className="text-ink-400 text-center mb-6">
-            {isTopup ? `Add ${topupAmount} credits to your account` : `Subscribe to ${planName}`}
+            {bundle ? `${bundle.credits} credits, valid for ${BUNDLE_MONTHS} months` : isTopup ? `Add ${topupAmount} credits to your account` : `Subscribe to ${planName}`}
           </p>
 
           {/* Order Summary */}
           <div className="bg-ink-800/50 rounded-xl p-4 mb-6">
             <div className="flex items-center justify-between py-2 border-b border-white/5">
-              <span className="text-ink-400 text-sm">{isTopup ? 'Credit top-up' : `${planName} plan`}</span>
+              <span className="text-ink-400 text-sm">{bundle ? `${bundle.name} bundle` : isTopup ? 'Credit top-up' : `${planName} plan`}</span>
               <span className="text-white font-medium">
-                {isTopup
-                  ? `${topupAmount} credits × R${CREDIT_PACK_RAND.toFixed(2)}`
-                  : `${plan?.monthlyCredits ?? 0} credits/month ≈ ${creditListZar(plan?.monthlyCredits ?? 0)}`}
+                {bundle
+                  ? `${bundle.credits} credits ≈ ${creditListZar(bundle.credits)}`
+                  : isTopup
+                    ? `${topupAmount} credits × R${CREDIT_PACK_RAND.toFixed(2)}`
+                    : `${plan?.monthlyCredits ?? 0} credits/month ≈ ${creditListZar(plan?.monthlyCredits ?? 0)}`}
               </span>
             </div>
-            {!isTopup && (
+            {bundle && (
+              <div className="flex items-center justify-between py-2 border-b border-white/5">
+                <span className="text-ink-400 text-sm">Valid for</span>
+                <span className="text-white font-medium">{BUNDLE_MONTHS} months, once off</span>
+              </div>
+            )}
+            {!isTopup && !bundle && (
               <div className="flex items-center justify-between py-2 border-b border-white/5">
                 <span className="text-ink-400 text-sm">Billing cycle</span>
                 <span className="text-white font-medium">
@@ -255,7 +279,7 @@ export default function PaymentPage() {
               <span className="text-2xl font-bold text-purple-400">{formatZar(chargeZar)}</span>
             </div>
             <p className="text-xs text-ink-500 mt-2">
-              All prices include VAT{cycle === 'ANNUAL' && !isTopup ? ' · billed once for 12 months' : ''}
+              All prices include VAT{bundle ? ' · billed once for 12 months' : cycle === 'ANNUAL' && !isTopup ? ' · billed once for 12 months' : ''}
             </p>
           </div>
 
@@ -286,7 +310,7 @@ export default function PaymentPage() {
             </p>
           </div>
 
-          {!isTopup && (
+          {!isTopup && !bundle && (
             <div className="mt-4 text-center">
               <p className="text-xs text-ink-500">
                 By subscribing, you agree to our <Link to="/refund-policy" className="text-purple-400 hover:text-purple-300">Terms & Refund Policy</Link>

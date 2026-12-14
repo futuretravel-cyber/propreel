@@ -32,10 +32,18 @@ import { TIERS } from './videoTiers';
 import { AVATAR_JOB_SCOPE } from './legacySchema';
 
 /**
- * Cash price in Rands charged per credit for TOP-UP PACKS. Set to 1.50 on
- * 2026-10-21 to match the R1.50 list value every action is priced at
- * (docs/pricing-cost-analysis.md) — packs had charged R1.00/credit since
- * launch while the price list assumed R1.50.
+ * Cash price in Rands charged per credit for TOP-UP PACKS.
+ *
+ * 2026-12-14: set to 1.00 (the client's call: "1 credit = R1.00" on the SA
+ * site, while the international site charges $0.10). Every action's credit
+ * count moved 1.5x at the same time (lib/videoTiers.ts, the edit/avatar/
+ * narration/social constants below), so a customer pays the SAME Rand price
+ * per action as before — the credit is simply a smaller unit. Every wallet
+ * balance must be scaled 1.5x at cutover (scripts/migrate_credit_scale_1_5.ts)
+ * or stored credits lose a third of their value.
+ *
+ * Was 1.50 from 2026-10-21 (packs had charged R1.00/credit since launch while
+ * the price list assumed R1.50).
  *
  * Money → credits (server, never the browser): api/paystack/initialize and
  * lib/autoTopup multiply credits by this before charging.
@@ -44,13 +52,13 @@ import { AVATAR_JOB_SCOPE } from './legacySchema';
  * Client displays (CreditSystemDashboard, EnhancedBilling, PaymentPage)
  * read the same constant so quotes match the charge.
  */
-export const CREDIT_PACK_RAND = 1.5;
+export const CREDIT_PACK_RAND = 1;
 
 /**
  * Black Friday promotion: 15% bonus credits on an account's first purchase of
- * the R200 pack (133 credits), between these UTC instants.
+ * the R200 pack (200 credits at R1.00/credit), between these UTC instants.
  */
-export const BLACK_FRIDAY_PACK_CREDITS = 133;
+export const BLACK_FRIDAY_PACK_CREDITS = 200;
 export const BLACK_FRIDAY_BONUS_RATE = 0.15;
 export const BLACK_FRIDAY_START_MS = Date.parse('2026-11-27T00:00:00+02:00');
 export const BLACK_FRIDAY_END_MS = Date.parse('2027-01-01T00:00:00+02:00');
@@ -70,8 +78,10 @@ export function blackFridayBonusCredits(
  *  price bakes in a loss past ~58s. Restored to 2 credits per 10s on
  *  2026-10-19: the R1.50 reprice briefly took it to 1cr (= R1.50/10s vs the
  *  ~R1.37 unit cost ≈ 9% margin — under the 40% floor); 2cr = R3.00/10s ≈
- *  55% margin, which all client copy already stated. */
-export const FLASHHEAD_CREDITS_PER_10S = 2;
+ *  55% margin, which all client copy already stated.
+ *  2026-12-14: 3 credits per 10s at R1.00/credit = R3.00/10s — the same Rand
+ *  price and the same ~55% margin as before. */
+export const FLASHHEAD_CREDITS_PER_10S = 3;
 /** Hard cap: no avatar video may bill past 90 seconds of narration. */
 export const FLASHHEAD_MAX_SECONDS = 90;
 /** Narakeet default reading pace ≈ 145 wpm ≈ 2.4 words/sec. Estimates only
@@ -111,7 +121,7 @@ export function flashheadCreditsForText(text: string): number | null {
  * it — as a fallback for legacy clients that never send their script text.
  * New clients always send voiceover_text and are priced per 10s narration.
  */
-export const FLASHHEAD_CREDITS = 8;
+export const FLASHHEAD_CREDITS = 12;
 /** AI Writer voiceover script (Grok, vision over the uploaded photos).
  *
  *  Cost is driven by the photo count the call attaches (~2k input tokens per
@@ -141,15 +151,18 @@ export function scriptCreditsForDuration(duration: number | null | undefined): n
  *  output size in `_gpt_flare_edit` (modal/app_propreel_minimax.py): the pin
  *  holds the fal cost at the 1920x1080 row (~R0.66) instead of letting a 4K
  *  upload reach ~R1.66, so 1 credit (R1.50) still keeps a wide margin while
- *  an agent pays half as much for a 20-photo listing. */
-export const IMAGE_EDIT_CREDITS = 1;
+ *  an agent pays half as much for a 20-photo listing.
+ *  2026-12-14: 2 credits at R1.00/credit = R2.00 per edit — the R1.00 unit
+ *  makes a single-credit edit a 21% margin, so the count doubles instead and
+ *  the Rand price per edit stays in line. */
+export const IMAGE_EDIT_CREDITS = 2;
 /** Staging presets price at the same base rate as every other edit since
  *  2026-10-16: all categories run the same whole-image gpt-image-2.5/flare
  *  call, so the old 4-credit Fill-Pro-era premium no longer applies. The
  *  separate constant stays so a future cost-based re-split only edits here
  *  (the mint still decides by presetId via isStagingPreset).
- *  Priced at the same 1 credit as every other edit since 2026-12-13. */
-export const STAGING_EDIT_CREDITS = 1;
+ *  Priced at the same 2 credits as every other edit since 2026-12-14. */
+export const STAGING_EDIT_CREDITS = 2;
 /** Preset ids priced at the staging rate. Only the staging presets belong
  *  here — they run the gpt-image-2.5 whole-image path (kept in sync with
  *  modal/image_prompts.py categories). Removal presets run the same engine at
@@ -176,11 +189,11 @@ export type JobScope = 'render' | 'avatar' | 'edit' | 'script' | 'description' |
 /** AI text tools — fixed prices, previously client constants sent as the
  *  deduct amount; now dollar-priced here so server and UI share one source. */
 export const DESCRIPTION_CREDITS = 1;
-export const SOCIAL_POST_CREDITS = 2;
+export const SOCIAL_POST_CREDITS = 3;
 /** Full social pack — captions for ALL 7 platforms in one generation
  *  (audit §9). Bundled below 7×SOCIAL_POST_CREDITS because agents market a
  *  listing across every channel, not one platform at a time. */
-export const SOCIAL_PACK_CREDITS = 5;
+export const SOCIAL_PACK_CREDITS = 8;
 
 /** Voiceover Translate — the mismatch banner's one-click script rewrite.
  *  Small by design (the LLM call costs a fraction of a cent): 1 credit, the
@@ -191,7 +204,7 @@ export const SOCIAL_PACK_CREDITS = 5;
 export const TRANSLATE_CREDITS = 1;
 
 /** Flat surcharge on an AI render that carries a voiceover (narration on). */
-export const NARRATION_CREDITS = 1;
+export const NARRATION_CREDITS = 2;
 
 /**
  * Price of re-rolling ONE clip of a review-paused render (Option 2 — the

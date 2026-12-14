@@ -218,10 +218,10 @@ export function trialReminderTemplate(
     html: layout(
       urgency ? 'Your trial ends today' : `${daysLeft} days left on your trial`,
       `<p>Hi ${first} — your PropReel temporary account has <b>${daysLeft} day${daysLeft === 1 ? '' : 's'}</b> remaining (expires <b>${expires}</b>).</p>
-       <p>Your ${SIGNUP_BONUS_CREDITS} test credits are still in your balance. Subscribe to a plan before the deadline and everything carries over — projects, branding and credits. After expiry the account is removed.</p>`,
-      { url: upgradeUrl, label: 'Choose a plan' }
+              <p>Your ${SIGNUP_BONUS_CREDITS} test credits are still in your balance. Buy a 12-month credit bundle before the deadline and everything carries over — projects, branding and credits. After expiry the account is removed.</p>`,
+       { url: upgradeUrl, label: 'Choose a credit bundle' }
     ),
-    text: `Hi ${first} — your PropReel trial has ${daysLeft} day${daysLeft === 1 ? '' : 's'} left (expires ${expires}). Subscribe to keep your account: ${upgradeUrl}`,
+    text: `Hi ${first} — your PropReel trial has ${daysLeft} day${daysLeft === 1 ? '' : 's'} left (expires ${expires}). Buy a 12-month credit bundle to keep your account: ${upgradeUrl}`,
   };
 }
 
@@ -240,10 +240,10 @@ export function trialEndedTemplate(
     html: layout(
       'Your trial has ended',
       `<p>Hi ${first} — your 7-day PropReel trial has ended, so your temporary account is now locked.</p>
-       <p>Good news: your projects, branding and credits are kept for 30 days. Sign in, choose a plan and everything is restored exactly as you left it. After 30 days the account and its data are permanently deleted.</p>`,
+       <p>Good news: your projects, branding and credits are kept for 30 days. Sign in, buy a 12-month credit bundle and everything is restored exactly as you left it. After 30 days the account and its data are permanently deleted.</p>`,
       { url: loginUrl, label: 'Sign in & subscribe' }
     ),
-    text: `Hi ${first} — your PropReel trial has ended. Your account is locked but kept for 30 days. Sign in and choose a plan to restore it: ${loginUrl}`,
+    text: `Hi ${first} — your PropReel trial has ended. Your account is locked but kept for 30 days. Sign in and buy a credit bundle to restore it: ${loginUrl}`,
   };
 }
 

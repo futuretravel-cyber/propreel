@@ -47,6 +47,12 @@ export default function CreditSystemDashboard() {
   // hosted checkout, applied automatically when payment clears)
   const handleUpgradeNow = async () => {
     if (!user || upgrading) return;
+    // Plans are closed to new customers (2026-12-14): only an existing
+    // subscriber can upgrade in place; everyone else buys a 12-month bundle.
+    if (user.subscription?.status !== 'ACTIVE') {
+      navigate('/payment?bundle=BUNDLE_900');
+      return;
+    }
     setUpgrading(true);
     try {
       const result = await upgradePlan('PREMIUM', 'MONTHLY');
@@ -62,8 +68,10 @@ export default function CreditSystemDashboard() {
       );
     } catch (err: any) {
       if (err?.message?.includes('No active subscription') || err?.message?.includes('Downgrades apply')) {
-        // No active subscription — fall back to the normal checkout flow
-        navigate(`/payment?plan=PREMIUM&cycle=MONTHLY&price=${PLANS.find(pl => pl.id === 'PREMIUM')?.monthlyZar ?? ''}`);
+        // No active subscription — plans are closed (2026-12-14), so send the
+        // customer to the 12-month Premium bundle instead of a plan checkout
+        // that the server now refuses with 410 PLANS_RETIRED.
+        navigate('/payment?bundle=BUNDLE_900');
         return;
       }
       toast.error(err?.message || 'Upgrade failed — try again or use the payment page');

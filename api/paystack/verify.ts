@@ -243,14 +243,28 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     const creditsGranted =
       (Number(result.data.metadata?.credits) || amount) + (Number(result.data.metadata?.bonus_credits) || 0);
     const eventId = result.data.id != null ? `ps_${result.data.id}` : undefined;
+    // 12-month bundle (lib/bundles.ts): the same grant path, but the ledger and
+    // the invoice name the bundle so Billing, the invoice and the P&L can tell
+    // a bundle sale from a plain top-up.
+    const bundleId = String(result.data.metadata?.bundle_id || '');
+    const bundleName = String(result.data.metadata?.bundle_name || '');
+    const creditsExpireAt = new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toISOString();
+    const grantLabel = bundleName
+      ? `12-month ${bundleName} bundle: R${amount} (${creditsGranted} credits)`
+      : `Credit purchase: R${amount} (${creditsGranted} credits)`;
     const { addCredits } = await import('../../lib/userService');
     const addResult = await addCredits(
       userId,
       creditsGranted,
       'purchase',
-      `Credit purchase: R${amount} (${creditsGranted} credits)`,
-      { paystackReference: reference, paystackTransactionCode: result.data.transaction_code, via: 'verify' },
-      new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toISOString(),
+      grantLabel,
+      {
+        paystackReference: reference,
+        paystackTransactionCode: result.data.transaction_code,
+        via: 'verify',
+        ...(bundleId ? { bundle_id: bundleId, bundle_name: bundleName } : {}),
+      },
+      creditsExpireAt,
       eventId
     );
     // Mark the reference only AFTER the credit has been written, so a failed
@@ -304,8 +318,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         userEmail: payer?.email || email || '',
         amountZar: amount,
         credits: creditsGranted,
-        description: `PropReel credit top-up (${creditsGranted} credits)`,
+        description: bundleName
+          ? `PropReel 12-month ${bundleName} bundle (${creditsGranted} credits)`
+          : `PropReel credit top-up (${creditsGranted} credits)`,
         paidAt: new Date().toISOString(),
+        expiresAt: creditsExpireAt,
         userId,
       });
     } catch (invErr) {

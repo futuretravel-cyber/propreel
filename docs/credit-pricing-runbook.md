@@ -1,6 +1,11 @@
 # Credits Runbook — pricing per tool & refund semantics
 
 > Point this doc at code where it matters. Deep margin math lives separately in
+> **2026-12-14: 1 credit = R1.00.** `CREDIT_PACK_RAND` is now `1`, every credit
+> count in the catalogue moved 1.5x, and wallet balances must be scaled 1.5x
+> with `scripts/migrate_credit_scale_1_5.ts`. Rand prices per action are
+> unchanged. Read every "R1.50" below as "R1.00".
+>
 > [pricing-cost-analysis.md](pricing-cost-analysis.md). **1 credit = R1.50 retail (list value)** since the 2026-10-19 reprice; top-up packs charge **R1.50/credit** cash since the 2026-10-21 parity reprice (`CREDIT_PACK_RAND` in `lib/renderPricing.ts`, consumed by `api/paystack/initialize`), plans bundle **≈R1.10–1.17/credit** since the final 2026-10-21 ladder (see the watch note below the table).
 
 ## Who sets the price

@@ -56,6 +56,21 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     // activates. The old direct-create path below minted plan credits with
     // no payment at all (Paystack errors were swallowed), so it now demands
     // a verified reference as a fallback only.
+    // ── PLANS ARE CLOSED (2026-12-14) ──────────────────────────────────
+    // New plan sales stopped: a plan sold credits at R1.10–R1.17 each while a
+    // top-up costs R1.00, and the client moved both sites to 12-month credit
+    // bundles (lib/bundles.ts). Existing subscribers are untouched — their
+    // renewals arrive as Paystack charge.success events handled by
+    // lib/renewals.ts / the webhook, never through this endpoint. Delete this
+    // block when the last two subscribers have left.
+    if (action === 'checkout' || action === 'create') {
+      return res.status(410).json({
+        ok: false,
+        code: 'PLANS_RETIRED',
+        error: 'Plans are no longer for sale. Buy a 12-month credit bundle instead.',
+      });
+    }
+
     if (action === 'checkout') {
       const { user_id, plan_id, cycle } = req.body;
 
