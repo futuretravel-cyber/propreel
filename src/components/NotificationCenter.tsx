@@ -295,7 +295,7 @@ export default function NotificationCenter() {
                 categoryFilter === 'credits' ? 'bg-purple-700/20 text-purple-300' : 'text-ink-400 hover:text-white'
               }`}
             >
-              <Zap className="w-3 h-3" /> Credits
+              <Zap className="w-3 h-3" /> ⚡ Credits
             </button>
             <button
               onClick={() => setCategoryFilter('billing')}

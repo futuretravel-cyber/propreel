@@ -993,6 +993,7 @@ export async function authRoutes(req: VercelRequest, res: VercelResponse, action
     if (action === 'auth_logout') {
       await deleteSession(getTokenFromRequest(req));
       res.setHeader('Set-Cookie', clearSessionCookie(req));
+      res.setHeader('Clear-Site-Data', '"cookies", "storage", "cache"');
       return res.status(200).json({ success: true });
     }
 
@@ -1500,8 +1501,8 @@ export async function mediaSign(req: VercelRequest, res: VercelResponse) {
     const url = String(req.query.url || '');
     const { parseObjectUrl, signS3Url, toEdgeUrl } = await import('../../lib/s3Urls');
     const obj = parseObjectUrl(url);
-    const PREFIX = `uploads/${actor.id}/`;
-    if (!obj || obj.bucket !== (process.env.AWS_S3_RAW_BUCKET || 'propreel-raw-assets') || !obj.key.startsWith(PREFIX)) {
+    const ownsKey = obj && (obj.key.startsWith(`uploads/${actor.id}/`) || obj.key.startsWith(`branding/${actor.id}/`));
+    if (!obj || obj.bucket !== (process.env.AWS_S3_RAW_BUCKET || 'propreel-raw-assets') || !ownsKey) {
       return res.status(403).json({ error: 'Not your media' });
     }
     try {

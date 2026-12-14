@@ -330,17 +330,17 @@ export const PLANS = [
   {
     id: 'STARTER', name: 'Starter', monthlyZar: 129, annualZar: 110, monthlyCredits: 144,
     tagline: 'For the solo agent getting started.',
-    features: ['144 credits every month', 'Every Studio tool — reels, photo editing, descriptions, social', 'Landscape & portrait reels', 'Agent branding watermark', 'Email support'],
+    features: ['144 ⚡ every month', 'Every Studio tool — reels, photo editing, descriptions, social', 'Landscape & portrait reels', 'Agent branding watermark', 'Email support'],
   },
   {
     id: 'PROFESSIONAL', name: 'Professional', monthlyZar: 589, annualZar: 560, monthlyCredits: 655, popular: true,
     tagline: 'For the active agent with a full pipeline.',
-    features: ['655 credits every month', 'Everything in Starter, with credits for weekly listings', 'Landscape & portrait reels', 'Agent branding watermark', 'Priority email support'],
+    features: ['655 ⚡ every month', 'Everything in Starter, with credits for weekly listings', 'Landscape & portrait reels', 'Agent branding watermark', 'Priority email support'],
   },
   {
     id: 'PREMIUM', name: 'Premium', monthlyZar: 1270, annualZar: 1200, monthlyCredits: 1412,
     tagline: 'For top producers and boutique teams.',
-    features: ['1 412 credits every month', 'Everything in Professional, with credits for daily listings', 'Landscape & portrait reels', 'Agent branding watermark', 'Dedicated support line'],
+    features: ['1 412 ⚡ every month', 'Everything in Professional, with credits for daily listings', 'Landscape & portrait reels', 'Agent branding watermark', 'Dedicated support line'],
   },
   {
     id: 'AGENCY', name: 'Agency', monthlyZar: 5000, annualZar: 5000, monthlyCredits: 5556,
@@ -368,10 +368,13 @@ export const STRENGTH_MAX = 0.35;
 // once it is older than RETENTION_DAYS — see lib/mediaRetention.ts. UI copy
 // must use these shared strings so the promise and the cron never drift.
 export const RETENTION_DAYS = 30;
+// Agency logos and agent photos/logos are the exception: they are brand marks,
+// not listing media, so they are kept for as long as the account is open
+// (branding/ key space, lib/mediaRetention.ts).
 export const RETENTION_NOTICE =
-  `Media storage: ${RETENTION_DAYS} days — uploaded photos, AI-edited images and rendered videos are kept for ${RETENTION_DAYS} days only, then permanently deleted.`;
+  `Media storage: ${RETENTION_DAYS} days — uploaded photos, AI-edited images and rendered videos are kept for ${RETENTION_DAYS} days only, then permanently deleted. Your agency logo and agent photo/logo are kept for as long as your account is open.`;
 export const RETENTION_NOTICE_LONG =
-  `Your media is stored for ${RETENTION_DAYS} days only. Photos you upload, images produced by the Photo Editor, Virtual Staging, Furniture Removal and Twilight tools, rendered videos and AI Avatar Video clips are kept for ${RETENTION_DAYS} days and then permanently deleted — automatically, every night. Download anything you want to keep before it expires.`;
+  `Your media is stored for ${RETENTION_DAYS} days only. Photos you upload, images produced by the Photo Editor, Virtual Staging, Furniture Removal and Twilight tools, rendered videos and AI Avatar Video clips are kept for ${RETENTION_DAYS} days and then permanently deleted — automatically, every night. Download anything you want to keep before it expires. Your agency logo and your agent photo and company logo are the exception: they are kept for as long as your account is open.`;
 
 // ─── Social media + WhatsApp (single source for footer, contact page, SEO) ─
 // Keep in sync with the Organization sameAs list in index.html.

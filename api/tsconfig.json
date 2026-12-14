@@ -3,6 +3,12 @@
   "compilerOptions": {
     "module": "commonjs",
     "moduleResolution": "node",
+    "resolveJsonModule": true,
+    "baseUrl": ".",
+    "paths": {
+      "altcha-lib": ["../node_modules/altcha-lib/dist/esm/v2/index.d.ts"],
+      "altcha-lib/algorithms/pbkdf2": ["../node_modules/altcha-lib/dist/esm/v2/algorithms/pbkdf2.d.ts"]
+    },
     "types": ["node"]
   },
   "include": ["**/*.ts", "../lib/**/*.ts"]

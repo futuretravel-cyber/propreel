@@ -91,7 +91,7 @@ export function useFlashHead() {
       return null;
     }
     if (((user as any).credits ?? 0) < cost) {
-      setError(`Not enough credits — this script (~${Math.round(narrationSecs)}s of narration) costs ${cost} credits. Recharge from your dashboard.`);
+      setError(`Not enough credits — this script (~${Math.round(narrationSecs)}s of narration) costs ${cost} ⚡. Recharge from your dashboard.`);
       return null;
     }
 
@@ -113,7 +113,7 @@ export function useFlashHead() {
       }
     }
 
-    // 2) Pay at mint: ?action=job_token charges the 8 credits server-side
+    // 2) Pay at mint: ?action=job_token charges the 8 ⚡ server-side
     //    (price lives in lib/renderPricing) and returns the single-use token
     //    the worker demands before it starts an avatar job.
     setStage('deducting');

@@ -217,7 +217,7 @@ export const PropReelAPI = {
   // with embedded scripts, HTML or truncated garbage are rejected and
   // deleted, and the stored content-type is normalised to the sniffed
   // format. Throws the server's message when validation fails.
-  async uploadImageFile(userId: string | undefined, file: File): Promise<string> {
+  async uploadImageFile(userId: string | undefined, file: File, opts: { purpose?: 'branding' } = {}): Promise<string> {
     const contentType = file.type || 'image/jpeg';
     // Presign and verify are the rate-limited steps (S3's PUT never 429s) —
     // each waits out a limited window and retries once; see withRateLimitRetry.
@@ -226,7 +226,7 @@ export const PropReelAPI = {
         await fetch(`${API_BASE}/api/music?action=presign`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ user_id: userId, contentType, size: file.size }),
+          body: JSON.stringify({ user_id: userId, contentType, size: file.size, ...(opts.purpose ? { purpose: opts.purpose } : {}) }),
         })
       )
     );

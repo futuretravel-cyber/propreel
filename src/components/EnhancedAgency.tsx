@@ -158,7 +158,7 @@ export default function EnhancedAgency() {
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || 'Could not set limit');
-      toast.success(`Monthly limit of ${limitValue} credits set for ${limitEditing.fullName}`, 'Limit Saved');
+      toast.success(`Monthly limit set to ${limitValue} credits for ${limitEditing.fullName}`, 'Limit Saved');
       setLimitEditing(null);
       load();
     } catch (e: any) {
@@ -246,7 +246,7 @@ This removes their account, projects and sign-ins — it cannot be undone. The e
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ from_user_id: user?.id, to_email: giftTarget.email, amount: giftAmount, reason: `Agency gift from ${user?.email}` }),
       });
-      toast.success(`Transferred ${giftAmount} credits to ${giftTarget.fullName}`, 'Transfer Sent');
+      toast.success(`Transferred ${giftAmount} ⚡ to ${giftTarget.fullName}`, 'Transfer Sent');
       setGiftTarget(null);
       refresh();
       load();
@@ -264,7 +264,9 @@ This removes their account, projects and sign-ins — it cannot be undone. The e
     if (!file) return;
     setUploadingLogo(true);
     try {
-      const [url] = await uploadImagesForAI([file] as unknown as FileList, user?.id, 1);
+      // purpose: 'branding' — the header logo is stored under branding/<userId>/
+      // and never purged, so it stays for ever.
+      const [url] = await uploadImagesForAI([file] as unknown as FileList, user?.id, 1, { purpose: 'branding' });
       setLogoUrl(url);
       toast.success('Logo uploaded — press Save Settings to apply');
     } catch (e: any) {
@@ -506,7 +508,7 @@ This removes their account, projects and sign-ins — it cannot be undone. The e
               />
               <div className="flex justify-between text-sm mt-2">
                 <span className="text-ink-400">50</span>
-                <span className="text-white font-bold">{poolAmount} credits · {formatZar(poolAmount)}</span>
+                <span className="text-white font-bold">{poolAmount} ⚡ · {formatZar(poolAmount)}</span>
                 <span className="text-ink-400">5,000</span>
               </div>
               <button
@@ -545,7 +547,7 @@ This removes their account, projects and sign-ins — it cannot be undone. The e
                 disabled={poolLoading}
                 className="btn btn-primary w-full mt-4"
               >
-                <Zap className="w-4 h-4" /> {poolLoading ? 'Opening checkout…' : `Top up ${poolAmount} credits`}
+                <Zap className="w-4 h-4" /> {poolLoading ? 'Opening checkout…' : `Top up ${poolAmount} ⚡`}
               </button>
               <p className="text-xs text-ink-500 mt-2">Secured by Paystack · pool credits expire 365 days after purchase</p>
             </div>
@@ -562,7 +564,7 @@ This removes their account, projects and sign-ins — it cannot be undone. The e
                 <tr className="border-b border-white/5">
                   <th className="text-left px-4 py-3 text-xs font-semibold text-ink-400 uppercase">Member</th>
                   <th className="text-left px-4 py-3 text-xs font-semibold text-ink-400 uppercase">Role</th>
-                  <th className="text-right px-4 py-3 text-xs font-semibold text-ink-400 uppercase">Personal Credits</th>
+                  <th className="text-right px-4 py-3 text-xs font-semibold text-ink-400 uppercase">Personal credits</th>
                   <th className="px-4 py-3"></th>
                 </tr>
               </thead>
@@ -639,7 +641,7 @@ This removes their account, projects and sign-ins — it cannot be undone. The e
                 <tr className="border-b border-white/5">
                   <th className="text-left px-4 py-3 text-xs font-semibold text-ink-400 uppercase">Member</th>
                   <th className="text-left px-4 py-3 text-xs font-semibold text-ink-400 uppercase">Role</th>
-                  <th className="text-left px-4 py-3 text-xs font-semibold text-ink-400 uppercase">Credits</th>
+                  <th className="text-left px-4 py-3 text-xs font-semibold text-ink-400 uppercase">⚡ Credits</th>
                   <th className="text-left px-4 py-3 text-xs font-semibold text-ink-400 uppercase">Joined</th>
                   <th className="px-4 py-3"></th>
                 </tr>
@@ -994,7 +996,7 @@ function AgencyReportsPanel({ userId, agency, onRegenerated }: { userId: string;
               {reports.map(r => (
                 <tr key={r.month} className="border-b border-white/5 last:border-0">
                   <td className="px-4 py-3 text-sm font-medium text-white">{new Date(r.month + '-01').toLocaleDateString('en-ZA', { month: 'long', year: 'numeric' })}</td>
-                  <td className="px-4 py-3 text-sm text-ink-400">{r.totalCreditsUsed.toLocaleString()} credits · {r.agentCount} agent{r.agentCount === 1 ? '' : 's'}</td>
+                  <td className="px-4 py-3 text-sm text-ink-400">{r.totalCreditsUsed.toLocaleString()} ⚡ · {r.agentCount} agent{r.agentCount === 1 ? '' : 's'}</td>
                   <td className="px-4 py-3 text-xs text-ink-500">generated {new Date(r.generatedAt).toLocaleDateString('en-ZA')}</td>
                   <td className="px-4 py-3 text-right">
                     <a href={`/api/users?action=agency_report&user_id=${encodeURIComponent(userId)}&key=${encodeURIComponent(`reports/${agency!.id}/${r.month}/propreel-credit-report-${agency!.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${r.month}.pdf`)}`} className="btn btn-ghost text-xs py-1.5 text-purple-300">
@@ -1207,7 +1209,7 @@ function AgencyRenderHistory({ userId }: { userId: string }) {
             </div>
             <div className="flex gap-2 flex-shrink-0">
               {p.videoUrl && p.status === 'READY' && (
-                <button onClick={() => window.open(p.videoUrl!, '_blank')} className="btn btn-ghost text-xs py-1.5 text-green-400 hover:text-green-300" title="Watch">
+                <button onClick={() => window.open(p.videoUrl!, '_blank', 'noopener')} className="btn btn-ghost text-xs py-1.5 text-green-400 hover:text-green-300" title="Watch">
                   Watch
                 </button>
               )}

@@ -640,7 +640,7 @@ export function BudgetVideoTab() {
               >
                 <p className={`text-2xl font-bold ${configIndex === idx ? 'text-purple-300' : 'text-white'}`}>{config.resolution}</p>
                 <p className="text-xs text-ink-400 mt-1">{config.duration}s video from {config.images} photos — gentle cinematic motion, no voiceover</p>
-                <p className="text-sm font-semibold text-purple-400 mt-2">{config.credits} credits</p>
+                <p className="text-sm font-semibold text-purple-400 mt-2">{config.credits} ⚡</p>
                 {configIndex === idx && (user?.credits ?? 0) < config.credits && !((user?.agencyPoolCredits ?? 0) > 0) && (
                   <p className="text-xs text-amber-400/90 mt-2">You have ⚡{user?.credits ?? 0} — <Link to="/dashboard/credits" className="underline hover:text-amber-300">top up</Link> before rendering.</p>
                 )}
@@ -924,7 +924,7 @@ export function BudgetVideoTab() {
           {generating ? (
             <><span aria-hidden="true" className="inline-block h-5 w-5 shrink-0 rounded-full border-2 border-sky-200/25 border-t-sky-200 shadow-[0_0_10px_rgba(125,211,252,0.5)] animate-spin" /> Generating Video...</>
           ) : (
-            <><Play className="w-5 h-5" /> Generate Video ({selectedConfig.credits} credits)</>
+            <><Play className="w-5 h-5" /> Generate Video ({selectedConfig.credits} ⚡)</>
           )}
         </button>
         )}
@@ -963,7 +963,7 @@ export function BudgetVideoTab() {
         )}
         {!generating && (user?.credits ?? 0) < selectedConfig.credits && !((user?.agencyPoolCredits ?? 0) > 0) && (
           <p className="text-xs text-amber-400/90 text-center">
-            You have ⚡{user?.credits ?? 0} — this render costs ⚡{selectedConfig.credits}. <Link to="/dashboard/credits" className="underline hover:text-amber-300">Top up</Link> before generating.
+            You have {user?.credits ?? 0} ⚡ — this render costs {selectedConfig.credits} ⚡. <Link to="/dashboard/credits" className="underline hover:text-amber-300">Top up</Link> before generating.
           </p>
         )}
         {!generating && (

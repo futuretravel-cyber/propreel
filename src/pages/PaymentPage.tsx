@@ -45,7 +45,7 @@ export default function PaymentPage() {
   // in CREDITS (?amount=) and converted at the same rate the server charges,
   // while annual plans pass the per-month equivalent in ?price= and are
   // billed for the full year (annualZar × 12, matching Paystack's plan).
-  // Printing `amount` for a top-up showed credits as rand (100 credits →
+  // Printing `amount` for a top-up showed credits as rand (100 ⚡ →
   // "R100" instead of R150) on the receipt.
   const chargeZar = bundle
     ? bundle.zar
@@ -140,14 +140,14 @@ export default function PaymentPage() {
                 ? creditsAdded
                   ? `${creditsAdded} credits added — your balance is now ${balance}.`
                   : 'Your payment went through. Your credits are in your account.'
-                : `Your ${planName} plan is now active with ${balance} credits available.`
+                : `Your ${planName} plan is now active with ${balance} ⚡ available.`
             }
           </p>
           <div className="bg-ink-800/50 rounded-xl p-4 mb-6">
             <p className="text-sm text-ink-400">Amount paid</p>
             <p className="text-2xl font-bold text-white">{formatZar(chargeZar)}</p>
             {isBundle && (
-              <p className="text-xs text-ink-500 mt-1">{bundle!.credits} credits · valid for {BUNDLE_MONTHS} months</p>
+              <p className="text-xs text-ink-500 mt-1">{bundle!.credits} ⚡ · valid for {BUNDLE_MONTHS} months</p>
             )}
           </div>
           <Link to="/dashboard?welcome=1" className="btn btn-primary mt-4 w-full">Go to Dashboard</Link>
@@ -245,7 +245,7 @@ export default function PaymentPage() {
             {bundle ? 'Buy your 12-month bundle' : isTopup ? 'Top Up Credits' : 'Complete Your Subscription'}
           </h1>
           <p className="text-ink-400 text-center mb-6">
-            {bundle ? `${bundle.credits} credits, valid for ${BUNDLE_MONTHS} months` : isTopup ? `Add ${topupAmount} credits to your account` : `Subscribe to ${planName}`}
+            {bundle ? `${bundle.credits} ⚡, valid for ${BUNDLE_MONTHS} months` : isTopup ? `Add ${topupAmount} ⚡ to your account` : `Subscribe to ${planName}`}
           </p>
 
           {/* Order Summary */}
@@ -254,10 +254,10 @@ export default function PaymentPage() {
               <span className="text-ink-400 text-sm">{bundle ? `${bundle.name} bundle` : isTopup ? 'Credit top-up' : `${planName} plan`}</span>
               <span className="text-white font-medium">
                 {bundle
-                  ? `${bundle.credits} credits ≈ ${creditListZar(bundle.credits)}`
+                  ? `${bundle.credits} ⚡ ≈ ${creditListZar(bundle.credits)}`
                   : isTopup
-                    ? `${topupAmount} credits × R${CREDIT_PACK_RAND.toFixed(2)}`
-                    : `${plan?.monthlyCredits ?? 0} credits/month ≈ ${creditListZar(plan?.monthlyCredits ?? 0)}`}
+                    ? `${topupAmount} ⚡ × R${CREDIT_PACK_RAND.toFixed(2)}`
+                    : `${plan?.monthlyCredits ?? 0} ⚡/month ≈ ${creditListZar(plan?.monthlyCredits ?? 0)}`}
               </span>
             </div>
             {bundle && (

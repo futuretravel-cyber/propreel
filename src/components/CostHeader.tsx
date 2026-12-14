@@ -1,5 +1,3 @@
-import { Zap } from 'lucide-react';
-
 interface CostHeaderProps {
   costCredits: number | null;
   costLabel: string;
@@ -9,8 +7,10 @@ interface CostHeaderProps {
 
 export default function CostHeader({ costCredits, costLabel, chargedWhen, randValue }: CostHeaderProps) {
   const credits = costCredits != null ? costCredits : null;
+  // The bolt goes AFTER the number and only once: an inline Zap icon here made
+  // the row read "⚡ 3 ⚡". The card badge already carries the icon.
   const creditsLine = credits != null
-    ? <span className="text-white font-semibold tabular-nums"><Zap className="w-4 h-4 text-brand-300 inline mr-1" />{credits} credits</span>
+    ? <span className="text-white font-semibold tabular-nums">{credits} ⚡</span>
     : <span className="text-ink-400 italic">cost varies</span>;
 
   return (

@@ -126,7 +126,7 @@ export const TERMS_SECTIONS: TermsSection[] = [
       {
         type: 'p',
         parts: [
-          { text: 'Purchased Credits:', strong: true },
+          { text: 'Purchased credits:', strong: true },
           `Credits purchased as top-ups are non-refundable. ${CREDIT_TOPUP_RULE}`,
         ],
       },

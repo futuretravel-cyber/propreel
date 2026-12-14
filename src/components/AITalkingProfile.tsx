@@ -30,7 +30,7 @@ export default function AITalkingProfile({
   const { user } = useCredit();
   const [uploading, setUploading] = useState(false);
   // The +8-credit warning pops BEFORE the toggle flips on: selecting this
-  // option adds 8 credits to the final render on Step 8 (Generate Video).
+  // option adds 8 ⚡ to the final render on Step 8 (Generate Video).
   const [confirmOpen, setConfirmOpen] = useState(false);
   // Warn straight away when the photo is landscape / too small — this photo
   // feeds the AI Avatar Video tab, where a bad crop renders a broken avatar.
@@ -122,7 +122,7 @@ export default function AITalkingProfile({
     }
     if (CREDIT_COST == null) return;
 
-    // Warning first: opting in adds 8 credits to the final render.
+    // Warning first: opting in adds 8 ⚡ to the final render.
     setConfirmOpen(true);
   };
 
@@ -138,10 +138,10 @@ export default function AITalkingProfile({
           <div className="bg-ink-900 border border-amber-500/40 rounded-2xl p-5 max-w-md w-full shadow-2xl">
             <div className="flex items-center gap-2 mb-3">
               <AlertTriangle className="w-5 h-5 text-amber-400 shrink-0" />
-              <h3 id="avatar-credit-warning-title" className="text-lg font-bold text-white">AI Avatar adds {CREDIT_COST ?? '—'} credits</h3>
+              <h3 id="avatar-credit-warning-title" className="text-lg font-bold text-white">AI Avatar adds {CREDIT_COST ?? '—'} ⚡</h3>
             </div>
             <p className="text-sm text-ink-300 mb-3">
-              Billed by length: <strong className="text-amber-300">{FLASHHEAD_CREDITS_PER_10S} credits per 10 seconds of narration</strong> — this script is ≈{Math.round(narrationSecs)}s, so <strong className="text-amber-300">{CREDIT_COST ?? '—'} credits will be added to the final render</strong>. Step 8's Generate Video button shows the combined total before you pay.
+              Billed by length: <strong className="text-amber-300">{FLASHHEAD_CREDITS_PER_10S} ⚡ per 10 seconds of narration</strong> — this script is ≈{Math.round(narrationSecs)}s, so <strong className="text-amber-300">{CREDIT_COST ?? '—'} credits will be added to the final render</strong>. Step 8's Generate Video button shows the combined total before you pay.
             </p>
             <p className="text-xs text-ink-400 mb-4">
               When you press Generate Video, your avatar renders first, then the video with the avatar in the top-left corner. The avatar's voiceover replaces the reel's narration — pick the script and voice on Step 5.
@@ -151,7 +151,7 @@ export default function AITalkingProfile({
                 Cancel
               </button>
               <button type="button" onClick={confirmEnable} className="btn btn-primary flex-1 min-h-[44px]">
-                Add AI Avatar (+{CREDIT_COST ?? '—'} credits)
+                Add AI Avatar (+{CREDIT_COST ?? '—'} ⚡)
               </button>
             </div>
           </div>
@@ -170,7 +170,7 @@ export default function AITalkingProfile({
             <h3 id="ai-avatar-toggle-heading" className="label mb-0">AI Avatar Video</h3>
             <div className="flex items-center gap-2 flex-wrap mt-1">
               <span className="badge badge-brand text-xs">
-                <Zap className="w-3 h-3" /> {CREDIT_COST != null ? `${CREDIT_COST} credits (≈${Math.round(narrationSecs)}s)` : 'script needed'}
+                <Zap className="w-3 h-3" /> {CREDIT_COST != null ? `${CREDIT_COST} ⚡ (≈${Math.round(narrationSecs)}s)` : 'script needed'}
               </span>
               {scriptOverCap && (
                 <span className="text-xs text-red-300">⚠ script over the {FLASHHEAD_MAX_SECONDS}s cap — shorten it</span>

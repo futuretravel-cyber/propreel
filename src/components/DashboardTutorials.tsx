@@ -34,7 +34,7 @@ const TOOL_ROUTES: Record<string, string> = {
   'Property Description': '/dashboard/description',
   'Social Media': '/dashboard/social',
   'AI Writer': '/dashboard/video',
-  'Billing & Credits': '/dashboard/credits',
+  'Billing & ⚡ Credits': '/dashboard/credits',
 };
 
 export default function DashboardTutorials() {

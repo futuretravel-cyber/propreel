@@ -102,7 +102,8 @@ function ProfileModal({
     if (!file) return;
     setUploading(kind);
     try {
-      const [url] = await uploadImagesForAI([file] as unknown as FileList, user?.id, 1);
+      // purpose: 'branding' — stored under branding/<userId>/ and never purged.
+      const [url] = await uploadImagesForAI([file] as unknown as FileList, user?.id, 1, { purpose: 'branding' });
       setD(prev => ({ ...prev, [kind === 'photo' ? 'photoUrl' : 'logoUrl']: url }));
       toast.success(`${kind === 'photo' ? 'Photo' : 'Logo'} uploaded`);
     } catch (e: any) {

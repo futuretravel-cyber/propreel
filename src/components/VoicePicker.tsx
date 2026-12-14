@@ -22,7 +22,7 @@ interface VoicePickerProps {
   onChange: (id: string) => void;
   language: string;
   preview: VoicePreviewControls;
-  /** e.g. "1 credit" — shown once under the grid, not on every card. */
+  /** e.g. "1 ⚡" — shown once under the grid, not on every card. */
   costLabel?: string;
   className?: string;
 }

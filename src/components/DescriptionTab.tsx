@@ -127,7 +127,7 @@ export function DescriptionTab() {
     }
     const cost = DESCRIPTION_RENDER_COST;
     if ((user.credits ?? 0) < cost) {
-      toast.error(`Not enough credits — a description costs ${cost} credit. Top up in Credits.`, 'Insufficient credits');
+      toast.error(`Not enough credits — a description costs ${cost} ⚡. Top up on the Credits page.`, 'Insufficient credits');
       return;
     }
     // ZAR with the decimal system: "12500000" → "R 12 500 000,00"
@@ -237,7 +237,7 @@ export function DescriptionTab() {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <h2 className="text-lg font-bold text-white flex items-center gap-2"><FileText className="w-5 h-5 text-purple-400" /> Property Description</h2>
-        <span className="badge badge-brand" title="Charged when you generate; refunded automatically if it fails"><Zap className="w-3 h-3" /> {DESCRIPTION_RENDER_COST} credit per render · AI</span>
+        <span className="badge badge-brand" title="Charged when you generate; refunded automatically if it fails"><Zap className="w-3 h-3" /> {DESCRIPTION_RENDER_COST} ⚡ per render · AI</span>
       </div>
 
       {/* Address + Google Maps confirmation */}
@@ -399,7 +399,7 @@ export function DescriptionTab() {
       />
 
       <button onClick={() => guardAIRender(generate)} disabled={loading} className="btn btn-primary">
-        {loading ? <><RefreshCw className="w-4 h-4 animate-spin" /> Generating with AI…</> : <><Sparkles className="w-4 h-4" /> Generate Description · ⚡{DESCRIPTION_RENDER_COST}</>}
+        {loading ? <><RefreshCw className="w-4 h-4 animate-spin" /> Generating with AI…</> : <><Sparkles className="w-4 h-4" /> Generate Description · {DESCRIPTION_RENDER_COST} ⚡</>}
       </button>
 
       {description && (

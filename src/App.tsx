@@ -238,11 +238,11 @@ const PRICE_VIDEO_MIN = Math.min(
   ...TIERS.filter((t) => t.id !== 'BUDGET').flatMap((t) => t.configurations.map((c) => c.credits)),
 );
 
-/** Credit cost as cash, e.g. "2 credits (R 3,00) — per photo". */
+/** Credit cost as cash, e.g. "2 ⚡ (R3,00) — per photo". */
 function FeaturePrice({ credits, note, prefix }: { credits: number; note?: string; prefix?: string }) {
   return (
     <p className="mt-2 text-center text-sm font-semibold text-purple-300">
-      {prefix ? `${prefix} ` : ''}{credits} {credits === 1 ? 'credit' : 'credits'} ({formatZar(credits * CREDIT_PACK_RAND)}){note ? ` — ${note}` : ''}
+      {prefix ? `${prefix} ` : ''}{credits} ⚡ ({formatZar(credits * CREDIT_PACK_RAND)}){note ? ` — ${note}` : ''}
     </p>
   );
 }
@@ -259,7 +259,8 @@ function PricingPage() {
     user ? `/payment?bundle=${bundleId}` : `/register?bundle=${bundleId}`;
   const rateLo = BUNDLE_RATE.lo;
   const rateHi = BUNDLE_RATE.hi;
-  const bundleSavingPct = Math.round((1 - rateLo / CREDIT_PACK_RAND) * 100);
+  // Savings are shown in rand, not as a percentage: a customer can check the
+  // figure against the top-up rate themselves (R1.00 × credits − price).
   return (
     <PublicLayout>
       <section className="py-20 bg-ink-950">
@@ -275,7 +276,7 @@ function PricingPage() {
               <p className="text-sm text-ink-200">Buy the R{zarComma(Math.round(BLACK_FRIDAY_PACK_CREDITS * CREDIT_PACK_RAND))} credit pack on your first purchase and get {Math.round(BLACK_FRIDAY_PACK_CREDITS * BLACK_FRIDAY_BONUS_RATE)} bonus credits free.</p>
             </div>
             <p className="mt-6 text-sm text-ink-400">
-              Bundle credits cost <span className="font-semibold text-ink-200">R{rateLo.toFixed(2)}–R{rateHi.toFixed(2)} each</span> — up to {bundleSavingPct}% below the R{CREDIT_PACK_RAND.toFixed(2)}/credit top-up rate. From {BUNDLES[0].credits} to {BUNDLES[BUNDLES.length - 1].credits.toLocaleString('en-ZA')} credits, valid for 12 months.
+              Bundle credits cost <span className="font-semibold text-ink-200">R{rateLo.toFixed(2)}–R{rateHi.toFixed(2)} each</span>, against R{CREDIT_PACK_RAND.toFixed(2)} per credit on a top-up. From {BUNDLES[0].credits} to {BUNDLES[BUNDLES.length - 1].credits.toLocaleString('en-ZA')} ⚡, valid for 12 months.
             </p>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-6">
@@ -291,7 +292,8 @@ function PricingPage() {
                     <span className="text-xs font-semibold text-purple-300 border border-purple-500/40 rounded-full px-2 py-0.5 whitespace-nowrap">12 months</span>
                   </div>
                   <p className="text-xs text-ink-500 mt-1">One payment · no renewal</p>
-                  <p className="text-sm text-purple-300 font-semibold mt-2">{plan.credits.toLocaleString('en-ZA')} credits = {creditValueZar(plan.credits)} <span className="text-ink-400 font-normal">· R{bundleZarPerCredit(plan).toFixed(2)}/credit</span></p>
+                  <p className="text-sm text-purple-300 font-semibold mt-2">{plan.credits.toLocaleString('en-ZA')} ⚡ = {creditValueZar(plan.credits)} <span className="text-ink-400 font-normal">· R{bundleZarPerCredit(plan).toFixed(2)}/credit</span></p>
+                  <p className="text-xs text-emerald-300 mt-1">Saves you {formatZar(plan.credits * CREDIT_PACK_RAND - plan.zar)} against the {formatZar(CREDIT_PACK_RAND)}/credit top-up rate</p>
                   <ul className="mt-6 space-y-3">
                     {plan.features.map((f, i) => (
                       <li key={i} className="flex items-start gap-2 text-sm text-ink-300">
@@ -306,7 +308,7 @@ function PricingPage() {
               );
             })}
           </div>
-          <p className="text-center text-sm text-ink-400 mt-8">All prices include VAT — one payment, no recurring charge. Credit top-ups available at R{zarComma(CREDIT_PACK_RAND)}/credit (minimum 50 credits — R{zarCommaCompact(50 * CREDIT_PACK_RAND)}).</p>
+          <p className="text-center text-sm text-ink-400 mt-8">All prices include VAT — one payment, no recurring charge. Credit top-ups available at R{zarComma(CREDIT_PACK_RAND)}/credit (minimum 50 ⚡ — R{zarCommaCompact(50 * CREDIT_PACK_RAND)}).</p>
 
           {/* Free-signup path — the zero-risk entry for undecided visitors */}
           <div className="mt-6 max-w-2xl mx-auto text-center bg-purple-950/30 border border-purple-500/20 rounded-xl p-4">
@@ -331,7 +333,7 @@ function PricingPage() {
                     {name} <span className="text-ink-500">({note})</span>
                   </span>
                   <span className="text-sm font-semibold text-white whitespace-nowrap">
-                    {credits} {credits === 1 ? 'credit' : 'credits'} ({formatZar(credits * CREDIT_PACK_RAND)})
+                    {credits} ⚡ ({formatZar(credits * CREDIT_PACK_RAND)})
                   </span>
                 </div>
               ))}
@@ -343,7 +345,7 @@ function PricingPage() {
                   <span className="text-sm font-semibold text-white">{tier.label}</span>
                   <span className="text-sm text-ink-200 text-right">
                     {tier.configurations.map((c) =>
-                      `${c.duration}s: ${c.credits} credits (${formatZar(c.credits * CREDIT_PACK_RAND)})${tier.id === 'BUDGET' ? ` at ${c.resolution}` : ''}`
+                      `${c.duration}s: ${c.credits} ⚡ (${formatZar(c.credits * CREDIT_PACK_RAND)})${tier.id === 'BUDGET' ? ` at ${c.resolution}` : ''}`
                     ).join(' · ')}
                   </span>
                 </div>
@@ -440,21 +442,21 @@ function AboutPage() {
           <h2 className="mt-16 text-2xl font-black text-white">What you can make</h2>
           <ul className="mt-6 space-y-4 text-ink-400 leading-relaxed">
             <li><span className="font-semibold text-white">AI property videos.</span> Social, Cinematic and Premium tiers animate listing photos with AI motion at 512p, 768p and 1080p.</li>
-            <li><span className="font-semibold text-white">AI avatar videos.</span> An AI presenter narrates a listing, billed at {FLASHHEAD_CREDITS_PER_10S} credits per 10 seconds of narration.</li>
-            <li><span className="font-semibold text-white">AI photo editing and virtual staging.</span> Each edit or staged photo costs {IMAGE_EDIT_CREDITS} credits.</li>
-            <li><span className="font-semibold text-white">AI listing descriptions and social posts.</span> A description costs {DESCRIPTION_CREDITS} credit and a social post costs {SOCIAL_POST_CREDITS} credits.</li>
+            <li><span className="font-semibold text-white">AI avatar videos.</span> An AI presenter narrates a listing, billed at {FLASHHEAD_CREDITS_PER_10S} ⚡ per 10 seconds of narration.</li>
+            <li><span className="font-semibold text-white">AI photo editing and virtual staging.</span> Each edit or staged photo costs {IMAGE_EDIT_CREDITS} ⚡.</li>
+            <li><span className="font-semibold text-white">AI listing descriptions and social posts.</span> A description costs {DESCRIPTION_CREDITS} ⚡ and a social post costs {SOCIAL_POST_CREDITS} ⚡.</li>
           </ul>
 
           <h2 className="mt-16 text-2xl font-black text-white">Credits, simply</h2>
           <div className="mt-6 grid grid-cols-1 md:grid-cols-2 gap-8 text-left">
-            <div><p className="text-3xl font-black text-purple-400">R{zarComma(CREDIT_PACK_RAND)}</p><p className="text-ink-400">Per credit, VAT included. Top-ups start at 50 credits (R{zarComma(50 * CREDIT_PACK_RAND)}).</p></div>
+            <div><p className="text-3xl font-black text-purple-400">R{zarComma(CREDIT_PACK_RAND)}</p><p className="text-ink-400">Per credit, VAT included. Top-ups start at 50 ⚡ (R{zarComma(50 * CREDIT_PACK_RAND)}).</p></div>
             <div><p className="text-3xl font-black text-purple-400">365 days</p><p className="text-ink-400">Every credit expires 365 days after it is added. PropReel spends your oldest credits first.</p></div>
           </div>
           <p className="mt-6 text-ink-400 leading-relaxed">
             A render is charged when it starts. If it fails, the credits are returned automatically. Plan credits roll over month to month while your plan is active; they do not reset when your plan renews. Top-ups are non-refundable once a render has started.
           </p>
 
-          <p className="mt-16 text-center text-ink-400">Start free with {SIGNUP_BONUS} credits, no card needed.</p>
+          <p className="mt-16 text-center text-ink-400">Start free with {SIGNUP_BONUS} ⚡, no card needed.</p>
         </div>
       </section>
     </PublicLayout>
@@ -849,6 +851,19 @@ function PhotoEditorServicePage() {
             <div className="mt-12">
               <h2 className="text-2xl font-black text-white text-center">🎬 Budget AI Video - Gentle Motion</h2>
               <FeaturePrice credits={PRICE_BUDGET_MIN} prefix="From" note="512p; the 768p option costs more" />
+              {/* Budget's two prices: moved here from the Video Generator tab. */}
+              <div className="mt-6 max-w-3xl mx-auto bg-ink-800/50 border border-white/10 rounded-xl divide-y divide-white/5">
+                {TIERS.filter((tier) => tier.id === 'BUDGET').map((tier) => (
+                  <div key={tier.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-3">
+                    <span className="text-sm font-semibold text-white">{tier.label}</span>
+                    <span className="text-sm text-ink-200 text-right">
+                      {tier.configurations.map((c) =>
+                        `${c.duration}s: ${c.credits} ⚡ (${formatZar(c.credits * CREDIT_PACK_RAND)})${c.resolution ? ` at ${c.resolution}` : ''}`
+                      ).join(' · ')}
+                    </span>
+                  </div>
+                ))}
+              </div>
               <p className="mt-4 text-ink-400 leading-relaxed text-center">
                 A calm reel with gentle motion and no voiceover, generated from listing photos.
               </p>
@@ -869,14 +884,16 @@ function PhotoEditorServicePage() {
                 A property reel generated from listing photos, shown here from before to after.
               </p>
               {/* Same tier table as the pricing page, read from lib/videoTiers so
-                  the reel prices cannot drift from what the server charges. */}
+                  the reel prices cannot drift from what the server charges.
+                  Budget is NOT listed here — its prices sit in the Budget AI
+                  Video tab, where the tool lives. */}
               <div className="mt-6 max-w-3xl mx-auto bg-ink-800/50 border border-white/10 rounded-xl divide-y divide-white/5">
-                {TIERS.map((tier) => (
+                {TIERS.filter((tier) => tier.id !== 'BUDGET').map((tier) => (
                   <div key={tier.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-3">
                     <span className="text-sm font-semibold text-white">{tier.label}</span>
                     <span className="text-sm text-ink-200 text-right">
                       {tier.configurations.map((c) =>
-                        `${c.duration}s: ${c.credits} credits (${formatZar(c.credits * CREDIT_PACK_RAND)})${tier.id === 'BUDGET' ? ` at ${c.resolution}` : ''}`
+                        `${c.duration}s: ${c.credits} ⚡ (${formatZar(c.credits * CREDIT_PACK_RAND)})`
                       ).join(' · ')}
                     </span>
                   </div>
@@ -899,7 +916,7 @@ function PhotoEditorServicePage() {
           <>
           <h1 className="mt-12 text-4xl font-black text-white text-center">AI Photo Editor</h1>
           <p className="mt-6 text-lg text-ink-400 leading-relaxed text-center">
-            Pick an enhancement preset and PropReel edits your listing photo with AI. Each edit costs {IMAGE_EDIT_CREDITS} credits ({formatZar(IMAGE_EDIT_CREDITS * CREDIT_PACK_RAND)}).
+            Pick an enhancement preset and PropReel edits your listing photo with AI. Each edit costs {IMAGE_EDIT_CREDITS} ⚡ ({formatZar(IMAGE_EDIT_CREDITS * CREDIT_PACK_RAND)}).
           </p>
 
           <h2 className="mt-16 text-2xl font-black text-white text-center">🌅 Golden Sunset Sky</h2>
@@ -1659,15 +1676,15 @@ function DashboardLayout({ children }: { children: React.ReactNode }) {
               </Link>
             )}
             <div className="card-dark p-3 mb-3">
-              <p className="text-xs text-ink-400 uppercase tracking-wide">Credits</p>
+              <p className="text-xs text-ink-400 uppercase tracking-wide">⚡ Credits</p>
               <p className="text-2xl font-bold text-white">{balance.personal}</p>
               {balance.agency > 0 && <p className="text-xs text-ink-400">+ {balance.agency} agency pool</p>}
               <div className="mt-2 pt-2 border-t border-white/5">
                 {/* '…' while the ledger fetch runs — rendering 0 here claimed
                     "no usage" before the numbers arrived (the same race made
                     dashboard screenshots disagree with each other). */}
-                <p className="text-xs text-ink-500">Used (last 7 days): {!user?.id || activityLoading ? '…' : `${stats.used7d} credits`}</p>
-                <p className="text-xs text-ink-500">Used (last 30 days): {!user?.id || activityLoading ? '…' : `${stats.used30d} credits`}</p>
+                <p className="text-xs text-ink-500">Used (last 7 days): {!user?.id || activityLoading ? '…' : `${stats.used7d} ⚡`}</p>
+                <p className="text-xs text-ink-500">Used (last 30 days): {!user?.id || activityLoading ? '…' : `${stats.used30d} ⚡`}</p>
               </div>
             </div>
             <button 
@@ -1741,7 +1758,7 @@ function DashboardLayout({ children }: { children: React.ReactNode }) {
               </button>
             )}
             <div className="badge badge-brand">
-              <Zap className="w-3 h-3" /> {balance.total} credits
+              <Zap className="w-3 h-3" /> {balance.total} ⚡
             </div>
             {/* Profile picture — top-right account menu.
                 pb-2 + top-full bridges the 8px trigger→menu gap INSIDE this
@@ -2170,7 +2187,7 @@ function TrialDeadlineModal() {
             </p>
             <p className="text-sm text-ink-400 mb-6">
               After that your temporary account is locked and its data is permanently deleted 30 days later.
-              Upgrade now and your <span className="text-purple-300 font-semibold">projects, branding and {user?.credits ?? 0} credits</span> carry over — nothing is lost.
+              Upgrade now and your <span className="text-purple-300 font-semibold">projects, branding and {user?.credits ?? 0} ⚡</span> carry over — nothing is lost.
             </p>
           </>
         ) : (
@@ -2213,7 +2230,7 @@ function ToolPageHeader({ title, subtitle }: { title: string; subtitle: string }
         className="badge badge-brand hover:bg-white/10 transition"
         title="Your credit balance — click to top up"
       >
-        <Zap className="w-3 h-3" /> {user?.credits ?? 0} credits balance
+        <Zap className="w-3 h-3" /> {user?.credits ?? 0} credit balance
       </Link>
     </div>
   );
@@ -2250,7 +2267,7 @@ function PhotoEditorPage() {
         {tabs.map(t => (
           <button key={t.id} onClick={() => setTab(t.id)} className={`flex items-center gap-2 ${tab === t.id ? 'tab-pill tab-pill-active' : 'tab-pill'}`}>
             {t.icon} <span className="hidden sm:inline">{t.label}</span>
-            <span className="text-[10px] font-bold text-yellow-300" title={`${t.cost} credits per render`}>⚡{t.cost}</span>
+            <span className="text-[10px] font-bold text-yellow-300" title={`${t.cost} ⚡ per render`}>⚡{t.cost}</span>
           </button>
         ))}
       </div>

@@ -351,7 +351,7 @@ export default function TutorialVideoPage() {
             Sign up now and get 8 free credits. Create your first property video in under 20 minutes!
           </p>
           <Link to="/register" className="btn bg-white text-ink-900 hover:bg-white/90 text-lg px-8 py-4">
-            <Sparkles className="w-5 h-5" /> Start Free — 5 Credits
+            <Sparkles className="w-5 h-5" /> Start Free — 5 ⚡
           </Link>
         </div>
       </div>

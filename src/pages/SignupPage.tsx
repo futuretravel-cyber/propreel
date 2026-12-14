@@ -63,7 +63,7 @@ export default function SignupPage() {
   // never a subscription. A `?bundle=` deep link from the pricing page
   // preselects one and skips straight to the account details.
   const [selectedBundle, setSelectedBundle] = useState(() =>
-    getBundle(searchParams.get('bundle'))?.id ?? 'BUNDLE_350'
+    getBundle(searchParams.get('bundle'))?.id ?? 'BUNDLE_300'
   );
   // Kept for the register payload's shape; registration itself is always a
   // free account and the bundle is bought on its own payment page.
@@ -308,7 +308,7 @@ export default function SignupPage() {
 
             {/* Account Type Toggle */}
             <div className="flex justify-center gap-4 mb-8">
-              <button onClick={() => { setIsAgency(false); setSelectedBundle('BUNDLE_350'); }} className={`flex items-center gap-2 px-6 py-3 rounded-xl transition ${!isAgency ? 'bg-purple-700/20 border border-purple-500/30 text-purple-300' : 'bg-ink-800 text-ink-400'}`}>
+              <button onClick={() => { setIsAgency(false); setSelectedBundle('BUNDLE_300'); }} className={`flex items-center gap-2 px-6 py-3 rounded-xl transition ${!isAgency ? 'bg-purple-700/20 border border-purple-500/30 text-purple-300' : 'bg-ink-800 text-ink-400'}`}>
                 <User className="w-5 h-5" /> Individual Agent
               </button>
               <button onClick={() => { setIsAgency(true); setSelectedBundle('BUNDLE_5000'); }} className={`flex items-center gap-2 px-6 py-3 rounded-xl transition ${isAgency ? 'bg-purple-700/20 border border-purple-500/30 text-purple-300' : 'bg-ink-800 text-ink-400'}`}>
@@ -328,7 +328,7 @@ export default function SignupPage() {
                     <span className="text-2xl font-black text-white">{formatZar(p.zar)}</span>
                     <span className="text-[10px] font-semibold text-purple-300 border border-purple-500/40 rounded-full px-2 py-0.5 whitespace-nowrap">12 months</span>
                   </div>
-                  <p className="text-sm text-purple-400 font-semibold mt-2">{p.credits.toLocaleString('en-ZA')} credits ≈ {creditListZar(p.credits)}</p>
+                  <p className="text-sm text-purple-400 font-semibold mt-2">{p.credits.toLocaleString('en-ZA')} ⚡ ≈ {creditListZar(p.credits)}</p>
                   <ul className="mt-4 space-y-2">
                     {p.features.slice(0, 3).map((f, i) => (
                       <li key={i} className="flex items-center gap-2 text-xs text-ink-300"><Check className="w-3 h-3 text-purple-400" /> {f}</li>
@@ -358,7 +358,7 @@ export default function SignupPage() {
                   <span className="font-semibold text-white">Just exploring?</span>{' '}
                   <button
                     type="button"
-                    onClick={() => { setIsAgency(false); setSelectedBundle('BUNDLE_350'); setSubscribeNow(false); setError(''); setStep('details'); }}
+                    onClick={() => { setIsAgency(false); setSelectedBundle('BUNDLE_300'); setSubscribeNow(false); setError(''); setStep('details'); }}
                     className="text-purple-400 hover:text-purple-300 font-medium underline"
                   >
                     Create a free account
@@ -460,7 +460,7 @@ export default function SignupPage() {
                 <label className="flex items-start gap-3 cursor-pointer p-3 rounded-xl bg-purple-950/30 border border-purple-500/20">
                   <input type="checkbox" checked={subscribeNow} onChange={e => setSubscribeNow(e.target.checked)} className="mt-1 w-4 h-4 rounded" />
                   <span className="text-xs text-ink-300">
-                    <span className="text-white font-semibold">Buy the {bundle.name} bundle now — {formatZar(bundle.zar)} once for {bundle.credits.toLocaleString('en-ZA')} credits, valid 12 months.</span>{' '}
+                    <span className="text-white font-semibold">Buy the {bundle.name} bundle now — {formatZar(bundle.zar)} once for {bundle.credits.toLocaleString('en-ZA')} ⚡, valid 12 months.</span>{' '}
                     You'll continue to secure Paystack checkout after creating your account. Leave this unchecked to create a free account — no card, {SIGNUP_BONUS} free credits, buy a bundle any time from Billing.
                   </span>
                 </label>

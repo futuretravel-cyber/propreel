@@ -46,7 +46,7 @@ export function useImageEdit() {
       return null;
     }
     if (((user as any).credits ?? 0) < costFor(opts.presetId)) {
-      setError(`Not enough credits — this render costs ${costFor(opts.presetId)} credits. Recharge from your dashboard.`);
+      setError(`Not enough credits — this render costs ${costFor(opts.presetId)} ⚡. Recharge from your dashboard.`);
       return null;
     }
 

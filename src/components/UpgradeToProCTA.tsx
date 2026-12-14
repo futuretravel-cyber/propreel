@@ -32,7 +32,7 @@ export default function UpgradeToProCTA() {
             <div className="flex flex-wrap gap-3 mt-3">
               <div className="flex items-center gap-1 text-xs text-ink-300">
                 <Video className="w-3 h-3 text-purple-400" />
-                <span>{BUNDLE.credits.toLocaleString('en-ZA')} credits for 12 months</span>
+                <span>{BUNDLE.credits.toLocaleString('en-ZA')} ⚡ for 12 months</span>
               </div>
               <div className="flex items-center gap-1 text-xs text-ink-300">
                 <Image className="w-3 h-3 text-purple-400" />

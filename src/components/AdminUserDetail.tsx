@@ -315,7 +315,7 @@ export default function AdminUserDetail({
                     {!sub && <option value="">— No subscription —</option>}
                     {sub && <option value="">— Remove subscription —</option>}
                     {PLANS.map(p => (
-                      <option key={p.id} value={p.id}>{p.name} — R{p.monthlyZar}/mo, {p.monthlyCredits} credits</option>
+                      <option key={p.id} value={p.id}>{p.name} — R{p.monthlyZar}/mo, {p.monthlyCredits} ⚡</option>
                     ))}
                   </select>
                 </label>
@@ -360,8 +360,8 @@ export default function AdminUserDetail({
               ) : selectedPlan ? (
                 <p className="text-xs text-ink-500">
                   {form.cycle === 'MONTHLY'
-                    ? `R${selectedPlan.monthlyZar}/month, ${selectedPlan.monthlyCredits} credits, renews for ${form.days} days.`
-                    : `R${selectedPlan.annualZar}/month billed annually, ${selectedPlan.monthlyCredits} credits, renews for ${form.days} days.`}
+                    ? `R${selectedPlan.monthlyZar}/month, ${selectedPlan.monthlyCredits} ⚡, renews for ${form.days} days.`
+                    : `R${selectedPlan.annualZar}/month billed annually, ${selectedPlan.monthlyCredits} ⚡, renews for ${form.days} days.`}
                 </p>
               ) : null}
 
@@ -372,7 +372,7 @@ export default function AdminUserDetail({
                     checked={form.allocate}
                     onChange={e => setForm(f => ({ ...f, allocate: e.target.checked }))}
                   />
-                  {selectedPlan ? `Allocate ${selectedPlan.monthlyCredits} credits now` : 'Allocate plan credits now'}
+                  {selectedPlan ? `Allocate ${selectedPlan.monthlyCredits} ⚡ now` : 'Allocate plan credits now'}
                 </label>
               )}
 

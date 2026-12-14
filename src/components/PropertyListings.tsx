@@ -352,7 +352,7 @@ export function ListingWizard({ onClose, onSaved, initial }: { onClose: () => vo
     if (!user) return;
     const cost = DESCRIPTION_RENDER_COST;
     if ((user.credits ?? 0) < cost) {
-      toast.error(`Not enough credits — a description costs ${cost} credit. Top up in Credits.`, 'Insufficient credits');
+      toast.error(`Not enough credits — a description costs ${cost} ⚡. Top up on the Credits page.`, 'Insufficient credits');
       return;
     }
     setGenerating(true);
@@ -491,7 +491,7 @@ export function ListingWizard({ onClose, onSaved, initial }: { onClose: () => vo
 
     // Publishing: free drafts were never charged, fresh creates charge now.
     if ((user.credits ?? 0) < NEW_LISTING_COST) {
-      toast.error(`A new listing costs ${NEW_LISTING_COST} credits — top up in Billing.`, 'Insufficient credits');
+      toast.error(`A new listing costs ${NEW_LISTING_COST} ⚡ — top up in Billing.`, 'Insufficient credits');
       return;
     }
     setSaving(true);
@@ -522,7 +522,7 @@ export function ListingWizard({ onClose, onSaved, initial }: { onClose: () => vo
         await PropReelAPI.createProject({ userId: user.id, videoTier: 'ESSENTIAL', ...payload } as any);
       }
       await refresh(); // the backend charged NEW_LISTING_COST credits for the listing
-      toast.success('Listing saved to your portfolio', `-${NEW_LISTING_COST} credits`);
+      toast.success('Listing saved to your portfolio', `-${NEW_LISTING_COST} ⚡`);
       onSaved();
       onClose();
     } catch (e: any) {
@@ -748,7 +748,7 @@ export function ListingWizard({ onClose, onSaved, initial }: { onClose: () => vo
           </div>
 
           <button onClick={() => guardAIRender(generateDescription)} disabled={generating} className="btn btn-primary w-full">
-            {generating ? <><Loader2 className="w-4 h-4 animate-spin" /> Generating with AI…</> : <><Sparkles className="w-4 h-4" /> Generate Description · ⚡{DESCRIPTION_RENDER_COST}</>}
+            {generating ? <><Loader2 className="w-4 h-4 animate-spin" /> Generating with AI…</> : <><Sparkles className="w-4 h-4" /> Generate Description · {DESCRIPTION_RENDER_COST} ⚡</>}
           </button>
 
           {description && (
@@ -796,7 +796,7 @@ export function ListingWizard({ onClose, onSaved, initial }: { onClose: () => vo
           </div>
 
           {!initial || initial.listingFeeCharged === false ? (
-            <p className="text-xs text-ink-500">Saving a draft is free. Publishing costs {NEW_LISTING_COST} credits — charged when you press Save Listing.</p>
+            <p className="text-xs text-ink-500">Saving a draft is free. Publishing costs {NEW_LISTING_COST} ⚡ — charged when you press Save Listing.</p>
           ) : (
             <p className="text-xs text-ink-500">Editing an existing listing is free — no extra credits.</p>
           )}

@@ -10,7 +10,7 @@ export type VoiceoverLanguageStatus = 'idle' | 'checking' | 'ok' | 'mismatch';
 // Translate price quote
 //
 // The Translate button must show what the click costs BEFORE it happens —
-// "1 credit", or "free — N left" while a trial's TRIAL_FREE_TRANSLATES
+// "1 ⚡", or "free — N left" while a trial's TRIAL_FREE_TRANSLATES
 // allowance lasts (the server decides at the deduct, not this cache). One
 // shared, TTL-cached GET feeds every hook instance (the studio mounts this
 // hook several times at once); each attempt re-syncs from the server's
@@ -48,7 +48,7 @@ export interface VoiceoverLanguageCheck {
   languageLabel: string;
   /** True while the mismatch banner is actively translating the script. */
   translating: boolean;
-  /** What the next click costs, for the button label — "1 credit", or
+  /** What the next click costs, for the button label — "1 ⚡", or
    *  "free — N left" while the trial's free-translate allowance lasts —
    *  with the remaining credit balance shown next to it ("· you have N
    *  credits") so both are visible before confirming. */
@@ -345,7 +345,7 @@ export function useVoiceoverLanguageCheck(
     } catch (e: any) {
       setTranslating(false);
       if (e?.code === 'INSUFFICIENT_CREDITS' || e?.code === 'MONTHLY_LIMIT_REACHED' || e?.status === 402) {
-        setError(`You need ${TRANSLATE_CREDITS} credit to translate — top up your balance in Billing to continue.`);
+        setError(`You need ${TRANSLATE_CREDITS} ⚡ to translate — top up your balance in Billing to continue.`);
       } else {
         setError(e?.message || 'Could not start the translation — please try again.');
       }
@@ -398,15 +398,15 @@ export function useVoiceoverLanguageCheck(
   }, [checkKey]);
 
   // Cost + remaining balance, side by side, for the mismatch dialog/banner:
-  // "free — 2 left · you have 23 credits" / "1 credit · you have 23 credits".
+  // "free — 2 left · you have 23 ⚡" / "1 ⚡ · you have 23 ⚡".
   // The balance is the personal one (translate is personal-balance only) and
   // re-derives from the context user on every render, so it ticks down right
   // after a paid translate's refresh().
   const costPart =
-    freeRemaining != null && freeRemaining > 0 ? `free — ${freeRemaining} left` : `${TRANSLATE_CREDITS} credit`;
+    freeRemaining != null && freeRemaining > 0 ? `free — ${freeRemaining} left` : `${TRANSLATE_CREDITS} ⚡`;
   const balance = typeof user?.credits === 'number' ? user.credits : null;
   const translateCostLabel =
-    balance == null ? costPart : `${costPart} · you have ${balance} credit${balance === 1 ? '' : 's'}`;
+    balance == null ? costPart : `${costPart} · you have ${balance} ⚡`;
 
   return { status, detectedLabel, languageLabel, translating, translateCostLabel, error, translate, dismiss };
 }

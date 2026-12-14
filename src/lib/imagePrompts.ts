@@ -1,5 +1,5 @@
 // Image preset metadata for the PropReel UI (ids, labels, strengths).
-// Each render costs 1 credit.
+// Each render costs 1 ⚡.
 //
 // SECURITY: prompt + negativePrompt text lives ONLY in the Modal worker
 // (modal/image_prompts.py) — the worker resolves preset_id → prompt at edit

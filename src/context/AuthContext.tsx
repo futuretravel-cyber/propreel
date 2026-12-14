@@ -346,7 +346,7 @@ export function CreditProvider({ children }: { children: ReactNode }) {
   const purchaseCredits = useCallback(async (amount: number) => {
     if (amount < 50) {
       const { CREDIT_PACK_RAND } = await import('../lib/constants');
-      throw new Error(`Minimum purchase is 50 credits (R${50 * CREDIT_PACK_RAND})`);
+      throw new Error(`Minimum purchase is 50 ⚡ (R${50 * CREDIT_PACK_RAND})`);
     }
     if (!user) throw new Error('Not logged in');
 

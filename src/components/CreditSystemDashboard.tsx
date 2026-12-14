@@ -10,13 +10,10 @@ import { useToast } from '../context/ToastContext';
 import { formatZar } from '../lib/utils';
 import { useActivity } from '../lib/useActivity';
 import { PLANS, CREDIT_PACK_RAND } from '../lib/constants';
+import { BUNDLES, bundleZarPerCredit } from '../../lib/bundles';
 import { CREDIT_EXPIRY_RULE, CREDIT_ROLLOVER_RULE, CREDIT_CANCEL_RULE, CREDIT_SPEND_RULE } from '../../lib/creditPolicy';
-import { Zap, AlertTriangle, TrendingUp, CreditCard, Gift, Clock, Check, X, Sparkles, Crown, Shield, Plus, RefreshCw } from 'lucide-react';
+import { Zap, AlertTriangle, TrendingUp, CreditCard, Gift, Clock, Check, X, Shield, Plus, RefreshCw } from 'lucide-react';
 
-// Premium's monthly credit count — read from PLANS so marketing strings can
-// never drift from the ladder again (they were hardcoded "1,300" until
-// 2026-10-21).
-const PREMIUM_CREDITS = PLANS.find(pl => pl.id === 'PREMIUM')?.monthlyCredits ?? 0;
 /** The plan's real monthly allowance. This used to be a hardcoded map
  *  (115/600/1300/5000) that had drifted from PLANS (110/520/1150/4300), so
  *  every progress bar and "x / N monthly allowance" was wrong. */
@@ -24,61 +21,30 @@ const planAllowance = (planId?: string | null) =>
   PLANS.find(pl => pl.id === planId)?.monthlyCredits ?? 0;
 
 export default function CreditSystemDashboard() {
-  const { user, balance, lowCreditWarning, acknowledgeLowCredit, setAutoTopup, upgradePlan, isAdmin } = useCredit();
+  const { user, balance, lowCreditWarning, acknowledgeLowCredit, setAutoTopup, isAdmin } = useCredit();
   const toast = useToast();
   const navigate = useNavigate();
-  const [showTopup, setShowTopup] = useState(false);
   const [topupAmount, setTopupAmount] = useState(100);
   const [showAutoTopup, setShowAutoTopup] = useState(false);
   const [autoTopupAuthPrompt, setAutoTopupAuthPrompt] = useState(false);
-  const [upgrading, setUpgrading] = useState(false);
   // Sub-tab in the URL (?tab=billing) so the old /dashboard/billing links and
   // the profile menu's "Go to Billing" land straight on the billing view.
   const [searchParams, setSearchParams] = useSearchParams();
-  const activeTab = searchParams.get('tab') === 'billing' ? 'billing' : 'credits';
-  const setActiveTab = (t: 'credits' | 'billing') => {
+  const tabParam = searchParams.get('tab');
+  const activeTab: 'credits' | 'billing' | 'bundles' =
+    tabParam === 'billing' ? 'billing' : tabParam === 'bundles' ? 'bundles' : 'credits';
+  const setActiveTab = (t: 'credits' | 'billing' | 'bundles') => {
     const next = new URLSearchParams(searchParams);
-    if (t === 'billing') next.set('tab', 'billing');
-    else next.delete('tab');
+    if (t === 'credits') next.delete('tab');
+    else next.set('tab', t);
     setSearchParams(next, { replace: true });
   };
 
-  // One-click prorated upgrade (saved card: charged instantly; no card:
-  // hosted checkout, applied automatically when payment clears)
-  const handleUpgradeNow = async () => {
-    if (!user || upgrading) return;
-    // Plans are closed to new customers (2026-12-14): only an existing
-    // subscriber can upgrade in place; everyone else buys a 12-month bundle.
-    if (user.subscription?.status !== 'ACTIVE') {
-      navigate('/payment?bundle=BUNDLE_900');
-      return;
-    }
-    setUpgrading(true);
-    try {
-      const result = await upgradePlan('PREMIUM', 'MONTHLY');
-      if (result.authorizationUrl) {
-        window.location.href = result.authorizationUrl;
-        return;
-      }
-      toast.success(
-        typeof result.chargedZar === 'number'
-          ? `Upgraded to Premium — R${result.chargedZar} charged, ${PREMIUM_CREDITS} credits added`
-          : `Upgraded to Premium — ${PREMIUM_CREDITS} credits added`,
-        'Upgrade Complete!'
-      );
-    } catch (err: any) {
-      if (err?.message?.includes('No active subscription') || err?.message?.includes('Downgrades apply')) {
-        // No active subscription — plans are closed (2026-12-14), so send the
-        // customer to the 12-month Premium bundle instead of a plan checkout
-        // that the server now refuses with 410 PLANS_RETIRED.
-        navigate('/payment?bundle=BUNDLE_900');
-        return;
-      }
-      toast.error(err?.message || 'Upgrade failed — try again or use the payment page');
-    } finally {
-      setUpgrading(false);
-    }
-  };
+  // Top-ups are the only way to buy credits now that plans are closed, so the
+  // custom top-up card is always on the page and every top-up button scrolls
+  // to it instead of opening a second copy of the same slider.
+  const scrollToTopup = () =>
+    document.getElementById('custom-topup')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
 
   // One-time auto-recharge setup prompt (flagged by the nightly sweep when
   // auto-topup fired with no saved card on file)
@@ -137,7 +103,7 @@ export default function CreditSystemDashboard() {
           </div>
         </div>
         <div className="flex gap-2">
-          <button onClick={() => setShowTopup(true)} className="btn btn-primary text-xs py-2 px-4">Recharge Now</button>
+          <button onClick={scrollToTopup} className="btn btn-primary text-xs py-2 px-4">Recharge Now</button>
           <button onClick={acknowledgeLowCredit} className="btn btn-ghost text-xs py-2 px-2"><X className="w-4 h-4" /></button>
         </div>
       </div>
@@ -151,9 +117,10 @@ export default function CreditSystemDashboard() {
         <h1 className="text-2xl font-bold text-white">Credits &amp; Billing</h1>
         <p className="text-sm text-ink-400 mt-1">Balance, top-ups, invoices and your credit history.</p>
       </div>
-      {/* Credits / Billing sub-tabs */}
+      {/* Credits / Bundles / Billing sub-tabs */}
       <div className="flex gap-2">
-        <button onClick={() => setActiveTab('credits')} className={`tab-pill ${activeTab === 'credits' ? 'tab-pill-active' : ''}`}>Credits</button>
+        <button onClick={() => setActiveTab('credits')} className={`tab-pill ${activeTab === 'credits' ? 'tab-pill-active' : ''}`}>⚡ Credits</button>
+        <button onClick={() => setActiveTab('bundles')} className={`tab-pill ${activeTab === 'bundles' ? 'tab-pill-active' : ''}`}>Buy credits</button>
         <button onClick={() => setActiveTab('billing')} className={`tab-pill ${activeTab === 'billing' ? 'tab-pill-active' : ''}`}>Billing</button>
       </div>
 
@@ -163,6 +130,47 @@ export default function CreditSystemDashboard() {
         <ErrorBoundaryWrapper>
           <Suspense fallback={<BillingSkeleton />}><EnhancedBilling /></Suspense>
         </ErrorBoundaryWrapper>
+      ) : activeTab === 'bundles' ? (
+      /* The same five 12-month bundles as the public pricing page, bought from
+         inside the dashboard. Price and credit count come from lib/bundles.ts. */
+      <div className="space-y-6">
+        <div>
+          <h2 className="text-xl font-bold text-white">Buy a 12-month credit bundle</h2>
+          <p className="text-sm text-ink-400 mt-1">One payment for 12 months of credits. Nothing renews.</p>
+        </div>
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
+          {BUNDLES.map(b => (
+            <div key={b.id} className={`card-dark p-6 relative ${b.popular ? 'ring-2 ring-purple-600 shadow-xl' : ''}`}>
+              {b.popular && <div className="absolute -top-3 left-1/2 -translate-x-1/2 badge badge-brand">Most popular</div>}
+              <h3 className="font-bold text-xl text-white">{b.name}</h3>
+              <p className="text-sm text-ink-400 mt-1">{b.tagline}</p>
+              <div className="mt-4 flex flex-wrap items-baseline gap-x-2 gap-y-1">
+                <span className="text-3xl font-black text-white">{formatZar(b.zar)}</span>
+                <span className="text-xs font-semibold text-purple-300 border border-purple-500/40 rounded-full px-2 py-0.5 whitespace-nowrap">12 months</span>
+              </div>
+              <p className="text-xs text-ink-500 mt-1">One payment · no renewal</p>
+              <p className="text-sm text-purple-300 font-semibold mt-2">
+                {b.credits.toLocaleString('en-ZA')} ⚡ <span className="text-ink-400 font-normal">· R{bundleZarPerCredit(b).toFixed(2)}/credit</span>
+              </p>
+              <p className="text-xs text-emerald-300 mt-1">Saves you {formatZar(b.credits * CREDIT_PACK_RAND - b.zar)} against the {formatZar(CREDIT_PACK_RAND)}/credit top-up rate</p>
+              <ul className="mt-4 space-y-2">
+                {b.features.map((f, i) => (
+                  <li key={i} className="flex items-start gap-2 text-sm text-ink-300">
+                    <Check className="w-4 h-4 text-purple-400 mt-0.5 flex-shrink-0" /> {f}
+                  </li>
+                ))}
+              </ul>
+              <button
+                onClick={() => navigate(`/payment?bundle=${b.id}`)}
+                className={`btn w-full mt-6 min-h-[48px] ${b.popular ? 'btn-primary' : 'btn-secondary'}`}
+              >
+                Buy {b.name}
+              </button>
+            </div>
+          ))}
+        </div>
+        <p className="text-sm text-ink-400">Prices include VAT. Every credit lasts 365 days, and buying again adds to your balance.</p>
+      </div>
       ) : (<>
       <LowCreditBanner />
 
@@ -173,7 +181,7 @@ export default function CreditSystemDashboard() {
             <RefreshCw className="w-5 h-5 text-blue-300" />
             <div>
               <p className="text-sm font-semibold text-blue-300">Finish setting up Auto Top-up</p>
-              <p className="text-xs text-ink-400">Your balance dropped below {user?.autoTopup?.threshold} credits but no card is saved yet — complete one checkout to enable automatic recharges of {user?.autoTopup?.amount} credits.</p>
+              <p className="text-xs text-ink-400">Your balance dropped below {user?.autoTopup?.threshold} ⚡ but no card is saved yet — complete one checkout to enable automatic recharges of {user?.autoTopup?.amount} ⚡.</p>
             </div>
           </div>
           <div className="flex gap-2">
@@ -187,7 +195,7 @@ export default function CreditSystemDashboard() {
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <div className="card-dark p-6">
           <div className="flex items-center justify-between mb-2">
-            <p className="text-sm text-ink-400">Personal Credits</p>
+            <p className="text-sm text-ink-400">Personal credits</p>
             <Zap className="w-4 h-4 text-yellow-400" />
           </div>
           <p className="text-4xl font-black text-white">{user?.credits || 0}</p>
@@ -228,31 +236,56 @@ export default function CreditSystemDashboard() {
         </div>
       </div>
 
-      {/* Upgrade to Premium banner */}
-      {user?.subscription?.planId !== 'PREMIUM' && user?.subscription?.planId !== 'AGENCY' && (
-        <div className="card-dark p-6 bg-gradient-to-r from-purple-950/50 to-ink-900 border-purple-500/20">
-          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-            <div className="flex items-center gap-3">
-              <Crown className="w-8 h-8 text-yellow-400" />
-              <div>
-                <h3 className="text-lg font-bold text-white">Upgrade to Premium</h3>
-                <p className="text-ink-400 text-sm">Get {PREMIUM_CREDITS} credits/month and a dedicated support line</p>
-              </div>
+      {/* Custom top-up — replaces the old "Upgrade to Premium" banner. Plans
+          are closed to new customers, so credits are bought here instead. */}
+      <div id="custom-topup" className="card-dark p-6">
+        <h3 className="font-semibold text-white mb-1 flex items-center gap-2">
+          <Plus className="w-5 h-5 text-green-400" /> Custom top-up
+        </h3>
+        <p className="text-xs text-ink-400 mb-4">Pick any amount from 50 to 1 000 ⚡. You pay for exactly what you pick.</p>
+        <div className="space-y-4">
+          <div>
+            <label className="label" htmlFor="topup-credits">Amount (credits)</label>
+            <input
+              id="topup-credits"
+              type="range"
+              min={50}
+              max={1000}
+              step={50}
+              value={topupAmount}
+              onChange={e => setTopupAmount(Number(e.target.value))}
+              className="w-full"
+            />
+            <div className="flex justify-between text-sm mt-2">
+              <span className="text-ink-400">50 ⚡</span>
+              <span className="text-white font-bold text-lg">{topupAmount} ⚡</span>
+              <span className="text-ink-400">1000 ⚡</span>
             </div>
-            <button onClick={handleUpgradeNow} disabled={upgrading} className="btn btn-primary disabled:opacity-60">
-              {upgrading ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
-              {upgrading ? 'Upgrading…' : 'Upgrade Now'}
-            </button>
           </div>
+          <div className="bg-ink-800/50 rounded-xl p-4">
+            <div className="flex justify-between text-sm">
+              <span className="text-ink-400">Price</span>
+              <span className="text-white font-bold text-xl">{formatZar(topupAmount * CREDIT_PACK_RAND)}</span>
+            </div>
+            <p className="text-xs text-ink-500 mt-1">
+              R{CREDIT_PACK_RAND.toFixed(2)} per credit · {CREDIT_EXPIRY_RULE}
+            </p>
+          </div>
+          <button
+            onClick={() => navigate(`/payment?topup=true&amount=${topupAmount}`)}
+            className="btn btn-primary w-full"
+          >
+            <CreditCard className="w-4 h-4" /> Pay {formatZar(topupAmount * CREDIT_PACK_RAND)}
+          </button>
         </div>
-      )}
+      </div>
 
       {/* Quick Actions */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <button onClick={() => setShowTopup(true)} className="btn btn-primary flex-col items-start gap-1 p-4 min-h-[92px]">
+        <button onClick={scrollToTopup} className="btn btn-primary flex-col items-start gap-1 p-4 min-h-[92px]">
           <Plus className="w-5 h-5" />
           <span className="font-semibold text-sm mt-1">Top up credits</span>
-          <span className="text-xs font-normal text-white/70">From R75 (50 credits)</span>
+          <span className="text-xs font-normal text-white/70">From R50 (50 ⚡)</span>
         </button>
         <button onClick={() => setShowAutoTopup(!showAutoTopup)} className="btn btn-secondary flex-col items-start gap-1 p-4 min-h-[92px]">
           <RefreshCw className="w-5 h-5 text-purple-300" />
@@ -312,60 +345,11 @@ export default function CreditSystemDashboard() {
                 min={50}
                 max={1000}
               />
-              <p className="text-xs text-ink-500 mt-1">Amount to add when triggered (minimum 50 credits)</p>
+              <p className="text-xs text-ink-500 mt-1">Amount to add when triggered (minimum 50 ⚡)</p>
             </div>
           </div>
           <div className="mt-4 p-3 bg-blue-950/30 border border-blue-500/20 rounded-lg">
             <p className="text-xs text-blue-300">💡 Auto top-up uses Paystack to charge your card when credits drop below the threshold. You'll receive an email notification before each charge.</p>
-          </div>
-        </div>
-      )}
-
-      {/* Top-up Modal */}
-      {showTopup && (
-        <div className="card-dark p-6 animate-fade-in">
-          <h3 className="font-semibold text-white mb-4 flex items-center gap-2">
-            <Plus className="w-5 h-5 text-green-400" /> Top Up Credits
-          </h3>
-          <div className="space-y-4">
-            <div>
-              <label className="label">Amount (credits)</label>
-              <input
-                type="range"
-                min={50}
-                max={1000}
-                step={50}
-                value={topupAmount}
-                onChange={e => setTopupAmount(Number(e.target.value))}
-                className="w-full"
-              />
-              <div className="flex justify-between text-sm mt-2">
-                <span className="text-ink-400">50 credits</span>
-                <span className="text-white font-bold text-lg">{topupAmount} credits</span>
-                <span className="text-ink-400">1000 credits</span>
-              </div>
-            </div>
-            <div className="bg-ink-800/50 rounded-xl p-4">
-              <div className="flex justify-between text-sm">
-                <span className="text-ink-400">Price</span>
-                <span className="text-white font-bold text-xl">{formatZar(topupAmount * CREDIT_PACK_RAND)}</span>
-              </div>
-              <p className="text-xs text-ink-500 mt-1">
-                R{CREDIT_PACK_RAND.toFixed(2)} per credit · {CREDIT_EXPIRY_RULE}
-              </p>
-            </div>
-            <div className="flex gap-3">
-              <button onClick={() => setShowTopup(false)} className="btn btn-secondary flex-1">Cancel</button>
-              <button
-                onClick={() => {
-                  navigate(`/payment?topup=true&amount=${topupAmount}`);
-                  setShowTopup(false);
-                }}
-                className="btn btn-primary flex-1"
-              >
-                <CreditCard className="w-4 h-4" /> Pay {formatZar(topupAmount * CREDIT_PACK_RAND)}
-              </button>
-            </div>
           </div>
         </div>
       )}
@@ -418,7 +402,7 @@ export default function CreditSystemDashboard() {
           <div>
             <p className="text-sm font-semibold text-white">Credit runway</p>
             <p className="text-xs text-ink-400 mt-1">
-              You've used {activityStats.used30d} credits in the last 30 days — at that pace your {balance.total} credits last {runwayLabel}.
+              You've used {activityStats.used30d} ⚡ in the last 30 days — at that pace your {balance.total} credits last {runwayLabel}.
             </p>
           </div>
           {balance.expiringSoon > 0 && (
@@ -462,7 +446,7 @@ export default function CreditSystemDashboard() {
               const daysLeft = Math.ceil((new Date(exp.expiresAt).getTime() - Date.now()) / (1000 * 60 * 60 * 24));
               return (
                 <div key={i} className="flex items-center justify-between py-2 text-sm">
-                  <span className="text-ink-300">{exp.amount} credits ({exp.source})</span>
+                  <span className="text-ink-300">{exp.amount} ⚡ ({exp.source})</span>
                   <span className={daysLeft <= 7 ? 'text-red-400' : daysLeft <= 30 ? 'text-yellow-400' : 'text-ink-400'}>
                     expires in {daysLeft} days
                   </span>

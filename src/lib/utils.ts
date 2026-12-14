@@ -15,7 +15,7 @@ export const formatZar = (n: number) =>
   }).format(n || 0);
 
 /**
- * Rand LIST value of a credit balance (1 credit = R1.50 list —
+ * Rand LIST value of a credit balance (1 ⚡ = R1.50 list —
  * CREDIT_LIST_RAND in lib/constants). Pricing UI shows these so customers
  * see the Rand worth of credits; it is the valuation anchor, not the
  * cash price of a top-up pack.
@@ -24,7 +24,7 @@ export const creditListZar = (credits: number) => formatZar((credits || 0) * CRE
 
 /**
  * Compact rand value of credits ("R165") — for copy that reads
- * "110 credits/month = R165" next to a credit count. Whole rands by
+ * "110 ⚡/month = R165" next to a credit count. Whole rands by
  * default; cents only when a product of the ladder produces them.
  */
 export const creditValueZar = (credits: number) =>

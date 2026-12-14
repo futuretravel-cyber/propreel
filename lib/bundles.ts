@@ -12,9 +12,14 @@
  *     ends and the new credits are ADDED to what is left, so the balance
  *     carries over.
  *
- * Rand ladder (client-approved): R99 / R299 / R749 / R1 649 / R3 699 for
- * 110 / 350 / 900 / 2 100 / 5 000 credits — R0.90 down to R0.74 per credit,
- * which is 10%–26% under the R1.00 top-up rate.
+ * Rand ladder (client-approved 2026-12-14, repriced same day): R90 / R269 /
+ * R799 / R1 699 / R3 999 for 100 / 300 / 900 / 2 000 / 5 000 credits —
+ * R0.90 down to R0.80 per credit, 10%–20% under the R1.00 top-up rate.
+ *
+ * Every rung must be strictly cheaper per credit than the rung below it, or
+ * the bigger bundle looks like worse value. Professional was R270 / 300 =
+ * R0.90, a tie with Starter, so it moved R1 down to R269 (R0.8967).
+ * scripts/pricing_paths_e2e.ts fails the run if a rung stops falling.
  *
  * This table is the single source for the price, the credit count and the
  * Paystack charge. Never re-derive a bundle price anywhere else.
@@ -36,43 +41,43 @@ export interface CreditBundle {
 
 export const BUNDLES: CreditBundle[] = [
   {
-    id: 'BUNDLE_110',
+    id: 'BUNDLE_100',
     name: 'Starter',
-    credits: 110,
-    zar: 99,
+    credits: 100,
+    zar: 90,
     tagline: 'One listing a month for a year.',
-    features: ['110 credits, valid 12 months', 'Every Studio tool', 'Buy again any time — your balance carries over'],
+    features: ['100 credits, valid 12 months', 'Every Studio tool', 'Buy again any time — your balance carries over'],
   },
   {
-    id: 'BUNDLE_350',
+    id: 'BUNDLE_300',
     name: 'Professional',
-    credits: 350,
-    zar: 299,
+    credits: 300,
+    zar: 269,
     popular: true,
     tagline: 'A full pipeline, a few listings a month.',
-    features: ['350 credits, valid 12 months', 'Every Studio tool', 'Buy again any time — your balance carries over'],
+    features: ['300 credits, valid 12 months', 'Every Studio tool', 'Buy again any time — your balance carries over'],
   },
   {
     id: 'BUNDLE_900',
     name: 'Premium',
     credits: 900,
-    zar: 749,
+    zar: 799,
     tagline: 'Weekly listings all year.',
     features: ['900 credits, valid 12 months', 'Every Studio tool', 'Buy again any time — your balance carries over'],
   },
   {
-    id: 'BUNDLE_2100',
+    id: 'BUNDLE_2000',
     name: 'Agency',
-    credits: 2100,
-    zar: 1649,
+    credits: 2000,
+    zar: 1699,
     tagline: 'Daily listings, one agent.',
-    features: ['2 100 credits, valid 12 months', 'Every Studio tool', 'Buy again any time — your balance carries over'],
+    features: ['2 000 credits, valid 12 months', 'Every Studio tool', 'Buy again any time — your balance carries over'],
   },
   {
     id: 'BUNDLE_5000',
     name: 'Brokerage',
     credits: 5000,
-    zar: 3699,
+    zar: 3999,
     tagline: 'A whole team, all year.',
     features: ['5 000 credits, valid 12 months', 'Every Studio tool', 'Buy again any time — your balance carries over'],
   },
@@ -83,7 +88,7 @@ export function getBundle(id: string | null | undefined): CreditBundle | undefin
   return BUNDLES.find((b) => b.id === id);
 }
 
-/** Rand per credit for one bundle, e.g. R99 / 110 = 0.900. */
+/** Rand per credit for one bundle, e.g. R90 / 100 = 0.900. */
 export function bundleZarPerCredit(b: CreditBundle): number {
   return b.zar / b.credits;
 }

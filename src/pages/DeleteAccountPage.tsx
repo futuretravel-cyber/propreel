@@ -206,7 +206,7 @@ export default function DeleteAccountPage() {
                 </div>
                 <div className="flex justify-between">
                   <span className="text-ink-400">Credits to be Lost</span>
-                  <span className="text-red-400 font-medium">{user?.credits || 0} credits</span>
+                  <span className="text-red-400 font-medium">{user?.credits || 0} ⚡</span>
                 </div>
                 <div className="flex justify-between">
                   <span className="text-ink-400">Deletion Period</span>

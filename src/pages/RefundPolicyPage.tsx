@@ -94,14 +94,14 @@ export default function RefundPolicyPage() {
             </div>
           </section>
 
-          {/* Purchased Credits */}
+          {/* Purchased credits */}
           <section>
             <div className="flex items-start gap-4">
               <div className="w-12 h-12 rounded-xl bg-blue-500/15 flex items-center justify-center flex-shrink-0">
                 <CreditCard className="w-6 h-6 text-blue-300" />
               </div>
               <div>
-                <h2 className="text-2xl font-bold text-white mb-2">Purchased Credits (Top-ups)</h2>
+                <h2 className="text-2xl font-bold text-white mb-2">Purchased credits (Top-ups)</h2>
                 <p className="text-ink-400 leading-relaxed mb-4">
                   Credits purchased as top-ups are <strong>non-refundable</strong> and <strong>expire 365 days after purchase</strong>.
                   They are not removed when you cancel a subscription.
@@ -182,7 +182,7 @@ export default function RefundPolicyPage() {
                     </p>
                   </div>
                   <div>
-                    <h3 className="font-semibold text-white mb-1">Purchased Credits (Top-ups)</h3>
+                    <h3 className="font-semibold text-white mb-1">Purchased credits (Top-ups)</h3>
                     <p className="text-ink-400 text-sm">
                       Expire 365 days after purchase. Cancelling a subscription does not remove them.
                     </p>

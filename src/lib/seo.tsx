@@ -45,7 +45,7 @@ const ROUTES: Record<string, SeoEntry> = {
   '/': {
     title: `PropReel — Create Stunning Property Videos Instantly with AI`,
     description:
-      `Turn property photos into cinematic, narrated listing reels in minutes. Built for South African estate agents — start free with ${SIGNUP_BONUS} credits, no card.`,
+      `Turn property photos into cinematic, narrated listing reels in minutes. Built for South African estate agents — start free with ${SIGNUP_BONUS} ⚡, no card.`,
   },
   '/pricing': {
     title: `Pricing — Pay per video in ZAR | ${SUFFIX}`,
@@ -96,14 +96,14 @@ const ROUTES: Record<string, SeoEntry> = {
     description: 'Sign in to your PropReel account to create and manage property video reels.',
   },
   '/register': {
-    title: `Sign up free — ${SIGNUP_BONUS} credits | ${SUFFIX}`,
+    title: `Sign up free — ${SIGNUP_BONUS} ⚡ | ${SUFFIX}`,
     description:
-      `Create a free PropReel account and get ${SIGNUP_BONUS} credits instantly. Turn property photos into cinematic listing reels in minutes.`,
+      `Create a free PropReel account and get ${SIGNUP_BONUS} ⚡ instantly. Turn property photos into cinematic listing reels in minutes.`,
   },
   '/signup': {
-    title: `Sign up free — ${SIGNUP_BONUS} credits | ${SUFFIX}`,
+    title: `Sign up free — ${SIGNUP_BONUS} ⚡ | ${SUFFIX}`,
     description:
-      `Create a free PropReel account and get ${SIGNUP_BONUS} credits instantly. Turn property photos into cinematic listing reels in minutes.`,
+      `Create a free PropReel account and get ${SIGNUP_BONUS} ⚡ instantly. Turn property photos into cinematic listing reels in minutes.`,
   },
   '/terms': { title: `Terms of Service | ${SUFFIX}`, description: 'Terms of Service for the PropReel platform.' },
   '/privacy': { title: `Privacy Policy | ${SUFFIX}`, description: 'How PropReel collects, uses and protects your personal information (POPIA).' },

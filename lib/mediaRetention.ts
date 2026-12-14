@@ -14,7 +14,15 @@
  *   propreel-raw-assets        music/ (admin music library), pnl/,
  *                              invoices/, reports/ (agency PDFs)
  *   propreel-video-outputs-sa  jobs/health/ (fal.ai probe, overwritten)
+ *
+ * Also exempt: propreel-raw-assets branding/ — the agency logo and the agent
+ * photo/company logo. These are the customer's own brand marks, so they are
+ * kept for ever (api/music.ts writes them there via purpose:'branding').
+ * A brand image uploaded BEFORE that key space existed still sits in
+ * uploads/; it is spared while a user or agency row still points at it.
  */
+import { scanItems, TABLES } from './db';
+import { parseObjectUrl } from './s3Urls';
 
 const OUTPUT_BUCKET = process.env.AWS_S3_OUTPUT_BUCKET || 'propreel-video-outputs-sa';
 const RAW_BUCKET = process.env.AWS_S3_RAW_BUCKET || 'propreel-raw-assets';
@@ -44,7 +52,40 @@ export async function s3() {
 
 /** Only these key families are purgeable in the raw bucket. */
 function rawKeyIsUserMedia(key: string): boolean {
+  // branding/ never matches: agency and agent logos are kept for ever.
   return key.startsWith('uploads/');
+}
+
+/**
+ * Keys a user or agency row still points at for its brand images. Returns null
+ * when the rows cannot be read — the caller then skips the raw purge, because
+ * deleting a logo we could not check is worse than one late purge.
+ */
+async function referencedBrandingKeys(): Promise<Set<string> | null> {
+  const keys = new Set<string>();
+  const add = (url: unknown) => {
+    if (typeof url !== 'string' || !url) return;
+    const obj = parseObjectUrl(url);
+    if (obj && obj.bucket === RAW_BUCKET) keys.add(obj.key);
+  };
+  try {
+    const users = await scanItems<any>(TABLES.USERS, { limit: 1000 });
+    for (const u of users) {
+      for (const p of Array.isArray(u?.agentProfiles) ? u.agentProfiles : []) {
+        add(p?.photoUrl);
+        add(p?.logoUrl);
+      }
+    }
+    const agencies = await scanItems<any>(TABLES.AGENCIES, { limit: 1000 });
+    for (const a of agencies) {
+      add(a?.branding?.logoUrl);
+      add(a?.branding?.reportLogoUrl);
+    }
+    return keys;
+  } catch (e: any) {
+    console.warn('[media-retention] could not read branding rows:', e?.message || e);
+    return null;
+  }
 }
 
 /** Never purge these key families in the output bucket. */
@@ -56,6 +97,8 @@ async function purgeBucket(opts: {
   bucket: string;
   include: (key: string) => boolean;
   cutoff: number;
+  /** Keys that are still in use — never deleted, whatever their age. */
+  skip?: Set<string>;
 }): Promise<{ scanned: number; deleted: number; errors: number }> {
   const { ListObjectsV2Command, DeleteObjectsCommand } = await import('@aws-sdk/client-s3');
   const client = await s3();
@@ -77,7 +120,8 @@ async function purgeBucket(opts: {
       o.Key &&
       o.LastModified &&
       o.LastModified.getTime() < opts.cutoff &&
-      opts.include(o.Key)
+      opts.include(o.Key) &&
+      !opts.skip?.has(o.Key)
     );
     scanned += contents.length;
 
@@ -109,9 +153,13 @@ async function purgeBucket(opts: {
  */
 export async function purgeExpiredMedia(days = RETENTION_DAYS): Promise<PurgeResult> {
   const cutoff = Date.now() - days * 24 * 60 * 60 * 1000;
+  const keep = await referencedBrandingKeys();
+  if (keep === null) console.warn('[media-retention] raw-bucket purge skipped: branding rows unreadable');
   const [out, raw] = await Promise.all([
     purgeBucket({ bucket: OUTPUT_BUCKET, include: k => !outputKeyIsExempt(k), cutoff }),
-    purgeBucket({ bucket: RAW_BUCKET, include: rawKeyIsUserMedia, cutoff }),
+    keep === null
+      ? Promise.resolve({ scanned: 0, deleted: 0, errors: 0 })
+      : purgeBucket({ bucket: RAW_BUCKET, include: rawKeyIsUserMedia, cutoff, skip: keep }),
   ]);
   return {
     scanned: out.scanned + raw.scanned,

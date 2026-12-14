@@ -61,7 +61,7 @@ export default function AdminGiveCredits({
         toast.error(d.error || 'Grant failed');
         return;
       }
-      toast.success(`Granted ${credits} credits — new balance ${d.new_balance}`);
+      toast.success(`Granted ${credits} ⚡ — new balance ${d.new_balance}`);
       onGranted?.(user.id, Number(d.new_balance));
       onClose();
     } catch {
@@ -143,7 +143,7 @@ export default function AdminGiveCredits({
               {saving ? (
                 <><Loader2 className="w-3 h-3 animate-spin" /> Giving…</>
               ) : (
-                <><Check className="w-3 h-3" /> Give {valid ? credits : ''} credits</>
+                <><Check className="w-3 h-3" /> Give {valid ? credits : ''} ⚡</>
               )}
             </button>
           </div>

@@ -81,7 +81,7 @@ export default function AiNoticePage() {
                 <CreditCard className="w-6 h-6 text-blue-300" />
               </div>
               <div>
-                <h2 className="text-2xl font-bold text-white mb-2">Credits Spent on Unsatisfactory Results Are Non-Refundable</h2>
+                <h2 className="text-2xl font-bold text-white mb-2">Credits spent on Unsatisfactory Results Are Non-Refundable</h2>
                 <p className="text-ink-400 leading-relaxed mb-4">
                   Every AI render costs credits at the price shown on its tool. Because AI output cannot be guaranteed, credits spent on a completed render are <strong>non-refundable even if the result is unsatisfactory</strong> — this is the trade-off for on-demand AI generation.
                 </p>

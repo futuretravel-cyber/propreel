@@ -41,7 +41,7 @@ interface FlashHeadVideoProps {
 /**
  * FlashHead Studio tab: lip-synced talking-head video from the agent's
  * profile picture + the AI-generated voiceover script. Billed per 10 seconds
- * of narration (2 credits each); a script past the 90-second cap is refused
+ * of narration (2 ⚡ each); a script past the 90-second cap is refused
  * before any charge.
  */
 export default function FlashHeadVideo({ initialScript = '', onScriptChange, onVideoGenerated, profileImage = null, profileImageReady = true, onProfileImageChange, language = DEFAULT_VOICE_LANGUAGE, onLanguageChange, langCheck }: FlashHeadVideoProps) {
@@ -90,7 +90,7 @@ export default function FlashHeadVideo({ initialScript = '', onScriptChange, onV
   const scriptWords = script.trim() ? script.trim().split(/\s+/).length : 0;
   const progress = useRenderProgress(typicalFlashheadSeconds(scriptWords));
   // Per-second pricing mirrors the server exactly (lib/renderPricing):
-  // 2 credits per 10s of narration, hard-capped at 90s (≈216 words).
+  // 2 ⚡ per 10s of narration, hard-capped at 90s (≈216 words).
   const narrationSecs = narrationSecondsForText(script);
   const avatarCost = script.trim() ? flashheadCreditsForText(script) : null;
   const overCap = !!script.trim() && avatarCost == null;
@@ -249,8 +249,8 @@ export default function FlashHeadVideo({ initialScript = '', onScriptChange, onV
       <div className="bg-purple-950/30 border border-purple-500/20 rounded-lg p-3">
         <p className="text-xs text-purple-200 flex items-center gap-2">
           <Zap className="w-3 h-3" />
-          Billed by length: {FLASHHEAD_CREDITS_PER_10S} credits per 10 seconds of narration (90s cap)
-          {script.trim() && avatarCost != null && ` — this script ≈ ${Math.round(narrationSecs)}s ⇒ ${avatarCost} credits`}
+          Billed by length: {FLASHHEAD_CREDITS_PER_10S} ⚡ per 10 seconds of narration (90s cap)
+          {script.trim() && avatarCost != null && ` — this script ≈ ${Math.round(narrationSecs)}s ⇒ ${avatarCost} ⚡`}
         </p>
         {overCap && (
           <p className="text-xs text-red-300 mt-1">
@@ -359,7 +359,7 @@ export default function FlashHeadVideo({ initialScript = '', onScriptChange, onV
               onChange={setVoice}
               language={language}
               preview={voicePreview}
-              costLabel={avatarCost != null ? `${avatarCost} ${avatarCost === 1 ? 'credit' : 'credits'} per video` : undefined}
+              costLabel={avatarCost != null ? `${avatarCost} ⚡ per video` : undefined}
             />
             {voicePreview.error && <p className="text-xs text-red-400 mt-1">{voicePreview.error}</p>}
           </div>
@@ -392,7 +392,7 @@ export default function FlashHeadVideo({ initialScript = '', onScriptChange, onV
             }
             const balance = user?.credits ?? 0;
             confirm(
-              `This AI Avatar video costs ${avatarCost} credits for ~${Math.round(narrationSecs)}s of narration (${FLASHHEAD_CREDITS_PER_10S} credits per 10 seconds).\n\nYou have ${balance} credit${balance === 1 ? '' : 's'}. A failed render is refunded automatically.\n\nGenerate now?`,
+              `This AI Avatar video costs ${avatarCost} ⚡ for ~${Math.round(narrationSecs)}s of narration (${FLASHHEAD_CREDITS_PER_10S} ⚡ per 10 seconds).\n\nYou have ${balance} ⚡. A failed render is refunded automatically.\n\nGenerate now?`,
               { title: 'Generate AI Avatar Video?', confirmLabel: 'Generate' },
             ).then((ok) => {
               if (ok) void guardAIRender(run);
@@ -405,14 +405,14 @@ export default function FlashHeadVideo({ initialScript = '', onScriptChange, onV
           {busy ? (
             <><Loader2 className="w-5 h-5 animate-spin" /> {stageLabel || 'Working…'}</>
           ) : resultUrl ? (
-            <><RefreshCw className="w-5 h-5" /> Regenerate ({avatarCost ?? '—'} credits)</>
+            <><RefreshCw className="w-5 h-5" /> Regenerate ({avatarCost ?? '—'} ⚡)</>
           ) : (
-            <><Sparkles className="w-5 h-5" /> Generate AI Avatar Video ({avatarCost ?? '—'} credits)</>
+            <><Sparkles className="w-5 h-5" /> Generate AI Avatar Video ({avatarCost ?? '—'} ⚡)</>
           )}
         </button>
         {!busy && (
           <p className="text-xs text-ink-500 text-center">
-            Your balance: <span className="text-white font-semibold tabular-nums">{user?.credits ?? 0} ⚡</span> · {avatarCost ?? '—'} ⚡ is charged when the render starts.
+            Your balance: <span className="text-white font-semibold tabular-nums">{user?.credits ?? 0} ⚡</span> · this render costs {avatarCost ?? '—'} ⚡.
           </p>
         )}
         <RenderProgressBar
@@ -441,7 +441,7 @@ export default function FlashHeadVideo({ initialScript = '', onScriptChange, onV
             {!file && !sourceUrl && 'Upload your profile picture • '}
             {!script.trim() && 'Add a voiceover script • '}
             {overCap && `Script over the ${FLASHHEAD_MAX_SECONDS}s cap • `}
-            {!overCap && (user?.credits ?? 0) < (avatarCost ?? 0) && `Need ${avatarCost} credits for this script (you have ${user?.credits ?? 0}) • `}
+            {!overCap && (user?.credits ?? 0) < (avatarCost ?? 0) && `Need ${avatarCost} ⚡ for this script (you have ${user?.credits ?? 0}) • `}
           </p>
         )}
         {error && (

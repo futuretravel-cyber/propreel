@@ -63,14 +63,14 @@ export default function OnboardingTutorial({ onComplete }: { onComplete?: () => 
     {
       id: 'description',
       title: 'AI Property Descriptions',
-      description: 'Type an address, confirm it on Google Maps, pick key features — AI writes an amenities-rich listing description for 1 credit per render.',
+      description: 'Type an address, confirm it on Google Maps, pick key features — AI writes an amenities-rich listing description for 1 ⚡ per render.',
       icon: FileText,
       action: '/dashboard/description',
     },
     {
       id: 'photo',
       title: 'AI Photo Editor',
-      description: 'Upload a photo, pick a preset (day-to-dusk, sky fix, declutter…), and let AI enhance it — 2 credits per render.',
+      description: 'Upload a photo, pick a preset (day-to-dusk, sky fix, declutter…), and let AI enhance it — 2 ⚡ per render.',
       icon: Camera,
       action: '/dashboard/photo-editor',
     },
@@ -84,7 +84,7 @@ export default function OnboardingTutorial({ onComplete }: { onComplete?: () => 
     {
       id: 'social',
       title: 'Social Media Posts',
-      description: 'Fill in the property details (beds, baths, features, photos) and AI writes platform-ready posts — 3 credits per post.',
+      description: 'Fill in the property details (beds, baths, features, photos) and AI writes platform-ready posts — 3 ⚡ per post.',
       icon: Image,
       action: '/dashboard/social',
     },

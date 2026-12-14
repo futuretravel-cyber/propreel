@@ -33,7 +33,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
     // 12-month bundle: the bundle table owns the price AND the credit count, so
     // a bundle is never charged at the per-credit top-up rate (that would
-    // overcharge: R99 must buy 110 credits, not 99).
+    // overcharge: R90 must buy 100 credits, not 90).
     const bundle = bundle_id ? getBundle(String(bundle_id)) : undefined;
     if (bundle_id && !bundle) {
       return res.status(400).json({ error: 'Unknown bundle' });

@@ -15,7 +15,13 @@ import { PropReelAPI } from './api';
  * drops use `enqueueImagesForAI` from ./uploadQueue instead, which runs in
  * the background and parks itself when the API rate-limits us.
  */
-export async function uploadImagesForAI(files: FileList | null, userId: string | undefined, max: number): Promise<string[]> {
+export async function uploadImagesForAI(
+  files: FileList | null,
+  userId: string | undefined,
+  max: number,
+  /** 'branding' stores under branding/<userId>/ — kept for ever, no 30-day purge. */
+  opts: { purpose?: 'branding' } = {}
+): Promise<string[]> {
   if (!files || !files.length) return [];
   const urls: string[] = [];
   const list = Array.from(files).slice(0, max);
@@ -24,7 +30,7 @@ export async function uploadImagesForAI(files: FileList | null, userId: string |
     if (!okType) throw new Error(`${file.name} is not an image file`);
     if (file.size > 25 * 1024 * 1024) throw new Error(`${file.name} is over 25MB`);
     try {
-      urls.push(await PropReelAPI.uploadImageFile(userId, file));
+      urls.push(await PropReelAPI.uploadImageFile(userId, file, opts));
     } catch (e: any) {
       throw new Error(e?.message ? `${file.name}: ${e.message}` : `Upload failed for ${file.name}`);
     }

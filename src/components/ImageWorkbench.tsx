@@ -42,7 +42,7 @@ interface ImageWorkbenchProps {
 
 /**
  * Upload → render → before/after workbench shared by all four image tools.
- * Renders via Modal (openai/gpt-image-2.5/flare/edit) and deducts 1 credit
+ * Renders via Modal (openai/gpt-image-2.5/flare/edit) and deducts 1 ⚡
  * (every category — staging included — prices at the base edit rate).
  */
 export default function ImageWorkbench({ presetId, draftSlot, strength, guidanceScale, customPrompt, ctaLabel, emptyHint, accept = 'image/*' }: ImageWorkbenchProps) {
@@ -252,7 +252,7 @@ export default function ImageWorkbench({ presetId, draftSlot, strength, guidance
               onClick={() => {
                 const balance = user?.credits ?? 0;
                 confirm(
-                  `This render costs ${unitCost} credits.\n\nYou have ${balance} credit${balance === 1 ? '' : 's'}. A failed render is refunded automatically.\n\nGenerate now?`,
+                  `This render costs ${unitCost} ⚡.\n\nYou have ${balance} ⚡. A failed render is refunded automatically.\n\nGenerate now?`,
                   { title: 'Generate image?', confirmLabel: 'Generate' },
                 ).then((ok) => {
                   if (ok) void guardAIRender(run);
@@ -279,7 +279,7 @@ export default function ImageWorkbench({ presetId, draftSlot, strength, guidance
             )}
           </div>
           <p className="text-xs text-ink-500">
-            Your balance: <span className="text-white font-semibold tabular-nums">{user?.credits ?? 0} ⚡</span> · {unitCost} ⚡ is charged when the render starts.
+            Your balance: <span className="text-white font-semibold tabular-nums">{user?.credits ?? 0} ⚡</span> · each render costs {unitCost} ⚡.
           </p>
           {/* Own row: as a flex sibling the bar was squeezed into whatever
               width the buttons left, so the progress read as a thin stripe. */}
@@ -303,7 +303,7 @@ export default function ImageWorkbench({ presetId, draftSlot, strength, guidance
         <div className="flex items-center justify-between gap-2 flex-wrap">
           <div>
             <p className="text-sm font-semibold text-white">Batch edit</p>
-            <p className="text-xs text-ink-500">Apply this preset to up to {BATCH_LIMIT} photos — ⚡{unitCost} credits each, charged per photo as it renders.</p>
+            <p className="text-xs text-ink-500">Apply this preset to up to {BATCH_LIMIT} photos — ⚡{unitCost} ⚡ each, charged per photo as it renders.</p>
           </div>
           <div className="flex gap-2">
             <input
@@ -323,7 +323,7 @@ export default function ImageWorkbench({ presetId, draftSlot, strength, guidance
                   const n = batch.filter(b => b.status !== 'done').length;
                   const total = unitCost * n;
                   confirm(
-                    `This batch renders ${n} photo${n === 1 ? '' : 's'} at ${unitCost} credits each — ${total} credits total${n > 1 ? ', charged per photo as each one renders' : ''}.\n\nYou have ${user?.credits ?? 0} credits. Failed renders are refunded automatically.\n\nRun batch?`,
+                    `This batch renders ${n} photo${n === 1 ? '' : 's'} at ${unitCost} ⚡ each — ${total} ⚡ total${n > 1 ? ', charged per photo as each one renders' : ''}.\n\nYou have ${user?.credits ?? 0} ⚡. Failed renders are refunded automatically.\n\nRun batch?`,
                     { title: 'Run batch?', confirmLabel: 'Run batch' },
                   ).then((ok) => {
                     if (ok) void guardAIRender(runBatch);

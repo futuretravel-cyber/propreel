@@ -454,7 +454,7 @@ function AdminOverview() {
     { label: 'Ready Reels', value: stats.readyReels },
     { label: 'Processing', value: stats.processingReels },
     { label: 'Failed', value: stats.failedReels },
-    { label: 'Credits Spent', value: stats.creditsSpent },
+    { label: 'Credits spent', value: stats.creditsSpent },
   ] : [];
 
   const fmtRuntime = (s: number) => (s >= 60 ? `${Math.floor(s / 60)}m ${Math.round(s % 60)}s` : `${Math.round(s)}s`);
@@ -486,7 +486,7 @@ function AdminOverview() {
             <div className="bg-ink-900/60 rounded-lg p-3">
               <p className="text-[11px] text-ink-400">Video renders</p>
               <p className="text-xl font-bold text-white">{rm.video.renders}</p>
-              <p className="text-[11px] text-purple-300">{rm.video.credits} credits</p>
+              <p className="text-[11px] text-purple-300">{rm.video.credits} ⚡</p>
             </div>
             <div className="bg-ink-900/60 rounded-lg p-3">
               <p className="text-[11px] text-ink-400">Video runtime</p>
@@ -496,7 +496,7 @@ function AdminOverview() {
             <div className="bg-ink-900/60 rounded-lg p-3">
               <p className="text-[11px] text-ink-400">AI Avatar Video renders</p>
               <p className="text-xl font-bold text-white">{rm.avatar.renders}</p>
-              <p className="text-[11px] text-cyan-300">{rm.avatar.credits} credits</p>
+              <p className="text-[11px] text-cyan-300">{rm.avatar.credits} ⚡</p>
             </div>
             <div className="bg-ink-900/60 rounded-lg p-3">
               <p className="text-[11px] text-ink-400">AI Avatar Video runtime</p>
@@ -506,7 +506,7 @@ function AdminOverview() {
             <div className="bg-ink-900/60 rounded-lg p-3">
               <p className="text-[11px] text-ink-400">Image edits</p>
               <p className="text-xl font-bold text-white">{rm.imageEdits?.edits ?? 0}</p>
-              <p className="text-[11px] text-pink-300">{rm.imageEdits?.credits ?? 0} credits</p>
+              <p className="text-[11px] text-pink-300">{rm.imageEdits?.credits ?? 0} ⚡</p>
             </div>
           </div>
           <div className="h-[180px]" aria-label="Daily AI credits spent, video versus AI Avatar Video">
@@ -809,7 +809,7 @@ function AdminPnl() {
   const kpis = s ? [
     { label: 'Revenue (cash)', value: fmt(s.revenue.total), sub: 'collected this month', tone: 'text-white' },
     { label: 'Net profit (cash)', value: fmt(s.net.cash), sub: s.margin.cash !== null ? `${(s.margin.cash * 100).toFixed(1)}% margin` : 'no revenue yet', tone: s.net.cash >= 0 ? 'text-green-400' : 'text-red-400' },
-    { label: 'Recognised from usage', value: fmt(s.usage.recognizedRevenue), sub: `${s.usage.creditsConsumed.toLocaleString('en-ZA')} credits consumed`, tone: 'text-white' },
+    { label: 'Recognised from usage', value: fmt(s.usage.recognizedRevenue), sub: `${s.usage.creditsConsumed.toLocaleString('en-ZA')} ⚡ consumed`, tone: 'text-white' },
     { label: 'Operating expenses', value: fmt(s.expenses.total), sub: `${s.expenses.items.length} line item${s.expenses.items.length === 1 ? '' : 's'}`, tone: 'text-white' },
   ] : [];
 
@@ -1200,7 +1200,7 @@ function AdminUsers() {
               <th scope="col" className="text-left px-3 py-2 text-xs text-ink-400">User</th>
               <th scope="col" className="text-left px-3 py-2 text-xs text-ink-400">Role</th>
               <th scope="col" className="text-left px-3 py-2 text-xs text-ink-400">Subscription</th>
-              <th scope="col" className="text-left px-3 py-2 text-xs text-ink-400">Credits</th>
+              <th scope="col" className="text-left px-3 py-2 text-xs text-ink-400">⚡ Credits</th>
               <th scope="col" className="text-left px-3 py-2 text-xs text-ink-400">Joined</th>
               <th scope="col" className="text-left px-3 py-2 text-xs text-ink-400"></th>
             </tr>

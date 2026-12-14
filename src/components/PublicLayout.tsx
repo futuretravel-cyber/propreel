@@ -34,7 +34,7 @@ export function PublicLayout({ children }: { children: React.ReactNode }) {
           </div>
           <div className="hidden md:flex items-center gap-3">
             <Link to="/login" className="btn glass text-white min-h-[44px] whitespace-nowrap flex items-center hover:bg-white/10">Log in</Link>
-            <Link to="/register" className="btn btn-neon min-h-[44px] whitespace-nowrap flex items-center">Start Free — {SIGNUP_BONUS} Credits</Link>
+            <Link to="/register" className="btn btn-neon min-h-[44px] whitespace-nowrap flex items-center">Start Free — {SIGNUP_BONUS} ⚡</Link>
           </div>
           <div className="flex items-center gap-1 lg:hidden">
             <button onClick={() => setMenuOpen(!menuOpen)} className="p-3 -mr-2 min-h-[44px] min-w-[44px] flex items-center justify-center" aria-label={menuOpen ? 'Close menu' : 'Open menu'} aria-expanded={menuOpen}>
@@ -57,7 +57,7 @@ export function PublicLayout({ children }: { children: React.ReactNode }) {
               <Link key={to} to={to} onClick={() => setMenuOpen(false)} className="block py-3 min-h-[44px] flex items-center text-ink-200">{label}</Link>
             ))}
             <Link to="/register" onClick={() => setMenuOpen(false)} className="flex items-center justify-center gap-2 py-3 min-h-[48px] text-purple-300 font-semibold">
-              Start Free — {SIGNUP_BONUS} Credits <ArrowRight className="w-4 h-4" />
+              Start Free — {SIGNUP_BONUS} ⚡ <ArrowRight className="w-4 h-4" />
             </Link>
           </div>
         )}
@@ -159,7 +159,7 @@ function MobileStickyCta() {
   return (
     <div className="fixed bottom-0 inset-x-0 z-40 md:hidden glass-strong border-t border-white/10 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
       <Link to="/register" className="btn btn-primary w-full min-h-[48px] flex items-center justify-center gap-2">
-        Start Free — {SIGNUP_BONUS} Credits <ArrowRight className="w-4 h-4" />
+        Start Free — {SIGNUP_BONUS} ⚡ <ArrowRight className="w-4 h-4" />
       </Link>
     </div>
   );

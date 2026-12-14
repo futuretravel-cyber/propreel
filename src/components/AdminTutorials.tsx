@@ -21,7 +21,7 @@ interface TutorialVideo {
 const CATEGORIES = [
   'AI Video Generator', 'Photo Editor', 'Virtual Staging', 'Furniture Removal',
   'Twilight', 'AI Avatar Video', 'Property Description', 'Social Media',
-  'AI Writer', 'Billing & Credits',
+  'AI Writer', 'Billing & ⚡ Credits',
 ];
 
 /**
@@ -37,7 +37,7 @@ const CATEGORY_TOOL_LINK: Record<string, string> = {
   'Property Description': '/dashboard/description',
   'Social Media': '/dashboard/social',
   'AI Writer': '/dashboard/video',
-  'Billing & Credits': '/dashboard/credits',
+  'Billing & ⚡ Credits': '/dashboard/credits',
 };
 
 const TOOL_LABEL: Record<string, string> = {

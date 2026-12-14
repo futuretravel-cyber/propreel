@@ -202,9 +202,9 @@ export default function ClipReviewPanel({
                   className="btn btn-ghost text-xs px-3 min-h-[32px] disabled:opacity-40 border border-white/15 hover:border-amber-400/50"
                   title={
                     switching
-                      ? `Generate this clip again with the new camera move and light journey — costs ${rerenderCredits ?? '?'} credits`
+                      ? `Generate this clip again with the new camera move and light journey — costs ${rerenderCredits ?? '?'} ⚡`
                       : rerenderCredits != null
-                        ? `Pay ${rerenderCredits} credits to generate this clip again with the same prompt`
+                        ? `Pay ${rerenderCredits} ⚡ to generate this clip again with the same prompt`
                         : 'Generate this clip again with the same prompt'
                   }
                 >

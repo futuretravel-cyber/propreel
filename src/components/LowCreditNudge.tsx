@@ -91,7 +91,7 @@ export default function LowCreditNudge() {
         </p>
         <p className="text-ink-400 text-sm mb-5">
           {starter
-            ? `Keep creating: the ${starter.name} bundle is R${starter.zar} once for ${starter.credits.toLocaleString('en-ZA')} credits, valid 12 months — every render, description and social post unlocked.`
+            ? `Keep creating: the ${starter.name} bundle is R${starter.zar} once for ${starter.credits.toLocaleString('en-ZA')} ⚡, valid 12 months — every render, description and social post unlocked.`
             : 'Keep creating — every render, description and social post unlocked.'}
         </p>
 

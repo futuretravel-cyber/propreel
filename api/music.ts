@@ -207,7 +207,13 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         return res.status(413).json({ error: 'Images must be 25MB or smaller' });
       }
       const ext = contentType === 'image/png' ? 'png' : contentType === 'image/webp' ? 'webp' : 'jpg';
-      const key = `uploads/${userId}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
+      // Two key spaces through one pipeline:
+      //   uploads/<userId>/   listing photos etc. — deleted after RETENTION_DAYS
+      //   branding/<userId>/  agency logo + agent photo/logo — kept for ever
+      // The nightly purge only walks uploads/, so a branding/ object is never
+      // a purge candidate (lib/mediaRetention.ts).
+      const space = req.body?.purpose === 'branding' ? 'branding' : 'uploads';
+      const key = `${space}/${userId}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
 
       const put = new PutObjectCommand({
         Bucket: S3_BUCKET, Key: key, ContentType: contentType, ContentLength: bytes,
@@ -246,7 +252,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       // Two key spaces: images under uploads/<userId>/ (ownership enforced by
       // the prefix — never touch another user's objects) and admin audio
       // under music/ (admin enforced below).
-      const isImageKey = typeof key === 'string' && key.startsWith(`uploads/${userId}/`);
+      const isImageKey = typeof key === 'string' &&
+        (key.startsWith(`uploads/${userId}/`) || key.startsWith(`branding/${userId}/`));
       const isAudioKey = typeof key === 'string' && key.startsWith('music/');
       if (!isImageKey && !isAudioKey) {
         return res.status(400).json({ error: 'Invalid upload key' });

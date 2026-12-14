@@ -1143,7 +1143,7 @@ TIER_CONFIGS = {
     # the same day). Keep this mirror identical to the TS copy.
     # 2026-12-14: 1 credit = R1.00 on the SA site, so every credit count
     # moved 1.5x and the Rand price per render is unchanged — Essential 8/15,
-    # Social 51/90/134, Cinematic 71/95/143, Premium 90/120/150, Budget 30/51.
+    # Social 51/90/134, Cinematic 71/95/143, Premium 90/120/150, Budget 30/50.
     # These credit counts are an ECHO for logs
     # and job status only — the charge is minted server-side from
     # lib/videoTiers.ts, so this mirror never moves money.
@@ -1177,8 +1177,7 @@ TIER_CONFIGS = {
         ]
     },
     # 2026-10-20: BUDGET — the gentle-motion tier, mirror of lib/videoTiers.ts
-    # (20⚡ 512p / 35⚡ 768p — repriced from the 10/26 launch floor the same
-    # day on the client's call). Hailuo-02 standard — since 2026-10-21 the
+    # (30⚡ 512p / 50⚡ 768p — client's call 2026-12-14). Hailuo-02 standard — since 2026-10-21 the
     # engine EVERY AI tier shares (wan-25-preview removed): one length (30s
     # from 5 photos), no voiceover and no avatar ever — the agent-facing copy
     # promises calm motion, so the per-photo prompts ride the request's
@@ -1192,7 +1191,7 @@ TIER_CONFIGS = {
         "resolution": "512p",
         "configurations": [
             {"duration": 30, "images": 6, "credits": 30, "resolution": "512p"},
-            {"duration": 30, "images": 6, "credits": 51, "resolution": "768p"}
+            {"duration": 30, "images": 6, "credits": 50, "resolution": "768p"}
         ]
     }
 }

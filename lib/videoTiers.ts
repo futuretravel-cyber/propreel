@@ -62,7 +62,7 @@ export interface Tier {
  *
  * 2026-12-14: 1 credit = R1.00 (client's call). Every tier's credit count
  * moved 1.5x so the Rand price per render is unchanged: Essential 8/15,
- * Social 51/90/134, Cinematic 71/95/143, Premium 90/120/150, Budget 30/51.
+ * Social 51/90/134, Cinematic 71/95/143, Premium 90/120/150, Budget 30/50.
  * Avatar is now 3 credits per 10s, edits 2, description 1, social post 3.
  *
  * Same-day floor raise (2026-10-19): the ladder's long reels breached the
@@ -169,8 +169,8 @@ export const TIERS: Tier[] = [
     // only (30s / 6 photos), no voiceover: photos + calm camera motion +
     // optional music and agent branding (both ride the same worker paths as
     // every AI tier). Rendered from its own Budget AI Video studio tab; the
-    // main Video Generator picker filters this tier out. Credits repriced
-    // from the 10/26 floor to 20/34 on the client's call the same day.
+    // main Video Generator picker filters this tier out. Credits repriced to
+    // 30 (512p) / 50 (768p) on the client's call, 2026-12-14.
     label: 'Budget',
     description: 'Gentle cinematic motion, 512p or 768p — 30s from 6 photos, no voiceover',
     processingType: 'ai',
@@ -178,7 +178,7 @@ export const TIERS: Tier[] = [
     engine: 'motion-standard',
     configurations: [
       { duration: 30, images: 6, credits: 30, resolution: '512p' },
-      { duration: 30, images: 6, credits: 51, resolution: '768p' },
+      { duration: 30, images: 6, credits: 50, resolution: '768p' },
     ],
   },
 ];

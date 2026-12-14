@@ -50,7 +50,7 @@ export default function MobileNav() {
           }
         >
           <Zap className="w-5 h-5" />
-          <span className="text-[10px] font-medium">Credits</span>
+          <span className="text-[10px] font-medium">⚡ Credits</span>
         </NavLink>
 
         {showAgency && (

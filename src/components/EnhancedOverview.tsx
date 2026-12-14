@@ -27,7 +27,7 @@ function StatCard({ label, value, sub, icon, accent }: { label: string; value: s
 // ─── Inline cost recap beside the credit badge ───────────────────────────
 // New users open the dashboard before any paid tool, so the first
 // "what does a credit cost" answer lives here, not only inside tool headers
-// or the billing page. Rand anchor because "5 credits — one Essential reel"
+// or the billing page. Rand anchor because "5 ⚡ — one Essential reel"
 // is meaningless without one for a visitor who has never seen ⚡.
 function CreditExplorerInline() {
   return (
@@ -41,13 +41,13 @@ function CreditExplorerInline() {
       {' · '}
       <Link to="/dashboard/credits" className="text-purple-400 hover:text-purple-300 underline underline-offset-2">⚡2 / 10s avatar</Link>
       {' · '}
-      <span className="text-ink-500">1 credit = R1,50</span>
+      <span className="text-ink-500">1 ⚡ = R1,50</span>
     </span>
   );
 }
 
 // ─── Post-signup one-liner: the 5 free credits are for one Essential reel ──
-// The signup success toast says "you've received 5 credits"; this line
+// The signup success toast says "you've received 5 ⚡"; this line
 // repeats it the moment the dashboard loads, plus the rand value, so the
 // very next action is obvious. Mirrors the FAQ hero line.
 // Gated on the balance: rendered unconditionally it told a paying Agency
@@ -102,7 +102,7 @@ function ReferralSummaryCard({
         <Link to="/dashboard/billing" className="text-xs text-purple-400 hover:text-purple-300">Full details</Link>
       </div>
       <p className="text-xs text-ink-400 mb-3">
-        They get 5 bonus credits on signup, and you get 5 credits the moment they make their first purchase.
+        They get 5 bonus credits on signup, and you get 5 ⚡ the moment they make their first purchase.
       </p>
       <div className="flex items-center gap-4 text-xs mb-3">
         <span className="text-ink-500">{stats?.signups ?? 0} signups</span>
@@ -253,7 +253,7 @@ export default function EnhancedOverview() {
   // Real recent activity: derived from actual transactions
   const activity = useMemo(() => (report?.transactions || []).slice(0, 8).map((t, i) => ({
     id: i,
-    message: t.reason || (t.amount > 0 ? `+${t.amount} credits added` : `${Math.abs(t.amount)} credits used`),
+    message: t.reason || (t.amount > 0 ? `+${t.amount} ⚡ added` : `${Math.abs(t.amount)} ⚡ used`),
     amount: t.amount,
     time: formatRelative(t.createdAt),
   })), [report]);
@@ -274,7 +274,7 @@ export default function EnhancedOverview() {
             <div className="w-16 h-16 rounded-full bg-purple-500/20 flex items-center justify-center mx-auto mb-4"><Sparkles className="w-8 h-8 text-purple-400" /></div>
             <h2 className="text-2xl font-bold text-white mb-2">Welcome to PropReel, {user?.fullName?.split(' ')[0] || 'Agent'}! 🎉</h2>
             <p className="text-ink-400 mb-5">
-              Your {planName || 'PropReel'} account is active with <span className="text-white font-semibold">{balance.total} credits</span> ready to spend.
+              Your {planName || 'PropReel'} account is active with <span className="text-white font-semibold">{balance.total} ⚡</span> ready to spend.
             </p>
             <div className="grid grid-cols-3 gap-3 mb-6 text-left">
               <div className="bg-ink-800/50 rounded-xl p-3"><FileText className="w-4 h-4 text-purple-400 mb-1" /><p className="text-xs text-ink-300">AI description</p><p className="text-xs font-bold text-purple-300">⚡1 / render</p></div>

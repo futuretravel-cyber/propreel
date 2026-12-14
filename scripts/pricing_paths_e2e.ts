@@ -34,11 +34,16 @@
  *      scope is a 400 (never 0 credits), and an over-balance deduct fails.
  *   6. RESTORE — the account's plan and balance are put back exactly.
  *
+ * The ENGINE phase also checks the 12-month bundles: each card's price is the
+ * Rand amount the payment route charges, each bundle grants its own credit
+ * count, the ladder falls at every step, and an unknown id is refused.
+ *
  * The script refunds EVERY charge it makes, so a successful run leaves the
  * account's balance untouched (asserted) — only ledger rows accumulate.
  */
 import { SESSION_COOKIE as COOKIE_NAME } from '../lib/auth';
-import { TIERS, jobCredits, SCRIPT_CREDITS, scriptCreditsForDuration, IMAGE_EDIT_CREDITS, STAGING_EDIT_CREDITS, STAGING_PRESET_IDS, DESCRIPTION_CREDITS, SOCIAL_POST_CREDITS, TRANSLATE_CREDITS, flashheadCreditsForText, FLASHHEAD_MAX_SECONDS, FLASHHEAD_CREDITS_PER_10S, NARRATION_WORDS_PER_SEC } from '../lib/renderPricing';
+import { TIERS, jobCredits, SCRIPT_CREDITS, scriptCreditsForDuration, IMAGE_EDIT_CREDITS, STAGING_EDIT_CREDITS, STAGING_PRESET_IDS, DESCRIPTION_CREDITS, SOCIAL_POST_CREDITS, TRANSLATE_CREDITS, flashheadCreditsForText, FLASHHEAD_MAX_SECONDS, FLASHHEAD_CREDITS_PER_10S, NARRATION_WORDS_PER_SEC, CREDIT_PACK_RAND } from '../lib/renderPricing';
+import { BUNDLES, getBundle } from '../lib/bundles';
 
 // ── Config ────────────────────────────────────────────────────────────────
 const EMAIL = process.env.E2E_ACCOUNT_EMAIL || 'futuretravel@gmail.com';
@@ -61,6 +66,17 @@ const PLANS = ['STARTER', 'PROFESSIONAL', 'PREMIUM', 'AGENCY'] as const;
 // Expected plan allowances (docs/credit-pricing-runbook.md; DB row is truth —
 // a mismatch fails the run so a plan-allowance typo gets caught here).
 const EXPECTED_PLAN_CREDITS: Record<string, number> = { STARTER: 144, PROFESSIONAL: 655, PREMIUM: 1412, AGENCY: 5556 };
+// Pinned bundle ladder (client-approved 2026-12-14). The bundle table is the
+// single source for both the price a card shows and the Rand amount
+// api/paystack/initialize sends, so a typo here would move BOTH silently —
+// these numbers are the independent copy that catches it.
+const EXPECTED_BUNDLES: Array<{ id: string; zar: number; credits: number }> = [
+  { id: 'BUNDLE_100', zar: 90, credits: 100 },
+  { id: 'BUNDLE_300', zar: 269, credits: 300 },
+  { id: 'BUNDLE_900', zar: 799, credits: 900 },
+  { id: 'BUNDLE_2000', zar: 1699, credits: 2000 },
+  { id: 'BUNDLE_5000', zar: 3999, credits: 5000 },
+];
 /** Worker per-attempt cap is 110s × ≤3 fallback attempts; heaviest path ≤210s. */
 const GEN_TIMEOUT_MS = 240_000;
 
@@ -130,6 +146,43 @@ function enginePhase() {
   const got30 = flashheadCreditsForText('x '.repeat(words30).trim());
   check(`flashhead 30 words == ${expect30} (${FLASHHEAD_CREDITS_PER_10S} per 10s block)`, got30 === expect30, got30);
   check('flashhead just over 90s cap → null', flashheadCreditsForText('x '.repeat(Math.ceil(FLASHHEAD_MAX_SECONDS * NARRATION_WORDS_PER_SEC) + 10).trim()) === null);
+  bundlePhase();
+}
+
+// ── 0b) Bundles (lib/bundles — no network) ────────────────────────────────
+/**
+ * The 12-month bundles, checked the way the money moves:
+ *   • the price a card shows is bundle.zar, and
+ *   • api/paystack/initialize charges getBundle(id).zar × 100 minor units, and
+ *   • verify/webhook grant metadata.credits = getBundle(id).credits.
+ * Both sides read the same row, so the real risk is a wrong row, not drift;
+ * the pinned ladder above is the check for that.
+ */
+function bundlePhase() {
+  console.log('\n── 0b) Bundles: price shown == price charged, credits granted ──');
+  check('bundle table has 5 rungs', BUNDLES.length === EXPECTED_BUNDLES.length, BUNDLES.length);
+  for (const want of EXPECTED_BUNDLES) {
+    const got = getBundle(want.id);
+    check(`${want.id} exists in the bundle table`, !!got);
+    if (!got) continue;
+    check(`${got.name} price == R${want.zar}`, got.zar === want.zar, got.zar);
+    check(`${got.name} credits == ${want.credits}`, got.credits === want.credits, got.credits);
+    // What the payment route sends Paystack, in minor units, and what it grants.
+    const chargeMinor = got.zar * 100;
+    check(`${got.name} charges R${got.zar} (${chargeMinor} minor units)`, chargeMinor === want.zar * 100, chargeMinor);
+    check(`${got.name} grants ${got.credits} credits`, got.credits === want.credits);
+    check(`${got.name} beats the R${CREDIT_PACK_RAND.toFixed(2)} top-up rate`, got.zar / got.credits < CREDIT_PACK_RAND, got.zar / got.credits);
+  }
+  // The ladder must FALL at every step: a tie (Starter and Professional were
+  // both R0.90) makes the bigger bundle look like worse value, so it fails too.
+  for (let i = 1; i < BUNDLES.length; i++) {
+    const prev = BUNDLES[i - 1].zar / BUNDLES[i - 1].credits;
+    const cur = BUNDLES[i].zar / BUNDLES[i].credits;
+    check(`${BUNDLES[i].name} is cheaper per credit than ${BUNDLES[i - 1].name}`, cur < prev, { prev, cur });
+  }
+  // Unknown ids must be refused, never charged at a default price.
+  check('unknown bundle id → no bundle (route answers 400)', getBundle('BUNDLE_NOPE') === undefined);
+  check('empty bundle id → no bundle', getBundle('') === undefined && getBundle(null) === undefined);
 }
 
 // ── 1) Auth + live pricing config ─────────────────────────────────────────

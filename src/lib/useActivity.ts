@@ -61,7 +61,7 @@ export function useActivity(userId: string | undefined) {
               id,
               type: 'info', category: 'render',
               title: 'Video Render Started',
-              message: `${Math.abs(t.amount)} credits reserved for a video render.`,
+              message: `${Math.abs(t.amount)} ⚡ reserved for a video render.`,
               timestamp: when, read: false,
               actionUrl: '/dashboard/video',
             });
@@ -70,7 +70,7 @@ export function useActivity(userId: string | undefined) {
               id,
               type: 'info', category: 'render',
               title: 'AI Photo Edit',
-              message: `${Math.abs(t.amount)} credits used for an AI photo edit.`,
+              message: `${Math.abs(t.amount)} ⚡ used for an AI photo edit.`,
               timestamp: when, read: false,
               actionUrl: '/dashboard/photo-editor',
             });
@@ -79,7 +79,7 @@ export function useActivity(userId: string | undefined) {
               id,
               type: 'info', category: 'render',
               title: 'AI Avatar Video',
-              message: `${Math.abs(t.amount)} credits used for an AI Avatar Video render.`,
+              message: `${Math.abs(t.amount)} ⚡ used for an AI Avatar Video render.`,
               timestamp: when, read: false,
               actionUrl: '/dashboard/video',
             });

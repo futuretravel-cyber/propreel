@@ -140,7 +140,7 @@ function Hero() {
               onClick={() => track('cta_clicked', { cta: 'hero_start_free' })}
               className="btn btn-primary text-lg px-10 min-h-[52px] animate-pulse-soft"
             >
-              Start Free — {SIGNUP_BONUS} Credits <ArrowRight className="w-5 h-5" />
+              Start Free — {SIGNUP_BONUS} ⚡ <ArrowRight className="w-5 h-5" />
             </Link>
             <Link
               to="/pricing"
@@ -202,7 +202,7 @@ function DemoReel() {
           </ul>
           <div className="mt-8 flex flex-col sm:flex-row gap-4">
             <Link to="/register" onClick={() => track('cta_clicked', { cta: 'demo_reel' })} className="btn btn-primary px-8">
-              Start Free — {SIGNUP_BONUS} Credits <ArrowRight className="w-4 h-4" />
+              Start Free — {SIGNUP_BONUS} ⚡ <ArrowRight className="w-4 h-4" />
             </Link>
             <Link to="/tutorial" className="btn glass text-white px-8 hover:bg-white/10">Watch the tutorial</Link>
           </div>

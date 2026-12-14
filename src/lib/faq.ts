@@ -32,7 +32,7 @@ export const FAQS: FaqItem[] = [
   {
     category: 'Getting started',
     q: 'How do credits work?',
-    a: `Every action in PropReel uses credits: AI photo edits (including staging) cost ${IMAGE_EDIT_CREDITS} credits, video tiers cost ${tierCreditSpan} credits depending on tier (${tierCreditRanges}), a property description is 1 credit, a social post is ${SOCIAL_POST_CREDITS} credits, and AI Avatar videos are billed at ${FLASHHEAD_CREDITS_PER_10S} credits per 10 seconds of narration (90-second cap). You get ${SIGNUP_BONUS} free credits on signup — enough for one Essential 30-second reel (${essential30} credits). Credits are listed at R${CREDIT_PACK_RAND.toFixed(2)} each, so a balance always shows its rand value.`,
+    a: `Every action in PropReel uses credits: AI photo edits (including staging) cost ${IMAGE_EDIT_CREDITS} ⚡, video tiers cost ${tierCreditSpan} ⚡ depending on tier (${tierCreditRanges}), a property description is 1 ⚡, a social post is ${SOCIAL_POST_CREDITS} ⚡, and AI Avatar videos are billed at ${FLASHHEAD_CREDITS_PER_10S} ⚡ per 10 seconds of narration (90-second cap). You get ${SIGNUP_BONUS} free credits on signup — enough for one Essential 30-second reel (${essential30} ⚡). Credits are listed at R${CREDIT_PACK_RAND.toFixed(2)} each, so a balance always shows its rand value.`,
   },
   {
     category: 'Getting started',
@@ -42,12 +42,12 @@ export const FAQS: FaqItem[] = [
   {
     category: 'Getting started',
     q: 'Which tier should I start with?',
-    a: `Essential renders locally from your photos at 1080p for ${TIERS.find((t) => t.id === 'ESSENTIAL')?.configurations.map((c) => `${c.duration}s = ${c.credits} credits`).join(' and ')}. Social, Cinematic and Premium add AI motion and narration at higher resolutions. Start with Essential to check your listing details and photos, then move up once the content is right.`,
+    a: `Essential renders locally from your photos at 1080p for ${TIERS.find((t) => t.id === 'ESSENTIAL')?.configurations.map((c) => `${c.duration}s = ${c.credits} ⚡`).join(' and ')}. Social, Cinematic and Premium add AI motion and narration at higher resolutions. Start with Essential to check your listing details and photos, then move up once the content is right.`,
   },
   {
     category: 'Credits & billing',
     q: 'How do I top up credits?',
-    a: `Go to Credits → Top up, pick an amount (minimum 50 credits — R${(50 * CREDIT_PACK_RAND).toFixed(0)}), and pay securely with Paystack using card, EFT or SnapScan. Credits are added the moment the payment is confirmed.`,
+    a: `Go to Credits → Top up, pick an amount (minimum 50 ⚡ — R${(50 * CREDIT_PACK_RAND).toFixed(0)}), and pay securely with Paystack using card, EFT or SnapScan. Credits are added the moment the payment is confirmed.`,
   },
   {
     category: 'Credits & billing',
@@ -82,12 +82,12 @@ export const FAQS: FaqItem[] = [
   {
     category: 'Tools',
     q: 'What is the AI Photo Editor?',
-    a: 'It enhances listing photos in one click: sky replacement, lawn greening, decluttering, twilight conversion and virtual staging across eight furniture styles. Every edit costs 2 credits, and you can compare before and after side by side before downloading.',
+    a: 'It enhances listing photos in one click: sky replacement, lawn greening, decluttering, twilight conversion and virtual staging across eight furniture styles. Every edit costs 2 ⚡, and you can compare before and after side by side before downloading.',
   },
   {
     category: 'Account & agency',
     q: 'How does a team use PropReel?',
-    a: `Create an agency account, invite up to 25 agents and buy a bundle for the shared pool — the biggest is ${biggestBundle.credits.toLocaleString('en-ZA')} credits for ${('R' + biggestBundle.zar.toLocaleString('en-ZA'))}, valid for 12 months. Set per-agent limits from the Agency page and see team-wide spend analytics.`,
+    a: `Create an agency account, invite up to 25 agents and buy a bundle for the shared pool — the biggest is ${biggestBundle.credits.toLocaleString('en-ZA')} ⚡ for ${('R' + biggestBundle.zar.toLocaleString('en-ZA'))}, valid for 12 months. Set per-agent limits from the Agency page and see team-wide spend analytics.`,
   },
   {
     category: 'Account & agency',

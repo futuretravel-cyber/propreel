@@ -14,7 +14,8 @@ import { formatZar } from '../lib/utils';
 import { SOCIAL_POST_CREDITS as SOCIAL_POST_COST, SOCIAL_PACK_CREDITS as SOCIAL_PACK_COST } from '../../lib/renderPricing';
 import CostHeader from './CostHeader';
 import { creditListZar } from '../lib/utils';
-import { Image, Share2, ChevronRight, Check, X, Zap, Sparkles, AlertCircle, RefreshCw, ChevronLeft } from 'lucide-react';
+import { Image, Share2, ChevronRight, Check, X, Sparkles, AlertCircle, RefreshCw, ChevronLeft } from 'lucide-react';
+import CreditAmount, { creditText } from './CreditAmount';
 import { jobHeaders } from '../lib/workerAuth';
 import { CopyButton } from './ui';
 export function SocialTab() {
@@ -73,13 +74,13 @@ export function SocialTab() {
     });
   };
 
-  // Grok AI generation — 2 credits per post render, refunded on failure
+  // Grok AI generation — 2 ⚡ per post render, refunded on failure
   const generate = async () => {
     if (!user) { toast.error('Sign in to generate a post'); return; }
     if (!formComplete) { toast.error('Complete all four steps before generating a post'); return; }
     const cost = SOCIAL_POST_COST;
     if ((user.credits ?? 0) < cost) {
-      toast.error(`Not enough credits — a post costs ${cost} credits. Top up in Credits.`, 'Insufficient credits');
+      toast.error(`Not enough credits — a post costs ${creditText(cost)}. Top up on the Credits page.`, 'Insufficient credits');
       return;
     }
     // ZAR with the decimal system: "12500000" → "R 12 500 000,00"
@@ -130,7 +131,7 @@ export function SocialTab() {
         } as any);
         savedToProjects = true;
       } catch { /* non-fatal */ }
-      toast.success(savedToProjects ? 'Post generated — saved to My Projects' : 'Post generated', 'AI · ⚡' + cost + ' credits');
+      toast.success(savedToProjects ? 'Post generated — saved to My Projects' : 'Post generated', `AI · ${creditText(cost)}`);
     } catch (e: any) {
       if (charged) await refundCredits('social_post').catch(() => {});
       toast.error(e.message ? `${e.message} — your credits were refunded` : 'Caption generation failed — your credits were refunded');
@@ -147,7 +148,7 @@ export function SocialTab() {
     if (!user) { toast.error('Sign in to generate the pack'); return; }
     if (!formComplete) { toast.error('Complete all four steps before generating the pack'); return; }
     if ((user.credits ?? 0) < SOCIAL_PACK_COST) {
-      toast.error(`Not enough credits — the full pack costs ${SOCIAL_PACK_COST} credits. Top up in Credits.`, 'Insufficient credits');
+      toast.error(`Not enough credits — the full pack costs ${creditText(SOCIAL_PACK_COST)}. Top up on the Credits page.`, 'Insufficient credits');
       return;
     }
     const rawPrice = socialFields.price.trim();
@@ -214,7 +215,7 @@ export function SocialTab() {
       const missing = SOCIAL_PLATFORMS.length - Object.keys(next).length;
       toast.success(
         savedToProjects ? `Social pack generated (${Object.keys(next).length}/${SOCIAL_PLATFORMS.length} platforms) — saved to My Projects` : `Social pack generated (${Object.keys(next).length}/${SOCIAL_PLATFORMS.length} platforms)`,
-        missing ? 'AI · ⚡' + SOCIAL_PACK_COST + ' credits · some platforms skipped' : 'AI · ⚡' + SOCIAL_PACK_COST + ' credits'
+        missing ? `AI · ${creditText(SOCIAL_PACK_COST)} · some platforms skipped` : `AI · ${creditText(SOCIAL_PACK_COST)}`
       );
     } catch (e: any) {
       if (charged) await refundCredits('social_pack').catch(() => {});
@@ -248,13 +249,13 @@ export function SocialTab() {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <h2 className="text-lg font-bold text-white flex items-center gap-2"><Share2 className="w-5 h-5 text-purple-400" /> Social Media Post Generator</h2>
-        <span className="badge badge-brand" title="Charged when you generate; refunded automatically if it fails"><Zap className="w-3 h-3" /> ⚡{SOCIAL_POST_COST} per post · ⚡{SOCIAL_PACK_COST} for all 7 · AI</span>
+        <span className="badge badge-brand" title="Charged when you generate; refunded automatically if it fails">{creditText(SOCIAL_POST_COST)} per post · {creditText(SOCIAL_PACK_COST)} for all 7 · AI</span>
       </div>
 
       <CostHeader
         costCredits={SOCIAL_POST_COST}
         costLabel="Single post"
-        chargedWhen={`Charged when you generate · refunded automatically if it fails · full pack: ${SOCIAL_PACK_COST} credits for all 7`}
+        chargedWhen={`Charged when you generate · refunded automatically if it fails · full pack: ${creditText(SOCIAL_PACK_COST)} for all 7`}
         randValue={creditListZar(SOCIAL_POST_COST)}
       />
 
@@ -441,18 +442,18 @@ export function SocialTab() {
         <div className="space-y-2">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
             <button onClick={() => guardAIRender(generate)} disabled={loading || packLoading || !formComplete} className="btn btn-primary">
-              {loading ? <><RefreshCw className="w-4 h-4 animate-spin" /> Generating with AI…</> : <><Sparkles className="w-4 h-4" /> Generate Post · ⚡{SOCIAL_POST_COST}</>}
+              {loading ? <><RefreshCw className="w-4 h-4 animate-spin" /> Generating with AI…</> : <><Sparkles className="w-4 h-4" /> Generate Post · <CreditAmount credits={SOCIAL_POST_COST} /></>}
             </button>
             {/* Full social pack (audit §9): all 7 platforms in ONE generation
                 at a bundled price — how agents actually market a listing. */}
             <button onClick={() => guardAIRender(generatePack)} disabled={loading || packLoading || !formComplete} className="btn btn-secondary">
-              {packLoading ? <><RefreshCw className="w-4 h-4 animate-spin" /> Writing all 7 captions…</> : <><Sparkles className="w-4 h-4" /> Full Social Pack · all 7 · ⚡{SOCIAL_PACK_COST}</>}
+              {packLoading ? <><RefreshCw className="w-4 h-4 animate-spin" /> Writing all 7 captions…</> : <><Sparkles className="w-4 h-4" /> Full Social Pack · all 7 · <CreditAmount credits={SOCIAL_PACK_COST} /></>}
             </button>
           </div>
           {!formComplete && (
             <p className="text-xs text-ink-500">Add a suburb / city in Property Details to enable generation.</p>
           )}
-          <p className="text-xs text-ink-500">The full pack writes a tailored caption for every platform at once — {SOCIAL_PACK_COST} credits instead of {SOCIAL_PLATFORMS.length * SOCIAL_POST_COST} one at a time.</p>
+          <p className="text-xs text-ink-500">The full pack writes a tailored caption for every platform at once — {creditText(SOCIAL_PACK_COST)} instead of {creditText(SOCIAL_PLATFORMS.length * SOCIAL_POST_COST)} one at a time.</p>
         </div>
       )}
       {/* Full pack results — every platform's caption, copyable one by one
