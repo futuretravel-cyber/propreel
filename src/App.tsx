@@ -2050,6 +2050,7 @@ function DashboardSettings() {
   const TABS = ['profile', 'security', 'account', 'notifications'] as const;
   type SettingsTab = typeof TABS[number];
   const param = searchParams.get('tab');
+  const { user } = useAuth();
   const tab: SettingsTab = (TABS as readonly string[]).includes(param || '') ? (param as SettingsTab) : 'profile';
   const setTab = (t: SettingsTab) => {
     const next = new URLSearchParams(searchParams);
@@ -2078,11 +2079,16 @@ function DashboardSettings() {
             <h3 className="font-semibold text-white mb-4">Account Management</h3>
             <div className="space-y-4">
               <div className="p-4 bg-ink-800/50 rounded-xl">
-                <h4 className="font-medium text-white mb-2">Subscription</h4>
-                <p className="text-sm text-ink-400 mb-3">Manage your subscription and billing preferences.</p>
-                <Link to="/dashboard/cancel-subscription" className="btn btn-secondary w-full">
-                  <XCircle className="w-4 h-4" /> Cancel Subscription
+                <h4 className="font-medium text-white mb-2">Billing & credits</h4>
+                <p className="text-sm text-ink-400 mb-3">Buy credits, view invoices and manage your billing.</p>
+                <Link to="/dashboard/credits?tab=billing" className="btn btn-secondary w-full">
+                  Billing & Credits
                 </Link>
+                {user?.subscription?.planId && (
+                  <Link to="/dashboard/cancel-subscription" className="btn btn-secondary w-full mt-2">
+                    <XCircle className="w-4 h-4" /> Cancel old plan
+                  </Link>
+                )}
               </div>
               <div className="p-4 bg-red-950/20 border border-red-500/20 rounded-xl">
                 <h4 className="font-medium text-white mb-2">Delete Account</h4>

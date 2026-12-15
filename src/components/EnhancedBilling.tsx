@@ -298,7 +298,7 @@ export default function EnhancedBilling() {
                       <p className="text-xs text-ink-400 mt-1">
                         Expires <span className="text-white font-semibold">{formatExact(trialExpiryIso!)}</span>
                         {' '}— <span className="text-purple-300 font-semibold">{trialDaysLeft} day{trialDaysLeft === 1 ? '' : 's'} left</span>.
-                        {' '}Upgrade before then and your projects, branding and <CreditAmount credits={user?.credits ?? 0} /> carry over.
+                        {' '}Choose a bundle before then and your projects, branding and <CreditAmount credits={user?.credits ?? 0} /> carry over.
                       </p>
                     ) : (
                       <p className="text-xs text-ink-400 mt-1">

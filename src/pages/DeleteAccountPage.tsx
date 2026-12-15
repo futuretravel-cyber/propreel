@@ -121,11 +121,11 @@ export default function DeleteAccountPage() {
               <ul className="space-y-2 text-sm text-ink-300">
                 <li className="flex items-start gap-2">
                   <XCircle className="w-4 h-4 text-red-400 mt-0.5 flex-shrink-0" />
-                  <span>All credits (no refunds for unused credits)</span>
+                  <span>All remaining bundle and top-up credits (no refunds for unused credits)</span>
                 </li>
                 <li className="flex items-start gap-2">
                   <XCircle className="w-4 h-4 text-red-400 mt-0.5 flex-shrink-0" />
-                  <span>Access to any active plan (no refunds for the current period)</span>
+                  <span>Access to any active old-plan subscription (no refunds for the current period)</span>
                 </li>
                 <li className="flex items-start gap-2">
                   <XCircle className="w-4 h-4 text-red-400 mt-0.5 flex-shrink-0" />

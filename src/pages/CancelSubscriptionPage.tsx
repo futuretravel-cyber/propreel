@@ -144,19 +144,19 @@ export default function CancelSubscriptionPage() {
               <div className="space-y-2 text-sm">
                 <div className="flex justify-between">
                   <span className="text-ink-400">Plan</span>
-                  <span className="text-white font-medium">{user?.subscription?.planId || 'Professional'}</span>
+                  <span className="text-white font-medium">{user?.subscription?.planId || '—'}</span>
                 </div>
                 <div className="flex justify-between">
                   <span className="text-ink-400">Billing Cycle</span>
-                  <span className="text-white font-medium">{user?.subscription?.cycle || 'Monthly'}</span>
+                  <span className="text-white font-medium">{user?.subscription?.cycle || '—'}</span>
                 </div>
                 <div className="flex justify-between">
                   <span className="text-ink-400">Next Billing Date</span>
-                  <span className="text-white font-medium">{user?.subscription?.currentPeriodEnd || '1 Apr 2025'}</span>
+                  <span className="text-white font-medium">{user?.subscription?.currentPeriodEnd || '—'}</span>
                 </div>
                 <div className="flex justify-between">
                   <span className="text-ink-400">Amount</span>
-                  <span className="text-white font-medium">{formatZar(user?.subscription?.nextChargeAmount || 589)}</span>
+                  <span className="text-white font-medium">{user?.subscription?.nextChargeAmount != null ? formatZar(user.subscription!.nextChargeAmount) : '—'}</span>
                 </div>
               </div>
             </div>
