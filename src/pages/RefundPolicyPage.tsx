@@ -70,26 +70,21 @@ export default function RefundPolicyPage() {
             </div>
           </section>
 
-          {/* Subscription Cancellations */}
+          {/* No subscription */}
           <section>
             <div className="flex items-start gap-4">
               <div className="w-12 h-12 rounded-xl bg-yellow-500/15 flex items-center justify-center flex-shrink-0">
                 <Clock className="w-6 h-6 text-yellow-300" />
               </div>
               <div>
-                <h2 className="text-2xl font-bold text-white mb-2">Cancellations and Old Plans</h2>
+                <h2 className="text-2xl font-bold text-white mb-2">No Subscription to Cancel</h2>
                 <p className="text-ink-400 leading-relaxed mb-4">
-                  Credits are sold as 12-month bundles. You pay once, upfront, and there is nothing to cancel. Old monthly and annual plans are closed to new customers. Existing subscribers on an old plan keep renewing until they cancel. When you cancel an old plan, you keep access to your remaining credits until the end of your current billing period. 
-                  <strong> No refunds are issued for the current period.</strong>
+                  Credits are sold as 12-month bundles. You pay once, upfront. Bundles do not renew, so there is nothing to cancel.
                 </p>
                 <ul className="space-y-2 text-ink-400">
                   <li className="flex items-start gap-2">
                     <span className="text-yellow-300 mt-1">•</span>
-                    <span>Old monthly and annual plans: closed to new customers, existing subscribers only</span>
-                  </li>
-                  <li className="flex items-start gap-2">
-                    <span className="text-yellow-300 mt-1">•</span>
-                    <span>Cancelling an old plan: access continues until the end of the current billing period</span>
+                    <span>Each bundle is a one-time payment for 12 months of credits</span>
                   </li>
                   <li className="flex items-start gap-2">
                     <span className="text-yellow-300 mt-1">•</span>
@@ -121,7 +116,7 @@ export default function RefundPolicyPage() {
             </div>
           </section>
 
-          {/* Downgrades */}
+          {/* No renewals */}
           <section>
             <div className="flex items-start gap-4">
               <div className="w-12 h-12 rounded-xl bg-purple-500/15 flex items-center justify-center flex-shrink-0">
@@ -130,8 +125,7 @@ export default function RefundPolicyPage() {
               <div>
                 <h2 className="text-2xl font-bold text-white mb-2">No Renewals</h2>
                 <p className="text-ink-400 leading-relaxed mb-4">
-                  A bundle is a one-time payment. It does not renew, and there is no plan to downgrade or cancel. When you need more credits, buy another bundle at any time.
-                  
+                  A bundle is a one-time payment. It does not renew. When you need more credits, buy another bundle at any time.
                 </p>
                 <ul className="space-y-2 text-ink-400">
                   <li className="flex items-start gap-2">
@@ -141,10 +135,6 @@ export default function RefundPolicyPage() {
                   <li className="flex items-start gap-2">
                     <span className="text-purple-300 mt-1">•</span>
                     <span>All credits are valid for 365 days from the day each bundle is added</span>
-                  </li>
-                  <li className="flex items-start gap-2">
-                    <span className="text-purple-300 mt-1">•</span>
-                    <span>Old monthly and annual plans are closed to new customers</span>
                   </li>
                 </ul>
               </div>
@@ -190,7 +180,7 @@ export default function RefundPolicyPage() {
                   <div>
                     <h3 className="font-semibold text-white mb-1">Purchased credits (Top-ups)</h3>
                     <p className="text-ink-400 text-sm">
-                      Expire 365 days after purchase. Cancelling an old plan does not remove them.
+                      Expire 365 days after purchase.
                     </p>
                   </div>
                   <div>
