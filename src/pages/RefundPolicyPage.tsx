@@ -1,6 +1,12 @@
 import { Link } from 'react-router-dom';
 import { Shield, Check, AlertTriangle, Clock, CreditCard, ArrowLeft } from 'lucide-react';
 import { AI_DISCLAIMER_TEXT } from '../lib/aiDisclaimer';
+import { BUNDLES, BUNDLE_MONTHS } from '../../lib/bundles';
+import { CREDIT_ROLLOVER_RULE, CREDIT_EXPIRY_RULE } from '../../lib/creditPolicy';
+
+const exampleA = BUNDLES[1];
+const exampleB = BUNDLES[2];
+const exampleTotal = exampleA.credits + exampleB.credits;
 
 export default function RefundPolicyPage() {
   return (
@@ -158,8 +164,8 @@ export default function RefundPolicyPage() {
                 </p>
                 <div className="bg-green-500/10 border border-green-500/30 rounded-xl p-4">
                   <p className="text-sm text-green-200">
-                    <strong>Example:</strong> You buy the R269 bundle (300 credits). You later buy the R799 bundle (900 credits) = 
-                    you pay R799 once and your balance grows by 900 credits. All 1 200 credits are valid for 365 days from the day each bundle is added.
+                    <strong>Example:</strong> You buy the {exampleA.name} bundle (R{exampleA.zar} for {exampleA.credits} credits). You later buy the {exampleB.name} bundle (R{exampleB.zar} for {exampleB.credits} credits) = 
+                    you pay R{exampleB.zar} once and your balance grows by {exampleB.credits} credits. All {exampleTotal.toLocaleString('en-ZA')} credits are valid for 365 days from the day each bundle is added.
                   </p>
                 </div>
               </div>
@@ -178,7 +184,7 @@ export default function RefundPolicyPage() {
                   <div>
                     <h3 className="font-semibold text-white mb-1">Bundle Credits</h3>
                     <p className="text-ink-400 text-sm">
-                      Bundle credits are a balance, not a monthly reset. One payment covers 12 months. Buy another 12-month bundle before your credits expire and the new credits are added to what is left, so your balance carries over. Each credit expires 365 days after it is added.
+                      One payment covers {BUNDLE_MONTHS} months. {CREDIT_ROLLOVER_RULE} {CREDIT_EXPIRY_RULE}
                     </p>
                   </div>
                   <div>
