@@ -21,8 +21,9 @@ All database access goes through `lib/db.ts` → `lib/db-dynamodb.ts`
 Auth is first-party too: `lib/auth.ts` (scrypt passwords, opaque session
 cookies, DynamoDB `propreel-sessions` table) and `lib/email.ts` (Resend for
 email confirmation + password resets). Supabase was fully removed on
-3 Oct 2026; pricing tiers and monthly/annual plan prices are served from the
+3 Oct 2026; render tier prices and the grandfathered plan list are served from the
 `settings/pricing_config` row (seed with `npx tsx scripts/seed_pricing_config.ts`).
+12-month bundle prices live in `lib/bundles.ts`.
 File storage is AWS S3; see [docs/ARCHITECTURE_STORAGE_DECISION.md](docs/ARCHITECTURE_STORAGE_DECISION.md).
 
 > A previous Express + Prisma + PostgreSQL monorepo attempt (and its deployment
@@ -255,20 +256,21 @@ Attributes:
 ## Credit System
 
 ### Credit Expiration (FIFO)
-- Every credit expires 365 days after it is added (`CREDIT_TTL_DAYS` in `lib/creditPolicy.ts`), including subscription, top-up, bonus and gift credits
-- Plan credits roll over month to month while the plan is active; they do not reset at renewal
+- Every credit expires 365 days after it is added (`CREDIT_TTL_DAYS` in `lib/creditPolicy.ts`), including bundle, top-up, bonus and gift credits
+- Credits are a balance, not a monthly reset: one payment covers 12 months, and buying another bundle adds to what is left
 - Credits are spent oldest first
 
-### Plans
+### Credit Bundles (12 months)
 
-| Plan | Monthly (ZAR) | Annual (ZAR) | Credits/Month |
-|------|---------------|--------------|---------------|
-| Starter | R129 | R1,320/yr | 110 |
-| Professional | R589 | R6,720/yr | 520 |
-| Premium | R1,270 | R14,400/yr | 1,150 |
-| Agency | R5,000 | R60,000/yr | 4,300 |
+| Bundle | Price (ZAR) | Credits | Per credit |
+|--------|-------------|---------|------------|
+| Starter | R90 | 100 | R0.900 |
+| Professional | R269 | 300 | R0.897 |
+| Premium | R799 | 900 | R0.888 |
+| Agency | R1 699 | 2 000 | R0.850 |
+| Brokerage | R3 999 | 5 000 | R0.800 |
 
-These numbers live in `src/lib/constants.ts` (`PLANS`); update them there first.
+Each bundle is a one-time payment for 12 months. The numbers live in `lib/bundles.ts` (`BUNDLES`); update them there first. Top-ups cost R1.00 per credit. The old monthly and annual plans are closed to new customers; `PLANS` in `src/lib/constants.ts` stays only for grandfathered subscribers.
 
 ### Video Tiers
 

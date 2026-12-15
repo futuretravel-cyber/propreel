@@ -549,7 +549,7 @@ export default function EnhancedBilling() {
               )}
               {plan && (
                 <button onClick={() => navigate('/dashboard/cancel-subscription')} className="btn btn-secondary flex-1">
-                  <XCircle className="w-4 h-4" /> Cancel Subscription
+                  <XCircle className="w-4 h-4" /> Cancel old plan
                 </button>
               )}
             </div>

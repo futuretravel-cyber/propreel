@@ -437,7 +437,7 @@ function AboutPage() {
             <div><p className="text-3xl font-black text-purple-400">365 days</p><p className="text-ink-400">Every credit expires 365 days after it is added. PropReel spends your oldest credits first.</p></div>
           </div>
           <p className="mt-6 text-ink-400 leading-relaxed">
-            A render is charged when it starts. If it fails, the credits are returned automatically. Bundle credits are valid for 12 months from the day you buy them. Buy another bundle before they expire and the new credits are added to what is left. Top-ups are non-refundable once a render has started.
+            A render is charged when it starts. If it fails, the credits are returned automatically. {CREDIT_ROLLOVER_RULE} {CREDIT_EXPIRY_RULE} Top-ups are non-refundable once a render has started.
           </p>
 
           <p className="mt-16 text-center text-ink-400">Start free with <CreditAmount credits={SIGNUP_BONUS} />, no card needed.</p>
