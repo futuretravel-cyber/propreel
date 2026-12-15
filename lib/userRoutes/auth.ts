@@ -793,7 +793,7 @@ export async function authRoutes(req: VercelRequest, res: VercelResponse, action
           if (body.reactivate !== true) {
             return res.status(403).json({
               ok: false,
-              error: 'Your 7-day trial has ended. Sign in again with "Keep browsing" to review your account, or subscribe to restore full access.',
+              error: 'Your 7-day trial has ended. Sign in again with "Keep browsing" to review your account, or buy a bundle to restore full access.',
               code: 'TRIAL_EXPIRED',
             });
           }
@@ -1106,7 +1106,7 @@ export async function authRoutes(req: VercelRequest, res: VercelResponse, action
           if (body.reactivate !== true) {
             return res.status(403).json({
               ok: false,
-              error: 'Your 7-day trial has ended. Sign in again with "Keep browsing" to review your account, or subscribe to restore full access.',
+              error: 'Your 7-day trial has ended. Sign in again with "Keep browsing" to review your account, or buy a bundle to restore full access.',
               code: 'TRIAL_EXPIRED',
             });
           }

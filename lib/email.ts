@@ -211,7 +211,7 @@ export function trialReminderTemplate(
   });
   const urgency = daysLeft <= 1;
   const subject = urgency
-    ? 'Last day of your PropReel trial — subscribe to keep your account'
+    ? 'Last day of your PropReel trial — buy a bundle to keep your account'
     : `${daysLeft} days left on your PropReel trial`;
   return {
     subject,
@@ -241,7 +241,7 @@ export function trialEndedTemplate(
       'Your trial has ended',
       `<p>Hi ${first} — your 7-day PropReel trial has ended, so your temporary account is now locked.</p>
        <p>Good news: your projects, branding and credits are kept for 30 days. Sign in, buy a 12-month credit bundle and everything is restored exactly as you left it. After 30 days the account and its data are permanently deleted.</p>`,
-      { url: loginUrl, label: 'Sign in & subscribe' }
+      { url: loginUrl, label: 'Sign in & buy a bundle' }
     ),
     text: `Hi ${first} — your PropReel trial has ended. Your account is locked but kept for 30 days. Sign in and buy a credit bundle to restore it: ${loginUrl}`,
   };

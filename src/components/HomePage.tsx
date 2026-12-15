@@ -649,7 +649,7 @@ function FinalCta() {
               Get {SIGNUP_BONUS} Free Credits <ArrowRight className="w-5 h-5" />
             </Link>
           </div>
-          <p className="mt-4 text-sm text-ink-400">No credit card required • Cancel anytime</p>
+          <p className="mt-4 text-sm text-ink-400">No credit card required • No subscription</p>
         </Reveal>
       </div>
     </section>

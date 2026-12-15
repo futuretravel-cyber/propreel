@@ -1343,7 +1343,7 @@ function LoginPage() {
           {trialExpired && (
             <div className="mb-4 p-4 rounded-lg bg-amber-950/40 border border-amber-500/30 space-y-3">
               <p className="text-sm text-amber-300">
-                Your 7-day trial has ended. Subscribe to restore full access — or sign in again to keep browsing your account and upgrade whenever you're ready.
+                Your 7-day trial has ended. Buy a credit bundle to restore full access — or sign in again to keep browsing your account and buy credits whenever you're ready.
               </p>
               <button
                 type="button"
@@ -1354,7 +1354,7 @@ function LoginPage() {
                 {loading ? 'Signing in…' : 'Keep browsing — sign in again'}
               </button>
               <Link to="/pricing" className="btn btn-primary w-full text-sm">Buy a credit bundle</Link>
-              <p className="text-[11px] text-ink-500 text-center">Rendering stays locked until you subscribe.</p>
+              <p className="text-[11px] text-ink-500 text-center">Rendering stays locked until you buy a bundle.</p>
             </div>
           )}
           {unconfirmed && (

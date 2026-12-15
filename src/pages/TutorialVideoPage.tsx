@@ -70,7 +70,7 @@ export default function TutorialVideoPage() {
       description: 'Sign up and get 8 free credits to start creating property videos.',
       icon: <Sparkles className="w-6 h-6" />,
       duration: '2 min',
-      detail: 'Click "Start Free", choose a plan (or skip to free credits), and sign in with Google or email. Your 5 bonus credits land in your dashboard immediately.',
+      detail: 'Click "Start Free", choose a bundle (or skip to free credits), and sign in with Google or email. Your 5 bonus credits land in your dashboard immediately.',
     },
     {
       id: 2,

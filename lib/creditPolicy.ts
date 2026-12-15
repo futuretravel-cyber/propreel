@@ -21,7 +21,7 @@ export const BUNDLE_RULE =
   `One payment covers 12 months. Every credit in the bundle is valid for ${CREDIT_TTL_DAYS} days from the day you buy it, and buying again adds to your balance.`;
 
 export const CREDIT_CANCEL_RULE =
-  'If you cancel, credits already in your account stay usable until their expiry date.';
+  'Credits already in your account stay usable until their expiry date.';
 
 export const CREDIT_TOPUP_RULE =
   `Top-ups are non-refundable once a render is started, and expire ${CREDIT_TTL_DAYS} days after purchase.`;

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useSearchParams, useLocation, Link, useNavigate } from 'react-router-dom';
 import { useCredit } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
-import { formatZar, creditListZar } from '../lib/utils';
+import { formatZar } from '../lib/utils';
 import { PLANS, CREDIT_PACK_RAND } from '../lib/constants';
 import { getBundle, BUNDLE_MONTHS } from '../../lib/bundles';
 import { CREDIT_EXPIRY_RULE, CREDIT_SPEND_RULE, CREDIT_CANCEL_RULE } from '../../lib/creditPolicy';
@@ -187,8 +187,24 @@ export default function PaymentPage() {
     );
   }
 
+  // Old plan links are retired: plans are closed (2026-12-14). Only 12-month
+  // bundles and credit top-ups can be bought now.
+  if (!isBundle && !isTopup) {
+    return (
+      <div className="min-h-screen bg-ink-950 flex items-center justify-center p-4">
+        <div className="card-dark p-8 max-w-md text-center">
+          <h1 className="text-2xl font-bold text-white mb-2">Plans are closed</h1>
+          <p className="text-ink-400 text-sm mb-6">
+            We now sell 12-month credit bundles. Buy a bundle to get credits — one payment covers 12 months.
+          </p>
+          <Link to="/pricing" className="btn btn-primary w-full">View credit bundles</Link>
+        </div>
+      </div>
+    );
+  }
+
   // Signed-out visitor on the payment page (e.g. the confirmation-email link
-  // after clearing cookies, or a shared plan link) → sign in and come back.
+  // after clearing cookies, or a shared bundle/top-up link) → sign in and come back.
   if (!loading && !user && !callbackRef) {
     const nextParam = searchParams.get('next');
     const backTo = nextParam || (location.pathname + location.search);
@@ -202,9 +218,7 @@ export default function PaymentPage() {
           <p className="text-ink-400 text-sm mb-6">
             {bundle
               ? `Sign in (or create an account) to buy the ${bundle.name} bundle — you'll come straight back to this page.`
-              : plan && !isTopup
-                ? `Sign in (or create an account) to subscribe to the ${plan.name} plan — you'll come straight back to this page.`
-                : 'Sign in (or create an account) to complete this payment — you’ll come straight back to this page.'}
+              : 'Sign in (or create an account) to top up credits — you’ll come straight back to this page.'}
           </p>
           <Link
             to={`/login?next=${encodeURIComponent(backTo)}`}
@@ -242,22 +256,20 @@ export default function PaymentPage() {
 
         <div className="card-dark p-8">
           <h1 className="text-2xl font-bold text-white text-center mb-2">
-            {bundle ? 'Buy your 12-month bundle' : isTopup ? 'Top Up Credits' : 'Complete Your Subscription'}
+            {bundle ? 'Buy your 12-month bundle' : 'Top Up Credits'}
           </h1>
           <p className="text-ink-400 text-center mb-6">
-            {bundle ? `${bundle.credits.toLocaleString('en-ZA')} credits, valid for ${BUNDLE_MONTHS} months` : isTopup ? `Add ${topupAmount} ⚡ to your account` : `Subscribe to ${planName}`}
+            {bundle ? `${bundle.credits.toLocaleString('en-ZA')} credits, valid for ${BUNDLE_MONTHS} months` : `Add ${topupAmount} ⚡ to your account`}
           </p>
 
           {/* Order Summary */}
           <div className="bg-ink-800/50 rounded-xl p-4 mb-6">
             <div className="flex items-center justify-between py-2 border-b border-white/5">
-              <span className="text-ink-400 text-sm">{bundle ? `${bundle.name} bundle` : isTopup ? 'Credit top-up' : `${planName} plan`}</span>
+              <span className="text-ink-400 text-sm">{bundle ? `${bundle.name} bundle` : 'Credit top-up'}</span>
               <span className="text-white font-medium">
                 {bundle
                   ? `${bundle.credits.toLocaleString('en-ZA')} credits`
-                  : isTopup
-                    ? `${topupAmount} ⚡ × R${CREDIT_PACK_RAND.toFixed(2)}`
-                    : `${plan?.monthlyCredits ?? 0} ⚡/month ≈ ${creditListZar(plan?.monthlyCredits ?? 0)}`}
+                  : `${topupAmount} ⚡ × R${CREDIT_PACK_RAND.toFixed(2)}`}
               </span>
             </div>
             {bundle && (
@@ -266,20 +278,12 @@ export default function PaymentPage() {
                 <span className="text-white font-medium">{BUNDLE_MONTHS} months, once off</span>
               </div>
             )}
-            {!isTopup && !bundle && (
-              <div className="flex items-center justify-between py-2 border-b border-white/5">
-                <span className="text-ink-400 text-sm">Billing cycle</span>
-                <span className="text-white font-medium">
-                  {cycle === 'ANNUAL' ? `Annual — ${formatZar(chargeZar)} per year` : 'Monthly'}
-                </span>
-              </div>
-            )}
             <div className="flex items-center justify-between py-2">
               <span className="text-white font-semibold">Total</span>
               <span className="text-2xl font-bold text-purple-400">{formatZar(chargeZar)}</span>
             </div>
             <p className="text-xs text-ink-500 mt-2">
-              All prices include VAT{bundle ? ' · billed once for 12 months' : cycle === 'ANNUAL' && !isTopup ? ' · billed once for 12 months' : ''}
+              All prices include VAT{bundle ? ' · billed once for 12 months' : ''}
             </p>
           </div>
 
@@ -292,7 +296,7 @@ export default function PaymentPage() {
             {processing ? (
               <><div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" /> Processing...</>
             ) : (
-              <><CreditCard className="w-5 h-5" /> Pay with Paystack</>
+              <><CreditCard className="w-5 h-5" /> Continue to secure checkout</>
             )}
           </button>
 
@@ -309,14 +313,6 @@ export default function PaymentPage() {
               {CREDIT_SPEND_RULE} {CREDIT_CANCEL_RULE}
             </p>
           </div>
-
-          {!isTopup && !bundle && (
-            <div className="mt-4 text-center">
-              <p className="text-xs text-ink-500">
-                By subscribing, you agree to our <Link to="/refund-policy" className="text-purple-400 hover:text-purple-300">Terms & Refund Policy</Link>
-              </p>
-            </div>
-          )}
         </div>
       </div>
     </div>
