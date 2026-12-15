@@ -11,7 +11,7 @@ export default function RefundPolicyPage() {
         </Link>
 
         <h1 className="text-4xl font-black text-white mb-4">Credit & Cancellation Policy</h1>
-        <p className="text-lg text-ink-400 mb-6">Last updated: October 2026</p>
+        <p className="text-lg text-ink-400 mb-6">Last updated: December 2026</p>
 
         {/* Quoted verbatim from lib/aiDisclaimer so the policy and the
             in-app acknowledgement gate can never drift apart. */}
@@ -152,14 +152,14 @@ export default function RefundPolicyPage() {
                 <Check className="w-6 h-6 text-green-300" />
               </div>
               <div>
-                <h2 className="text-2xl font-bold text-white mb-2">Plan Upgrades (Prorated)</h2>
+                <h2 className="text-2xl font-bold text-white mb-2">Buying More Credits (No Proration)</h2>
                 <p className="text-ink-400 leading-relaxed mb-4">
-                  If you upgrade your plan mid-month (e.g., from Starter to Professional), you'll be charged a <strong>prorated amount</strong> for the remainder of the billing cycle.
+                  Credits are sold as 12-month bundles. You pay once, upfront. There is no monthly billing and no prorated upgrade. If you need more credits, buy another bundle at any time. The new credits are added to your balance.
                 </p>
                 <div className="bg-green-500/10 border border-green-500/30 rounded-xl p-4">
                   <p className="text-sm text-green-200">
-                    <strong>Example:</strong> Upgrading from Starter (R129/mo) to Professional (R589/mo) halfway through the month = 
-                    you pay the difference (R460) prorated for the remaining 15 days.
+                    <strong>Example:</strong> You buy the R269 bundle (300 credits). You later buy the R799 bundle (900 credits) = 
+                    you pay R799 once and your balance grows by 900 credits. All 1 200 credits are valid for 365 days from the day each bundle is added.
                   </p>
                 </div>
               </div>
@@ -176,9 +176,9 @@ export default function RefundPolicyPage() {
                 <h2 className="text-2xl font-bold text-white mb-2">Credit Expiry Policy</h2>
                 <div className="space-y-4">
                   <div>
-                    <h3 className="font-semibold text-white mb-1">Subscription Credits</h3>
+                    <h3 className="font-semibold text-white mb-1">Bundle Credits</h3>
                     <p className="text-ink-400 text-sm">
-                      Plan credits roll over month to month while your plan is active — they are not reset when your plan renews. Each credit expires 365 days after it is added.
+                      Bundle credits are a balance, not a monthly reset. One payment covers 12 months. Buy another 12-month bundle before your credits expire and the new credits are added to what is left, so your balance carries over. Each credit expires 365 days after it is added.
                     </p>
                   </div>
                   <div>
