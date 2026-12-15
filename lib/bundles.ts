@@ -21,6 +21,12 @@
  * R0.90, a tie with Starter, so it moved R1 down to R269 (R0.8967).
  * scripts/pricing_paths_e2e.ts fails the run if a rung stops falling.
  *
+ * Wording (client-approved 2026-12-15): each card says "R90 for R100 of
+ * credits — save R10 (100 credits)" and one line that says who it is for.
+ * The value line and the shared header already cover "you get more credits
+ * than you pay for" and "top up and roll over", so `features` holds only the
+ * line that is unique to the bundle. No percentages appear on the page.
+ *
  * This table is the single source for the price, the credit count and the
  * Paystack charge. Never re-derive a bundle price anywhere else.
  */
@@ -45,8 +51,8 @@ export const BUNDLES: CreditBundle[] = [
     name: 'Starter',
     credits: 100,
     zar: 90,
-    tagline: 'One listing a month for a year.',
-    features: ['100 credits, valid 12 months', 'Every Studio tool', 'Buy again any time — your balance carries over'],
+    tagline: 'Ideal for testing PropReel or marketing 1–2 listings a month.',
+    features: ['Enough credits for a complete listing makeover each month'],
   },
   {
     id: 'BUNDLE_300',
@@ -54,32 +60,32 @@ export const BUNDLES: CreditBundle[] = [
     credits: 300,
     zar: 269,
     popular: true,
-    tagline: 'A full pipeline, a few listings a month.',
-    features: ['300 credits, valid 12 months', 'Every Studio tool', 'Buy again any time — your balance carries over'],
+    tagline: 'Built for active agents running 3–5 mandates every month.',
+    features: ['Market multiple properties with video reels, staging, and copy'],
   },
   {
     id: 'BUNDLE_900',
     name: 'Premium',
     credits: 900,
     zar: 799,
-    tagline: 'Weekly listings all year.',
-    features: ['900 credits, valid 12 months', 'Every Studio tool', 'Buy again any time — your balance carries over'],
+    tagline: 'Made for top producers launching new listings every week.',
+    features: ['Full-suite marketing for weekly mandates and show days'],
   },
   {
     id: 'BUNDLE_2000',
     name: 'Agency',
     credits: 2000,
     zar: 1699,
-    tagline: 'Daily listings, one agent.',
-    features: ['2 000 credits, valid 12 months', 'Every Studio tool', 'Buy again any time — your balance carries over'],
+    tagline: 'High-capacity output for busy solo agents or partner teams.',
+    features: ['High-volume video renders, virtual staging, and listing copy'],
   },
   {
     id: 'BUNDLE_5000',
     name: 'Brokerage',
     credits: 5000,
     zar: 3999,
-    tagline: 'A whole team, all year.',
-    features: ['5 000 credits, valid 12 months', 'Every Studio tool', 'Buy again any time — your balance carries over'],
+    tagline: 'Maximum volume for an entire office all year.',
+    features: ["Power your whole office's listings for a full year"],
   },
 ];
 
@@ -92,9 +98,3 @@ export function getBundle(id: string | null | undefined): CreditBundle | undefin
 export function bundleZarPerCredit(b: CreditBundle): number {
   return b.zar / b.credits;
 }
-
-/** Cheapest and dearest Rand-per-credit across the ladder. */
-export const BUNDLE_RATE = (() => {
-  const rates = BUNDLES.map(bundleZarPerCredit);
-  return { lo: Math.min(...rates), hi: Math.max(...rates) };
-})();
