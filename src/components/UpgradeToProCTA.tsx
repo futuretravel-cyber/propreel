@@ -2,12 +2,15 @@ import { Link } from 'react-router-dom';
 import { Crown, Sparkles, ArrowRight, Zap, Video, Image } from 'lucide-react';
 import { useCredit } from '../context/AuthContext';
 import { BUNDLES, type CreditBundle } from '../../lib/bundles';
+import { CREDIT_PACK_RAND } from '../lib/constants';
 
 // Plans are closed (2026-12-14): the upsell is the 900-credit 12-month bundle.
 const BUNDLE = BUNDLES.find((pl: CreditBundle) => pl.id === 'BUNDLE_900') ?? BUNDLES[0];
 
 export default function UpgradeToProCTA() {
   const { user } = useCredit();
+  const listValue = BUNDLE.credits * CREDIT_PACK_RAND;
+  const save = listValue - BUNDLE.zar;
 
   // Don't show if user is already on Premium or Agency plan
   if (user?.subscription?.planId === 'PREMIUM' || user?.subscription?.planId === 'AGENCY') {
@@ -36,7 +39,7 @@ export default function UpgradeToProCTA() {
               </div>
               <div className="flex items-center gap-1 text-xs text-ink-300">
                 <Image className="w-3 h-3 text-purple-400" />
-                <span>Dedicated support line</span>
+                <span>Save R{save.toLocaleString('en-ZA')} against top-ups</span>
               </div>
               <div className="flex items-center gap-1 text-xs text-ink-300">
                 <Zap className="w-3 h-3 text-purple-400" />

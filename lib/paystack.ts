@@ -91,7 +91,7 @@ export async function initializePayment(email: string, amount: number, metadata?
           {
             display_name: 'Credits',
             variable_name: 'credits',
-            value: amount
+            value: metadata?.credits ?? amount
           }
         ]
       }

@@ -49,7 +49,7 @@ export default function OnboardingTutorial({ onComplete }: { onComplete?: () => 
     {
       id: 'billing',
       title: 'Credits & Billing',
-      description: 'Top up, view every credit transaction, manage your subscription, download invoices, and gift credits to your team.',
+      description: 'Buy a credit bundle, view every credit transaction, download invoices, and gift credits to your team.',
       icon: CreditCard,
       action: '/dashboard/credits',
     },

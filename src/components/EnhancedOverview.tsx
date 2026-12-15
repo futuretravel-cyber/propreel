@@ -4,6 +4,8 @@ import { useAuth } from '../context/AuthContext';
 import { formatZar, formatRelative, formatDate, creditListZar, displayProjectTitle } from '../lib/utils';
 import { PropReelAPI, Project, CreditReportData, ReferralStats } from '../lib/api';
 import { PLANS, RETENTION_DAYS, SIGNUP_BONUS } from '../lib/constants';
+import { IMAGE_EDIT_CREDITS, DESCRIPTION_CREDITS, SOCIAL_POST_CREDITS, FLASHHEAD_CREDITS_PER_10S, CREDIT_PACK_RAND } from '../../lib/renderPricing';
+import CreditAmount, { creditText } from './CreditAmount';
 import { track } from '../lib/analytics';
 import UpgradeToProCTA from './UpgradeToProCTA';
 import { Video, Zap, List, Activity, BarChart3, PieChart as PieIcon, ChevronRight, Loader2, Image as ImageIcon, Sparkles, X, FileText, Camera, Users, MessageCircle, Facebook, Twitter, Linkedin, Mail } from 'lucide-react';
@@ -33,15 +35,15 @@ function CreditExplorerInline() {
   return (
     <span className="ml-3 hidden md:inline text-xs text-ink-400">
       <span className="text-ink-500">What things cost — </span>
-      <Link to="/dashboard/credits" className="text-purple-400 hover:text-purple-300 underline underline-offset-2">⚡1 / description</Link>
+      <Link to="/dashboard/credits" className="text-purple-400 hover:text-purple-300 underline underline-offset-2"><CreditAmount credits={DESCRIPTION_CREDITS} /> / description</Link>
       {' · '}
-      <Link to="/dashboard/credits" className="text-purple-400 hover:text-purple-300 underline underline-offset-2">⚡2 / photo edit</Link>
+      <Link to="/dashboard/credits" className="text-purple-400 hover:text-purple-300 underline underline-offset-2"><CreditAmount credits={IMAGE_EDIT_CREDITS} /> / photo edit</Link>
       {' · '}
-      <Link to="/dashboard/credits" className="text-purple-400 hover:text-purple-300 underline underline-offset-2">⚡2 / social post</Link>
+      <Link to="/dashboard/credits" className="text-purple-400 hover:text-purple-300 underline underline-offset-2"><CreditAmount credits={SOCIAL_POST_CREDITS} /> / social post</Link>
       {' · '}
-      <Link to="/dashboard/credits" className="text-purple-400 hover:text-purple-300 underline underline-offset-2">⚡2 / 10s avatar</Link>
+      <Link to="/dashboard/credits" className="text-purple-400 hover:text-purple-300 underline underline-offset-2"><CreditAmount credits={FLASHHEAD_CREDITS_PER_10S} /> / 10s avatar</Link>
       {' · '}
-      <span className="text-ink-500">1 ⚡ = R1,50</span>
+      <span className="text-ink-500">1 ⚡ = R{CREDIT_PACK_RAND.toFixed(2).replace('.', ',')}</span>
     </span>
   );
 }
@@ -277,9 +279,9 @@ export default function EnhancedOverview() {
               Your {planName || 'PropReel'} account is active with <span className="text-white font-semibold">{balance.total} ⚡</span> ready to spend.
             </p>
             <div className="grid grid-cols-3 gap-3 mb-6 text-left">
-              <div className="bg-ink-800/50 rounded-xl p-3"><FileText className="w-4 h-4 text-purple-400 mb-1" /><p className="text-xs text-ink-300">AI description</p><p className="text-xs font-bold text-purple-300">⚡1 / render</p></div>
-              <div className="bg-ink-800/50 rounded-xl p-3"><Camera className="w-4 h-4 text-purple-400 mb-1" /><p className="text-xs text-ink-300">Photo edit</p><p className="text-xs font-bold text-purple-300">⚡2 / render</p></div>
-              <div className="bg-ink-800/50 rounded-xl p-3"><Zap className="w-4 h-4 text-purple-400 mb-1" /><p className="text-xs text-ink-300">Social post</p><p className="text-xs font-bold text-purple-300">⚡2 / post</p></div>
+              <div className="bg-ink-800/50 rounded-xl p-3"><FileText className="w-4 h-4 text-purple-400 mb-1" /><p className="text-xs text-ink-300">AI description</p><p className="text-xs font-bold text-purple-300"><CreditAmount credits={DESCRIPTION_CREDITS} /> / render</p></div>
+              <div className="bg-ink-800/50 rounded-xl p-3"><Camera className="w-4 h-4 text-purple-400 mb-1" /><p className="text-xs text-ink-300">Photo edit</p><p className="text-xs font-bold text-purple-300"><CreditAmount credits={IMAGE_EDIT_CREDITS} /> / render</p></div>
+              <div className="bg-ink-800/50 rounded-xl p-3"><Zap className="w-4 h-4 text-purple-400 mb-1" /><p className="text-xs text-ink-300">Social post</p><p className="text-xs font-bold text-purple-300"><CreditAmount credits={SOCIAL_POST_CREDITS} /> / post</p></div>
             </div>
             <p className="text-xs text-ink-500 mb-4">
               Renders are kept for {RETENTION_DAYS} days — download anything you want to keep.
@@ -337,11 +339,11 @@ export default function EnhancedOverview() {
         </div>
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
           {[
-            { label: 'AI Property Description', cost: '⚡1 / render' },
-            { label: 'Social Media Post', cost: '⚡2 / post' },
-            { label: 'Photo Edit / Staging', cost: '⚡2 / render' },
-            { label: 'AI Avatar Video', cost: '⚡3 per 10s narration (90s cap)' },
-            { label: 'Property Video', cost: '⚡ by tier' },
+            { label: 'AI Property Description', cost: `${creditText(DESCRIPTION_CREDITS)} / render` },
+            { label: 'Social Media Post', cost: `${creditText(SOCIAL_POST_CREDITS)} / post` },
+            { label: 'Photo Edit / Staging', cost: `${creditText(IMAGE_EDIT_CREDITS)} / render` },
+            { label: 'AI Avatar Video', cost: `${creditText(FLASHHEAD_CREDITS_PER_10S)} per 10s narration (90s cap)` },
+            { label: 'Property Video', cost: 'Credits by tier' },
           ].map(c => (
             <div key={c.label} className="bg-ink-800/50 rounded-xl p-3">
               <p className="text-xs text-ink-300">{c.label}</p>

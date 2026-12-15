@@ -1,6 +1,6 @@
 import { VercelRequest, VercelResponse } from '@vercel/node';
 import { verifyPayment } from '../../lib/paystack';
-import { getUser, updateUser } from '../../lib/userService';
+import { getUser, updateUser, creditTtlIso } from '../../lib/userService';
 import { sessionUser, requireOwner } from '../../lib/auth';
 import { consumeRateLimit } from '../../lib/rateLimit';
 import { tooMany } from '../../lib/userRoutes/shared';
@@ -238,8 +238,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     // idempotent, mirroring the webhook path.
     //
     // GRANT THE CREDIT COUNT, not the paid Rands: initialize stamps
-    // metadata.credits (since 2026-10-21 packs charge credits × 1.50). The
-    // `amount` fallback keeps pre-ratelimit references (R1/credit) exact.
+    // metadata.credits for every bundle and top-up (top-ups charge R1/credit).
+    // The `amount` fallback keeps pre-ratelimit references exact.
     const creditsGranted =
       (Number(result.data.metadata?.credits) || amount);
     const eventId = result.data.id != null ? `ps_${result.data.id}` : undefined;
@@ -248,7 +248,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     // a bundle sale from a plain top-up.
     const bundleId = String(result.data.metadata?.bundle_id || '');
     const bundleName = String(result.data.metadata?.bundle_name || '');
-    const creditsExpireAt = new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toISOString();
+    const creditsExpireAt = creditTtlIso();
     const grantLabel = bundleName
       ? `12-month ${bundleName} bundle: R${amount} (${creditsGranted} credits)`
       : `Credit purchase: R${amount} (${creditsGranted} credits)`;

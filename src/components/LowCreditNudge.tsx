@@ -113,7 +113,7 @@ export default function LowCreditNudge() {
         </div>
 
         <p className="text-[11px] text-ink-500 text-center mt-3">
-          Plans renew monthly, cancel any time. Prefer not to? Stay on free — your projects are kept.
+          One payment, 12 months of credits. Nothing renews — your projects stay yours.
         </p>
       </div>
     </div>

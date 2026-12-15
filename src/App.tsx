@@ -1656,7 +1656,7 @@ function DashboardLayout({ children }: { children: React.ReactNode }) {
                   <Crown className="w-4 h-4 text-yellow-400" />
                   <span className="text-sm font-semibold text-white">Get more credits</span>
                 </div>
-                <p className="text-xs text-ink-400 mt-1">{(BUNDLES.find(pl => pl.id === 'BUNDLE_900')?.credits ?? 0).toLocaleString('en-ZA')} credits for 12 months • Dedicated support</p>
+                <p className="text-xs text-ink-400 mt-1">{(BUNDLES.find(pl => pl.id === 'BUNDLE_900')?.credits ?? 0).toLocaleString('en-ZA')} credits for 12 months • R{(BUNDLES.find(pl => pl.id === 'BUNDLE_900')?.zar ?? 0).toLocaleString('en-ZA')} once</p>
               </Link>
             )}
             <div className="card-dark p-3 mb-3">
@@ -1838,20 +1838,20 @@ function DashboardLayout({ children }: { children: React.ReactNode }) {
                 <div>
                   <p className={`text-sm font-semibold ${trialEndedNotice ? 'text-amber-300' : 'text-purple-300'}`}>
                     {trialEndedNotice
-                      ? 'Your free trial has ended — subscribe to unlock rendering'
+                      ? 'Your free trial has ended — buy a credit bundle to keep rendering'
                       : trialDaysLeft === 1
                         ? '⏳ Last day of your free trial!'
                         : `⏳ ${trialDaysLeft} days left on your free trial`}
                   </p>
                   <p className="text-xs text-ink-400">
                     {trialEndedNotice
-                      ? 'Your projects and branding are kept — upgrade any time to pick up where you left off.'
+                      ? 'Your projects and branding are kept — choose a bundle any time to pick up where you left off.'
                       : 'Your projects, branding and remaining credits carry over when you upgrade.'}
                   </p>
                 </div>
               </div>
               <div className="flex gap-2">
-                <button onClick={() => navigate('/dashboard/credits?tab=billing')} className="btn btn-primary text-xs py-2 px-3">{trialEndedNotice ? 'Subscribe now' : 'Upgrade anytime'}</button>
+                <button onClick={() => navigate('/pricing')} className="btn btn-primary text-xs py-2 px-3">{trialEndedNotice ? 'Buy a bundle' : 'Choose a bundle'}</button>
               </div>
             </div>
           )}
@@ -2146,7 +2146,7 @@ function TrialDeadlineModal() {
 
   const goUpgrade = () => {
     track('trial_studio_upgrade_clicked', { daysLeft, ended: !running });
-    navigate('/dashboard/credits?tab=billing');
+    navigate('/pricing');
   };
 
   return (
@@ -2171,27 +2171,27 @@ function TrialDeadlineModal() {
             </p>
             <p className="text-sm text-ink-400 mb-6">
               After that your temporary account is locked and its data is permanently deleted 30 days later.
-              Upgrade now and your <span className="text-purple-300 font-semibold">projects, branding and <CreditAmount credits={user?.credits ?? 0} /></span> carry over — nothing is lost.
+              Choose a bundle and your <span className="text-purple-300 font-semibold">projects, branding and <CreditAmount credits={user?.credits ?? 0} /></span> carry over — nothing is lost.
             </p>
           </>
         ) : (
           <>
             <h2 className="text-2xl font-bold text-white mb-2">Your trial has ended</h2>
             <p className="text-sm text-ink-400 mb-6">
-              Rendering is locked until you subscribe. Your projects, branding and credits are kept for 30 days —
-              upgrade to pick up exactly where you left off.
+              Rendering is locked until you buy a credit bundle. Your projects, branding and credits are kept for 30 days —
+              choose a bundle to pick up exactly where you left off.
             </p>
           </>
         )}
 
         <button onClick={goUpgrade} className="btn btn-primary w-full text-base py-3 mb-3">
-          {running ? 'Upgrade now — keep everything' : 'Subscribe now — unlock rendering'}
+          {running ? 'Buy a bundle — keep everything' : 'Buy a bundle — unlock rendering'}
         </button>
         <button onClick={() => setDismissed(true)} className="btn btn-ghost w-full text-sm">
           {running ? 'Continue my trial' : 'Keep browsing for now'}
         </button>
         <p className="text-xs text-ink-500 mt-4">
-          One click on Billing activates your plan instantly — no form to fill in.
+          Pick a bundle on the pricing page — one payment, valid 12 months.
         </p>
       </div>
     </div>

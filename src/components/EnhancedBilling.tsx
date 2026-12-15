@@ -5,7 +5,7 @@ import { useToast } from '../context/ToastContext';
 import { useConfirm } from '../context/ConfirmContext';
 import { formatZar, formatDate, creditListZar } from '../lib/utils';
 import { PLANS, TIERS, CREDIT_PACK_RAND, SIGNUP_BONUS } from '../lib/constants';
-import { BUNDLES, bundleZarPerCredit } from '../../lib/bundles';
+import { BUNDLES } from '../../lib/bundles';
 import { PropReelAPI, CreditReportData, ReferralStats } from '../lib/api';
 import { BackendAPI } from '../lib/backendAPI';
 import { track } from '../lib/analytics';
@@ -16,7 +16,7 @@ import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContaine
 
 // ─── Real data: everything on this page comes from the credits ledger ──────
 
-// Credit bundles (1 ⚡ = R1,50; checkout via Paystack hosted page)
+// Top-up packs (1 ⚡ = R1,00; checkout via Paystack hosted page)
 const bundles = [
   { credits: 50, price: 50, popular: false },
   { credits: 100, price: 100, popular: true },
@@ -228,9 +228,6 @@ export default function EnhancedBilling() {
   const trialRunning = !!trialExpiryIso && !Number.isNaN(trialMsLeft) && trialMsLeft > 0;
   const trialEndedNotice = !!trialExpiryIso && !Number.isNaN(trialMsLeft) && trialMsLeft <= 0;
   const trialDaysLeft = trialRunning ? Math.max(1, Math.ceil(trialMsLeft / 86_400_000)) : 0;
-  // The plan they picked at signup — the one-click upgrade activates it.
-  const trialPlanId = user?.planId && user.planId !== 'FREE' ? user.planId : 'STARTER';
-  const trialPlan = PLANS.find(p => p.id === trialPlanId) || PLANS.find(p => p.id === 'STARTER')!;
   const formatExact = (iso: string) => {
     try {
       return `${new Intl.DateTimeFormat('en-ZA', {
@@ -242,14 +239,14 @@ export default function EnhancedBilling() {
     }
   };
   // Plans are closed (2026-12-14). A trial account continues by buying a
-  // 12-month bundle, so this button hands over to the bundle payment page.
+  // 12-month bundle, so this button hands over to the pricing page.
   // The trial's projects, branding and credits are kept when it does.
   const trialUpgrade = async () => {
     if (!user || upgrading) return;
     setUpgrading(true);
     try {
       track('trial_upgrade_clicked', { bundle: 'BUNDLE_300' });
-      navigate('/payment?bundle=BUNDLE_300');
+      navigate('/pricing');
     } catch (e: any) {
       toast.error(e.message || 'Could not open the bundle page');
       setUpgrading(false);
@@ -305,7 +302,7 @@ export default function EnhancedBilling() {
                       </p>
                     ) : (
                       <p className="text-xs text-ink-400 mt-1">
-                        Your projects, branding and credits are kept for 30 days — subscribe to unlock rendering and pick up exactly where you left off.
+                        Your projects, branding and credits are kept for 30 days — buy a credit bundle to unlock rendering and pick up exactly where you left off.
                       </p>
                     )}
                   </div>
@@ -318,9 +315,9 @@ export default function EnhancedBilling() {
                     </div>
                   )}
                   <button onClick={trialUpgrade} disabled={upgrading} className="btn btn-primary text-sm py-2 px-4 whitespace-nowrap">
-                    {upgrading ? 'Activating…'
-                      : trialEndedNotice ? `Subscribe — ${trialPlan.name} ${formatZar(trialPlan.monthlyZar)}/mo`
-                      : `Upgrade to ${trialPlan.name} · ${formatZar(trialPlan.monthlyZar)}/mo`}
+                    {upgrading ? 'Opening…'
+                      : trialEndedNotice ? 'Buy a credit bundle'
+                      : 'Choose a credit bundle'}
                   </button>
                 </div>
               </div>
@@ -370,7 +367,7 @@ export default function EnhancedBilling() {
                   </h3>
                   <p className="text-xs text-ink-400 mt-1">
                     Share your link: they get <span className="text-purple-300 font-semibold">5 bonus credits</span> on signup,
-                    and you get <span className="text-purple-300 font-semibold"><CreditAmount credits={SIGNUP_BONUS} /></span> the moment they make their first purchase.
+                    and you get <span className="text-purple-300 font-semibold"><CreditAmount credits={5} /></span> the moment they make their first purchase.
                   </p>
                 </div>
                 <div className="flex items-center gap-2">
@@ -682,7 +679,7 @@ export default function EnhancedBilling() {
           <div className="card-dark p-6">
             <h3 className="font-semibold text-white mb-2">Top-up credits</h3>
             <p className="text-ink-400 text-sm mb-4">
-              One price, R{CREDIT_PACK_RAND.toFixed(2)} per credit — larger packs are not discounted, so buy only what you need.
+              Top-ups cost {formatZar(CREDIT_PACK_RAND)} per credit. A 12-month bundle below costs less per credit.
               Checkout is secured by Paystack and credits land the moment payment clears.
             </p>
             <div className="mb-6 rounded-xl border border-amber-500/20 bg-amber-500/5 p-3" role="note">
@@ -716,23 +713,33 @@ export default function EnhancedBilling() {
               One payment, 12 months of credits. Buy again before your year ends and the new credits are added to your balance.
             </p>
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4">
-              {BUNDLES.map(b => (
-                <div key={b.id} className="rounded-xl p-5 bg-ink-800/50">
-                  <div className="flex items-center justify-between gap-1">
-                    <h4 className="font-bold text-white">{b.name}</h4>
-                    <span className="text-[10px] font-semibold text-purple-300 border border-purple-500/40 rounded-full px-2 py-0.5 whitespace-nowrap">12 months</span>
+              {BUNDLES.map(b => {
+                const price = b.zar;
+                const listValue = b.credits * CREDIT_PACK_RAND;
+                const save = listValue - price;
+                return (
+                  <div key={b.id} className="rounded-xl p-5 bg-ink-800/50">
+                    <h4 className="font-bold text-white">{b.name}{b.popular ? ' — Most Popular' : ''}</h4>
+                    <p className="text-sm text-ink-400 mt-1">{b.tagline}</p>
+                    <p className="text-2xl font-black text-white mt-2">R{price.toLocaleString('en-ZA')} <span className="text-xs font-semibold text-purple-300">(Once-off · Valid 12 months)</span></p>
+                    <p className="text-sm text-purple-300 font-semibold mt-1">R{price.toLocaleString('en-ZA')} for R{listValue.toLocaleString('en-ZA')} of credits — save R{save.toLocaleString('en-ZA')} ({b.credits.toLocaleString('en-ZA')} credits)</p>
+                    <p className="text-sm font-semibold text-white mt-4">What's inside:</p>
+                    <ul className="mt-2 space-y-2">
+                      {b.features.map((f, i) => (
+                        <li key={i} className="flex items-start gap-2 text-xs text-ink-300">
+                          <Check className="w-3 h-3 text-purple-400 mt-0.5 flex-shrink-0" /> {f}
+                        </li>
+                      ))}
+                    </ul>
+                    <button
+                      onClick={() => navigate(`/payment?bundle=${b.id}`)}
+                      className="btn btn-secondary w-full mt-4 text-xs"
+                    >
+                      Buy {b.name}
+                    </button>
                   </div>
-                  <p className="text-2xl font-black text-white mt-2">{formatZar(b.zar)}<span className="text-sm text-ink-400 font-normal"> once</span></p>
-                  <p className="text-xs text-purple-400 mt-1"><CreditAmount credits={b.credits} /> ≈ {creditListZar(b.credits)}</p>
-                  <p className="text-[11px] text-ink-500 mt-1">R{bundleZarPerCredit(b).toFixed(2)} per credit</p>
-                  <button
-                    onClick={() => navigate(`/payment?bundle=${b.id}`)}
-                    className="btn btn-secondary w-full mt-4 text-xs"
-                  >
-                    Buy bundle
-                  </button>
-                </div>
-              ))}
+                );
+              })}
             </div>
             {plan && (
               <p className="text-xs text-ink-400 mt-4">

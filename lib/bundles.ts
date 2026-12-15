@@ -31,9 +31,6 @@
  * Paystack charge. Never re-derive a bundle price anywhere else.
  */
 export const BUNDLE_MONTHS = 12;
-export const BUNDLE_EXPIRY_DAYS = 365;
-export const BUNDLE_EXPIRY_ISO = () =>
-  new Date(Date.now() + BUNDLE_EXPIRY_DAYS * 24 * 60 * 60 * 1000).toISOString();
 
 export interface CreditBundle {
   id: string;

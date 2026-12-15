@@ -1,7 +1,7 @@
 import { createHash } from 'crypto';
 import { VercelRequest, VercelResponse } from '@vercel/node';
 import { verifyPaystackSignature, jsonWithPythonSpaces, escapeNonAscii } from '../../lib/paystack';
-import { addCredits, createSubscription, getUser, allocateMonthlyCredits, updateUser } from '../../lib/userService';
+import { addCredits, createSubscription, getUser, allocateMonthlyCredits, updateUser, creditTtlIso } from '../../lib/userService';
 import { generateInvoicePdf } from '../../lib/invoice';
 import { clearDunningAndNotify } from '../../lib/dunning';
 import { sendEmail, paymentFailedTemplate } from '../../lib/email';
@@ -400,8 +400,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       const isPoolPurchase = data.metadata?.type === 'agency_pool_purchase';
 
       // GRANT THE CREDIT COUNT, not the paid Rands: initialize stamps
-      // metadata.credits (since 2026-10-21 packs charge credits × 1.50). The
-      // `amount` fallback keeps pre-ratelimit references (R1/credit) exact.
+      // metadata.credits for every bundle and top-up (top-ups charge R1/credit).
+      // The `amount` fallback keeps pre-ratelimit references exact.
       const creditsGranted =
         (Number(data.metadata?.credits) || amount);
 
@@ -438,7 +438,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
             channel: data.channel,
             ...(bundleId ? { bundle_id: bundleId, bundle_name: bundleName } : {}),
           },
-          new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toISOString(), // 1 year expiry
+          creditTtlIso(), // 365 days, the one rule in lib/creditPolicy
           eventId
         );
       }

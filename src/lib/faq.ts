@@ -4,7 +4,6 @@ import { BUNDLES } from '../../lib/bundles';
 import {
   CREDIT_EXPIRY_RULE,
   CREDIT_ROLLOVER_RULE,
-  CREDIT_CANCEL_RULE,
   CREDIT_SPEND_RULE,
   BUNDLE_RULE,
 } from '../../lib/creditPolicy';
@@ -57,7 +56,7 @@ export const FAQS: FaqItem[] = [
   {
     category: 'Credits & billing',
     q: 'Do I have to subscribe?',
-    a: `No. There is no subscription any more — you buy a 12-month credit bundle once and spend the credits whenever you like. ${BUNDLE_RULE} ${CREDIT_CANCEL_RULE}`,
+    a: `No. There is no subscription any more — you buy a 12-month credit bundle once and spend the credits whenever you like. ${BUNDLE_RULE}`,
   },
   {
     category: 'Credits & billing',

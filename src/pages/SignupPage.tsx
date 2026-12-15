@@ -4,9 +4,9 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { track } from '../lib/analytics';
 import { useCredit } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
-import { SIGNUP_BONUS, PHONE_COUNTRY_CODES } from '../lib/constants';
+import { SIGNUP_BONUS, PHONE_COUNTRY_CODES, CREDIT_PACK_RAND } from '../lib/constants';
 import { BUNDLES, getBundle } from '../../lib/bundles';
-import { formatZar, creditListZar } from '../lib/utils';
+import { formatZar } from '../lib/utils';
 import { Check, ArrowRight, ArrowLeft, Building2, User, Mail, RefreshCw, AlertTriangle } from 'lucide-react';
 
 type Step = 'plan' | 'details' | 'payment' | 'confirm';
@@ -319,19 +319,20 @@ export default function SignupPage() {
             {/* Bundles (lib/bundles.ts) — all five, because an agency can buy
                 a big bundle or a small one. */}
             <div className="grid gap-4 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3">
-              {BUNDLES.map(p => (
+              {BUNDLES.map(p => {
+                const price = p.zar;
+                const listValue = p.credits * CREDIT_PACK_RAND;
+                const save = listValue - price;
+                return (
                 <button key={p.id} onClick={() => setSelectedBundle(p.id)} className={`relative p-5 rounded-xl text-left transition ${selectedBundle === p.id ? 'bg-purple-700/20 border-2 border-purple-500/50' : 'bg-ink-800/50 border border-white/5 hover:border-purple-500/20'}`}>
-                  {p.popular && <div className="absolute -top-3 left-1/2 -translate-x-1/2 badge badge-brand">Most Popular</div>}
-                  <h3 className="font-bold text-lg text-white">{p.name}</h3>
+                  <h3 className="font-bold text-lg text-white">{p.name}{p.popular ? ' — Most Popular' : ''}</h3>
                   <p className="text-xs text-ink-400 mt-1">{p.tagline}</p>
-                  <div className="mt-3 flex flex-wrap items-baseline gap-x-2 gap-y-1">
-                    <span className="text-2xl font-black text-white">{formatZar(p.zar)}</span>
-                    <span className="text-[10px] font-semibold text-purple-300 border border-purple-500/40 rounded-full px-2 py-0.5 whitespace-nowrap">12 months</span>
-                  </div>
-                  <p className="text-sm text-purple-400 font-semibold mt-2">{p.credits.toLocaleString('en-ZA')} ⚡ ≈ {creditListZar(p.credits)}</p>
-                  <ul className="mt-4 space-y-2">
-                    {p.features.slice(0, 3).map((f, i) => (
-                      <li key={i} className="flex items-center gap-2 text-xs text-ink-300"><Check className="w-3 h-3 text-purple-400" /> {f}</li>
+                  <p className="mt-3 text-2xl font-black text-white">R{price.toLocaleString('en-ZA')} <span className="text-xs font-semibold text-purple-300">(Once-off · Valid 12 months)</span></p>
+                  <p className="text-sm text-purple-300 font-semibold mt-1">R{price.toLocaleString('en-ZA')} for R{listValue.toLocaleString('en-ZA')} of credits — save R{save.toLocaleString('en-ZA')} ({p.credits.toLocaleString('en-ZA')} credits)</p>
+                  <p className="text-sm font-semibold text-white mt-4">What's inside:</p>
+                  <ul className="mt-2 space-y-2">
+                    {p.features.map((f, i) => (
+                      <li key={i} className="flex items-start gap-2 text-xs text-ink-300"><Check className="w-3 h-3 text-purple-400 mt-0.5 shrink-0" /> {f}</li>
                     ))}
                   </ul>
                   {isAgency && p.id === 'BUNDLE_5000' && (
@@ -340,7 +341,8 @@ export default function SignupPage() {
                     </div>
                   )}
                 </button>
-              ))}
+                );
+              })}
             </div>
 
             <div className="mt-8 text-center">

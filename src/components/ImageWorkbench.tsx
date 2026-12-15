@@ -10,7 +10,7 @@ import { useUploadWait } from '../lib/api';
 import { guardAIRender } from '../lib/aiDisclaimer';
 import { downloadRemoteFile } from '../lib/utils';
 import { RETENTION_DAYS } from '../lib/constants';
-import { IMAGE_EDIT_CREDITS, STAGING_EDIT_CREDITS, isStagingPreset } from '../../lib/renderPricing';
+import { IMAGE_EDIT_CREDITS, STAGING_EDIT_CREDITS, CREDIT_PACK_RAND, isStagingPreset } from '../../lib/renderPricing';
 import CostHeader from './CostHeader';
 import { creditListZar } from '../lib/utils';
 
@@ -241,7 +241,7 @@ export default function ImageWorkbench({ presetId, draftSlot, strength, guidance
           <CostHeader
             costCredits={unitCost}
             costLabel={isStagingPreset(presetId) ? 'Virtual staging render' : 'Image edit render'}
-            chargedWhen="Charged when the render starts · refunded automatically if it fails · one credit = R1,50"
+            chargedWhen={`Charged when the render starts · refunded automatically if it fails · one credit = R${CREDIT_PACK_RAND.toFixed(2).replace('.', ',')}`}
             randValue={creditListZar(unitCost)}
           />
 

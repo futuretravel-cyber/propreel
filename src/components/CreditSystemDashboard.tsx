@@ -10,7 +10,7 @@ import { useToast } from '../context/ToastContext';
 import { formatZar } from '../lib/utils';
 import { useActivity } from '../lib/useActivity';
 import { PLANS, CREDIT_PACK_RAND } from '../lib/constants';
-import { BUNDLES, bundleZarPerCredit } from '../../lib/bundles';
+import { BUNDLES } from '../../lib/bundles';
 import { CREDIT_EXPIRY_RULE, CREDIT_ROLLOVER_RULE, CREDIT_CANCEL_RULE, CREDIT_SPEND_RULE } from '../../lib/creditPolicy';
 import { Zap, AlertTriangle, TrendingUp, CreditCard, Gift, Clock, Check, X, Shield, Plus, RefreshCw } from 'lucide-react';
 import CreditAmount from './CreditAmount';
@@ -133,44 +133,43 @@ export default function CreditSystemDashboard() {
         </ErrorBoundaryWrapper>
       ) : activeTab === 'bundles' ? (
       /* The same five 12-month bundles as the public pricing page, bought from
-         inside the dashboard. Price and credit count come from lib/bundles.ts. */
+         inside the dashboard. Price, credit count and wording come from
+         lib/bundles.ts, and the cards use the same layout as /pricing. */
       <div className="space-y-6">
         <div>
-          <h2 className="text-xl font-bold text-white">Buy a 12-month credit bundle</h2>
-          <p className="text-sm text-ink-400 mt-1">One payment for 12 months of credits. Nothing renews.</p>
+          <h2 className="text-xl font-bold text-white">Pay once. Use for 12 months. Zero subscriptions.</h2>
+          <p className="text-sm text-ink-400 mt-1">Every credit pack unlocks all PropReel Studio tools—narrated property videos, virtual staging, furniture removal, twilight enhancements, and listing copy. Top up anytime and your balance rolls over.</p>
         </div>
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
-          {BUNDLES.map(b => (
-            <div key={b.id} className={`card-dark p-6 relative ${b.popular ? 'ring-2 ring-purple-600 shadow-xl' : ''}`}>
-              {b.popular && <div className="absolute -top-3 left-1/2 -translate-x-1/2 badge badge-brand">Most popular</div>}
-              <h3 className="font-bold text-xl text-white">{b.name}</h3>
-              <p className="text-sm text-ink-400 mt-1">{b.tagline}</p>
-              <div className="mt-4 flex flex-wrap items-baseline gap-x-2 gap-y-1">
-                <span className="text-3xl font-black text-white">{formatZar(b.zar)}</span>
-                <span className="text-xs font-semibold text-purple-300 border border-purple-500/40 rounded-full px-2 py-0.5 whitespace-nowrap">12 months</span>
+          {BUNDLES.map(b => {
+            const price = b.zar;
+            const listValue = b.credits * CREDIT_PACK_RAND;
+            const save = listValue - price;
+            return (
+              <div key={b.id} className={`card-dark p-6 relative ${b.popular ? 'ring-2 ring-purple-600 shadow-xl' : ''}`}>
+                <h3 className="font-bold text-xl text-white">{b.name}{b.popular ? ' — Most Popular' : ''}</h3>
+                <p className="text-sm text-ink-400 mt-1">{b.tagline}</p>
+                <p className="mt-4 text-2xl font-black text-white">R{price.toLocaleString('en-ZA')} <span className="text-xs font-semibold text-purple-300">(Once-off · Valid 12 months)</span></p>
+                <p className="text-sm text-purple-300 font-semibold mt-2">R{price.toLocaleString('en-ZA')} for R{listValue.toLocaleString('en-ZA')} of credits — save R{save.toLocaleString('en-ZA')} ({b.credits.toLocaleString('en-ZA')} credits)</p>
+                <p className="text-sm font-semibold text-white mt-6">What's inside:</p>
+                <ul className="mt-3 space-y-3">
+                  {b.features.map((f, i) => (
+                    <li key={i} className="flex items-start gap-2 text-sm text-ink-300">
+                      <Check className="w-4 h-4 text-purple-400 mt-0.5 flex-shrink-0" /> {f}
+                    </li>
+                  ))}
+                </ul>
+                <button
+                  onClick={() => navigate(`/payment?bundle=${b.id}`)}
+                  className={`btn w-full mt-6 min-h-[48px] ${b.popular ? 'btn-primary' : 'btn-secondary'}`}
+                >
+                  Buy {b.name}
+                </button>
               </div>
-              <p className="text-xs text-ink-500 mt-1">One payment · no renewal</p>
-              <p className="text-sm text-purple-300 font-semibold mt-2">
-                <CreditAmount credits={b.credits} /> <span className="text-ink-400 font-normal">· R{bundleZarPerCredit(b).toFixed(2)}/credit</span>
-              </p>
-              <p className="text-xs text-emerald-300 mt-1">Saves you {formatZar(b.credits * CREDIT_PACK_RAND - b.zar)} against the {formatZar(CREDIT_PACK_RAND)}/credit top-up rate</p>
-              <ul className="mt-4 space-y-2">
-                {b.features.map((f, i) => (
-                  <li key={i} className="flex items-start gap-2 text-sm text-ink-300">
-                    <Check className="w-4 h-4 text-purple-400 mt-0.5 flex-shrink-0" /> {f}
-                  </li>
-                ))}
-              </ul>
-              <button
-                onClick={() => navigate(`/payment?bundle=${b.id}`)}
-                className={`btn w-full mt-6 min-h-[48px] ${b.popular ? 'btn-primary' : 'btn-secondary'}`}
-              >
-                Buy {b.name}
-              </button>
-            </div>
-          ))}
+            );
+          })}
         </div>
-        <p className="text-sm text-ink-400">Prices include VAT. Every credit lasts 365 days, and buying again adds to your balance.</p>
+        <p className="text-sm text-ink-400">All prices include VAT. Top-ups cost R{CREDIT_PACK_RAND.toLocaleString('en-ZA')} per credit, minimum <CreditAmount credits={50} />.</p>
       </div>
       ) : (<>
       <LowCreditBanner />

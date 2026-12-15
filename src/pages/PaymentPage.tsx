@@ -147,7 +147,7 @@ export default function PaymentPage() {
             <p className="text-sm text-ink-400">Amount paid</p>
             <p className="text-2xl font-bold text-white">{formatZar(chargeZar)}</p>
             {isBundle && (
-              <p className="text-xs text-ink-500 mt-1">{bundle!.credits} ⚡ · valid for {BUNDLE_MONTHS} months</p>
+              <p className="text-xs text-ink-500 mt-1">{bundle!.credits.toLocaleString('en-ZA')} credits · valid for {BUNDLE_MONTHS} months</p>
             )}
           </div>
           <Link to="/dashboard?welcome=1" className="btn btn-primary mt-4 w-full">Go to Dashboard</Link>
@@ -245,7 +245,7 @@ export default function PaymentPage() {
             {bundle ? 'Buy your 12-month bundle' : isTopup ? 'Top Up Credits' : 'Complete Your Subscription'}
           </h1>
           <p className="text-ink-400 text-center mb-6">
-            {bundle ? `${bundle.credits} ⚡, valid for ${BUNDLE_MONTHS} months` : isTopup ? `Add ${topupAmount} ⚡ to your account` : `Subscribe to ${planName}`}
+            {bundle ? `${bundle.credits.toLocaleString('en-ZA')} credits, valid for ${BUNDLE_MONTHS} months` : isTopup ? `Add ${topupAmount} ⚡ to your account` : `Subscribe to ${planName}`}
           </p>
 
           {/* Order Summary */}
@@ -254,7 +254,7 @@ export default function PaymentPage() {
               <span className="text-ink-400 text-sm">{bundle ? `${bundle.name} bundle` : isTopup ? 'Credit top-up' : `${planName} plan`}</span>
               <span className="text-white font-medium">
                 {bundle
-                  ? `${bundle.credits} ⚡ ≈ ${creditListZar(bundle.credits)}`
+                  ? `${bundle.credits.toLocaleString('en-ZA')} credits`
                   : isTopup
                     ? `${topupAmount} ⚡ × R${CREDIT_PACK_RAND.toFixed(2)}`
                     : `${plan?.monthlyCredits ?? 0} ⚡/month ≈ ${creditListZar(plan?.monthlyCredits ?? 0)}`}

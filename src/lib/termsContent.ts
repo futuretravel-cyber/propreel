@@ -12,7 +12,7 @@
  */
 
 import { AI_DISCLAIMER_TEXT, fnv1a } from './aiDisclaimer';
-import { CREDIT_ROLLOVER_RULE, CREDIT_EXPIRY_RULE, CREDIT_TOPUP_RULE } from '../../lib/creditPolicy';
+import { CREDIT_EXPIRY_RULE, CREDIT_TOPUP_RULE } from '../../lib/creditPolicy';
 
 /** An inline run inside a paragraph or list item: plain text, a link, or bold. */
 export type TermsInline = string | { text: string; to?: string; strong?: boolean };
@@ -120,7 +120,7 @@ export const TERMS_SECTIONS: TermsSection[] = [
         type: 'p',
         parts: [
           { text: 'Subscription Plans:', strong: true },
-          `Monthly and annual subscription plans include a set number of credits. ${CREDIT_ROLLOVER_RULE} ${CREDIT_EXPIRY_RULE}`,
+          `Monthly and annual subscription plans include a set number of credits. Plan credits roll over month to month while the plan is active. ${CREDIT_EXPIRY_RULE}`,
         ],
       },
       {

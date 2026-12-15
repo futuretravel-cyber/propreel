@@ -4,7 +4,7 @@
  * - Attributed server-side during auth_register (?ref= → referralCode):
  *   the FRIEND gets +5 credits the moment the account is created.
  * - The REFFERER gets +5 credits once, when that friend makes their FIRST
- *   purchase of at least REFERRAL_MIN_PURCHASE_ZAR (credit top-up or subscription) — see grantReferralPayout(),
+  * purchase of at least REFERRAL_MIN_PURCHASE_ZAR (a bundle or a top-up) — see grantReferralPayout(),
  *   called from the Paystack verify/webhook/subscription paths.
  *
  * Both grants are exactly-once: addCredits() takes an eventId whose
@@ -13,11 +13,13 @@
  * attempts without a write.
  */
 import { getUser, getUserByEmail, updateUser, addCredits, creditTtlIso } from './userService';
+import { BUNDLES } from './bundles';
 
 export const REFERRAL_FRIEND_CREDITS = 5;
 export const REFERRAL_PAYOUT_CREDITS = 5;
-/** The referrer is paid only once the friend's purchase is at least the Starter price (R129). */
-export const REFERRAL_MIN_PURCHASE_ZAR = 129;
+/** The referrer is paid only once the friend's purchase reaches the cheapest
+ *  12-month bundle (Starter, R90). Read from lib/bundles so it never drifts. */
+export const REFERRAL_MIN_PURCHASE_ZAR = Math.min(...BUNDLES.map(b => b.zar));
 
 /**
  * Attribute a new account to the referrer in ?ref= and grant the friend's
