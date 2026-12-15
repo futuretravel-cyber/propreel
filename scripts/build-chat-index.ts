@@ -27,8 +27,8 @@ import {
 } from '../lib/renderPricing';
 import { CAMERA_MOVE_LABEL, ROOM_TYPE_LABEL } from '../lib/videoPrompts';
 import { IMAGE_PRESETS } from '../src/lib/imagePrompts';
+import { BUNDLES, BUNDLE_MONTHS } from '../lib/bundles';
 import {
-  PLANS,
   SIGNUP_BONUS,
   SA_LANGUAGES,
   DEFAULT_VOICE_LANGUAGE,
@@ -152,14 +152,14 @@ for (const tier of TIERS) {
 }
 
 chunks.push({
-  source: 'Pricing · Plans',
+  source: 'Pricing · Bundles',
   href: '/pricing',
-  title: 'Monthly plans, included credits and rand prices',
+  title: '12-month credit bundles, included credits and rand prices',
   text: clean(
-    `Subscription plans: ${PLANS.map(
-      (p: any) => `${p.name} costs R${p.monthlyZar} per month for ${p.monthlyCredits} credits (R${p.annualZar} per month if billed annually)`
-    ).join('; ')}. New accounts get ${SIGNUP_BONUS} free credits on signup with no card. ` +
-      `Top-up packs cost R${CREDIT_PACK_RAND.toFixed(2)} per credit.`
+    `PropReel sells 12-month credit bundles, one payment for ${BUNDLE_MONTHS} months: ${BUNDLES.map(
+      (b) => `${b.name} costs R${b.zar} for ${b.credits} credits (R${(b.zar / b.credits).toFixed(3)} per credit)`
+    ).join('; ')}. Old monthly and annual subscription plans are closed to new customers; only existing subscribers keep renewing them. ` +
+      `New accounts get ${SIGNUP_BONUS} free credits on signup with no card. Top-up packs cost R${CREDIT_PACK_RAND.toFixed(2)} per credit.`
   ),
 });
 
@@ -196,17 +196,16 @@ chunks.push({
 // 2026-10-21; only legacy trial rows still gate rendering.
 const trialSrc = existsSync('lib/trial.ts') ? readFileSync('lib/trial.ts', 'utf8') : '';
 const trialDays = /export const TRIAL_DAYS = (\d+)/.exec(trialSrc)?.[1] ?? '7';
-const planRate = (p: any) =>
-  `R${(p.monthlyZar / p.monthlyCredits).toFixed(2)} per credit`;
 chunks.push({
-  source: 'Pricing · Subscription or pay-as-you-go',
+  source: 'Pricing · Bundles or pay-as-you-go',
   href: '/pricing',
-  title: 'Do you need a subscription? No — credits, optional plans and the old trial explained',
+  title: 'Do you need a subscription? No — 12-month bundles, top-ups and the old trial explained',
   text: clean(
-    `No subscription is needed to use PropReel. Signing up creates a free account with ${SIGNUP_BONUS} free credits and no card, and every tool — photo edits, staging, furniture removal, Day to Twilight, property descriptions, social posts, the video tiers and the AI Avatar — is paid for with credits, never with a plan. Credits cost R${CREDIT_PACK_RAND.toFixed(2)} each and can be bought whenever you need them (minimum top-up 50 credits = R${(50 * CREDIT_PACK_RAND).toFixed(0)}, paid by card, EFT or SnapScan). ` +
-      `Plans are optional and only change what a credit costs: ${PLANS.map(
-        (p: any) => `${p.name} is R${p.monthlyZar} a month for ${p.monthlyCredits} credits (${planRate(p)})`
-      ).join('; ')}. Plan credits roll over month to month while the plan is active, and a plan can be cancelled at any time without losing credits you already bought. ` +
+    `No subscription is needed to use PropReel. Signing up creates a free account with ${SIGNUP_BONUS} free credits and no card, and every tool — photo edits, staging, furniture removal, Day to Twilight, property descriptions, social posts, the video tiers and the AI Avatar — is paid for with credits, never with a plan. Credits cost R${CREDIT_PACK_RAND.toFixed(2)} each as a top-up and can be bought whenever you need them (minimum top-up 50 credits = R${(50 * CREDIT_PACK_RAND).toFixed(0)}, paid by card, EFT or SnapScan). ` +
+      `You can also buy a 12-month credit bundle, one payment for ${BUNDLE_MONTHS} months: ${BUNDLES.map(
+        (b) => `${b.name} is R${b.zar} for ${b.credits} credits (R${(b.zar / b.credits).toFixed(3)} per credit)`
+      ).join('; ')}. ${CREDIT_ROLLOVER_RULE} ` +
+      `The old monthly and annual subscription plans are closed to new customers. Existing subscribers on an old plan keep renewing it until they cancel. ` +
       `New accounts do not get a timed free trial: they are permanent free accounts with ${SIGNUP_BONUS} free credits and no expiry, created since 21 October 2026. Accounts opened before then with the old ${trialDays}-day trial keep that clock — ${trialDays} days after signup without a subscription, signing in shows a trial-ended notice and rendering stays locked until they subscribe, although projects, branding and credits are kept for 30 days.`
   ),
 });
