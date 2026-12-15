@@ -91,7 +91,7 @@ export const FAQS: FaqItem[] = [
   {
     category: 'Account & agency',
     q: 'How do I delete my account?',
-    a: 'Go to Settings → Account → Delete account. We permanently remove your data in line with POPIA within 30 days. Cancel any active subscription first.',
+    a: 'Go to Settings → Account → Delete account. We permanently remove your data in line with POPIA within 30 days. Unused credits are deleted with the account and are not refunded.',
   },
   {
     category: 'Account & agency',
