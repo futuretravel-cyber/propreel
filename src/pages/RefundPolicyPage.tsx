@@ -56,7 +56,7 @@ export default function RefundPolicyPage() {
                 </ul>
                 <div className="bg-purple-500/10 border border-purple-500/30 rounded-xl p-4 mt-4">
                   <p className="text-sm text-purple-200">
-                    <strong>Important:</strong> By purchasing credits or subscribing to a plan, you acknowledge that all credits are non-refundable once used. 
+                    <strong>Important:</strong> By purchasing credits, you acknowledge that all credits are non-refundable once used. 
                     Please ensure you are satisfied with our free trial before making a purchase.
                   </p>
                 </div>
@@ -71,19 +71,19 @@ export default function RefundPolicyPage() {
                 <Clock className="w-6 h-6 text-yellow-300" />
               </div>
               <div>
-                <h2 className="text-2xl font-bold text-white mb-2">Subscription Cancellations</h2>
+                <h2 className="text-2xl font-bold text-white mb-2">Cancellations and Old Plans</h2>
                 <p className="text-ink-400 leading-relaxed mb-4">
-                  When you cancel your subscription, you retain access to your remaining credits until the end of your current billing period. 
+                  Credits are sold as 12-month bundles. You pay once, upfront, and there is nothing to cancel. Old monthly and annual plans are closed to new customers. Existing subscribers on an old plan keep renewing until they cancel. When you cancel an old plan, you keep access to your remaining credits until the end of your current billing period. 
                   <strong> No refunds are issued for the current period.</strong>
                 </p>
                 <ul className="space-y-2 text-ink-400">
                   <li className="flex items-start gap-2">
                     <span className="text-yellow-300 mt-1">•</span>
-                    <span>Monthly plans: Access continues until the end of the current month</span>
+                    <span>Old monthly and annual plans: closed to new customers, existing subscribers only</span>
                   </li>
                   <li className="flex items-start gap-2">
                     <span className="text-yellow-300 mt-1">•</span>
-                    <span>Annual plans: Access continues until the end of the current year</span>
+                    <span>Cancelling an old plan: access continues until the end of the current billing period</span>
                   </li>
                   <li className="flex items-start gap-2">
                     <span className="text-yellow-300 mt-1">•</span>
@@ -104,7 +104,7 @@ export default function RefundPolicyPage() {
                 <h2 className="text-2xl font-bold text-white mb-2">Purchased credits (Top-ups)</h2>
                 <p className="text-ink-400 leading-relaxed mb-4">
                   Credits purchased as top-ups are <strong>non-refundable</strong> and <strong>expire 365 days after purchase</strong>.
-                  They are not removed when you cancel a subscription.
+                  They stay in your balance until they expire.
                 </p>
                 <div className="bg-blue-500/10 border border-blue-500/30 rounded-xl p-4">
                   <p className="text-sm text-blue-200">
@@ -122,23 +122,23 @@ export default function RefundPolicyPage() {
                 <AlertTriangle className="w-6 h-6 text-purple-300" />
               </div>
               <div>
-                <h2 className="text-2xl font-bold text-white mb-2">Plan Downgrades</h2>
+                <h2 className="text-2xl font-bold text-white mb-2">No Renewals</h2>
                 <p className="text-ink-400 leading-relaxed mb-4">
-                  If you downgrade your plan (e.g., from Premium to Starter), the change takes effect at your <strong>next renewal date</strong>, 
-                  not immediately. You keep your current plan's credits until then.
+                  A bundle is a one-time payment. It does not renew, and there is no plan to downgrade or cancel. When you need more credits, buy another bundle at any time.
+                  
                 </p>
                 <ul className="space-y-2 text-ink-400">
                   <li className="flex items-start gap-2">
                     <span className="text-purple-300 mt-1">•</span>
-                    <span>No refund for the price difference</span>
+                    <span>No recurring charge</span>
                   </li>
                   <li className="flex items-start gap-2">
                     <span className="text-purple-300 mt-1">•</span>
-                    <span>Current cycle credits are preserved</span>
+                    <span>All credits are valid for 365 days from the day each bundle is added</span>
                   </li>
                   <li className="flex items-start gap-2">
                     <span className="text-purple-300 mt-1">•</span>
-                    <span>New (lower) credit allowance starts at next renewal</span>
+                    <span>Old monthly and annual plans are closed to new customers</span>
                   </li>
                 </ul>
               </div>
@@ -152,9 +152,9 @@ export default function RefundPolicyPage() {
                 <Check className="w-6 h-6 text-green-300" />
               </div>
               <div>
-                <h2 className="text-2xl font-bold text-white mb-2">Buying More Credits (No Proration)</h2>
+                <h2 className="text-2xl font-bold text-white mb-2">Buying More Credits</h2>
                 <p className="text-ink-400 leading-relaxed mb-4">
-                  Credits are sold as 12-month bundles. You pay once, upfront. There is no monthly billing and no prorated upgrade. If you need more credits, buy another bundle at any time. The new credits are added to your balance.
+                  There is no monthly billing. If you need more credits, buy another bundle at any time. The new credits are added to your balance.
                 </p>
                 <div className="bg-green-500/10 border border-green-500/30 rounded-xl p-4">
                   <p className="text-sm text-green-200">
@@ -184,7 +184,7 @@ export default function RefundPolicyPage() {
                   <div>
                     <h3 className="font-semibold text-white mb-1">Purchased credits (Top-ups)</h3>
                     <p className="text-ink-400 text-sm">
-                      Expire 365 days after purchase. Cancelling a subscription does not remove them.
+                      Expire 365 days after purchase. Cancelling an old plan does not remove them.
                     </p>
                   </div>
                   <div>
