@@ -328,7 +328,7 @@ export default function EnhancedOverview() {
         <StatCard label="Projects" value={loading ? '…' : projects.length} sub={`${stats.ready} ready · ${stats.processing} processing`} icon={<List className="w-4 h-4 text-blue-400" />} accent="text-white" />
         <StatCard label="Video Renders" value={loading ? '…' : stats.videoRenders} sub="last 30 days (ledger)" icon={<Video className="w-4 h-4 text-purple-400" />} accent="text-white" />
         <StatCard label="Credits Used" value={loading ? '…' : report?.totalUsed ?? 0} sub="last 30 days" icon={<Activity className="w-4 h-4 text-green-400" />} accent="text-white" />
-        <StatCard label="Credits Remaining" value={balance.personal} sub={planName ? `${planName} plan` : 'no active plan'} icon={<Zap className="w-4 h-4 text-yellow-400" />} accent="text-white" />
+        <StatCard label="Credits Remaining" value={balance.personal} sub={planName ? `${planName} plan` : 'available to spend'} icon={<Zap className="w-4 h-4 text-yellow-400" />} accent="text-white" />
       </div>
 
       {/* Credit cost cheat-sheet — what each AI tool costs */}
@@ -462,15 +462,15 @@ export default function EnhancedOverview() {
           )}
         </div>
 
-        {/* Side Column — real subscription info */}
+        {/* Side Column — credits and plan info */}
         <div className="space-y-4">
           <div className="card-dark p-5">
             <div className="flex items-center justify-between mb-3">
-              <h3 className="font-semibold text-white text-sm">Subscription</h3>
+              <h3 className="font-semibold text-white text-sm">Credits</h3>
               {planName ? (
                 <span className="badge badge-brand">{planName}</span>
               ) : (
-                <Link to="/pricing" className="badge badge-muted hover:badge-brand">No plan</Link>
+                <Link to="/pricing" className="badge badge-muted hover:badge-brand">Buy credits</Link>
               )}
             </div>
             <div className="space-y-2 text-sm">

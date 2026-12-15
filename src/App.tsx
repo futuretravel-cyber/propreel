@@ -420,7 +420,7 @@ function AboutPage() {
             PropReel is a South African software company, Locus Dynamics (PTY) Ltd, trading as PropReel. It is an AI property marketing platform for estate agents and brokerages. It turns the listing photos you already have into property videos, edited images, listing descriptions and social posts.
           </p>
           <p className="mt-4 text-lg text-ink-400 leading-relaxed text-center">
-            Every plan and credit pack is priced in Rand, including VAT. Users never convert to dollars.
+            Every credit bundle and top-up is priced in Rand, including VAT. Users never convert to dollars.
           </p>
 
           <h2 className="mt-16 text-2xl font-black text-white">What you can make</h2>
@@ -437,7 +437,7 @@ function AboutPage() {
             <div><p className="text-3xl font-black text-purple-400">365 days</p><p className="text-ink-400">Every credit expires 365 days after it is added. PropReel spends your oldest credits first.</p></div>
           </div>
           <p className="mt-6 text-ink-400 leading-relaxed">
-            A render is charged when it starts. If it fails, the credits are returned automatically. Plan credits roll over month to month while your plan is active; they do not reset when your plan renews. Top-ups are non-refundable once a render has started.
+            A render is charged when it starts. If it fails, the credits are returned automatically. Bundle credits are valid for 12 months from the day you buy them. Buy another bundle before they expire and the new credits are added to what is left. Top-ups are non-refundable once a render has started.
           </p>
 
           <p className="mt-16 text-center text-ink-400">Start free with <CreditAmount credits={SIGNUP_BONUS} />, no card needed.</p>

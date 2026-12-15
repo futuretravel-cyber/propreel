@@ -71,7 +71,7 @@ export default function DeleteAccountPage() {
                 </li>
                 <li className="flex items-start gap-2">
                   <XCircle className="w-4 h-4 mt-0.5 flex-shrink-0" />
-                  <span>All remaining credits (subscription and purchased)</span>
+                  <span>All remaining credits (bundle and top-up credits)</span>
                 </li>
                 <li className="flex items-start gap-2">
                   <XCircle className="w-4 h-4 mt-0.5 flex-shrink-0" />
@@ -125,7 +125,7 @@ export default function DeleteAccountPage() {
                 </li>
                 <li className="flex items-start gap-2">
                   <XCircle className="w-4 h-4 text-red-400 mt-0.5 flex-shrink-0" />
-                  <span>Access to your subscription (no refunds for current period)</span>
+                  <span>Access to any active plan (no refunds for the current period)</span>
                 </li>
                 <li className="flex items-start gap-2">
                   <XCircle className="w-4 h-4 text-red-400 mt-0.5 flex-shrink-0" />

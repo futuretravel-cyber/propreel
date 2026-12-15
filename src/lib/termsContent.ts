@@ -12,7 +12,7 @@
  */
 
 import { AI_DISCLAIMER_TEXT, fnv1a } from './aiDisclaimer';
-import { CREDIT_EXPIRY_RULE, CREDIT_TOPUP_RULE } from '../../lib/creditPolicy';
+import { CREDIT_EXPIRY_RULE, CREDIT_ROLLOVER_RULE, CREDIT_TOPUP_RULE } from '../../lib/creditPolicy';
 
 /** An inline run inside a paragraph or list item: plain text, a link, or bold. */
 export type TermsInline = string | { text: string; to?: string; strong?: boolean };
@@ -34,7 +34,7 @@ export interface TermsSection {
 
 /** Shown on the page and folded into the hashed text — editing it bumps the
  *  consent version like any other sentence. */
-export const TERMS_LAST_UPDATED = 'October 2026';
+export const TERMS_LAST_UPDATED = 'December 2026';
 
 /** Above section 1 — the "you agree by using this" callout. */
 const INTRO_NOTICE: Extract<TermsBlock, { type: 'notice' }> = {
@@ -82,7 +82,7 @@ export const TERMS_SECTIONS: TermsSection[] = [
       },
       {
         type: 'p',
-        parts: ['The Service is provided on a subscription basis with credit-based usage. Credits are consumed when you use various features of the Service.'],
+        parts: ['The Service is provided on a prepaid credit basis. Credits are consumed when you use various features of the Service.'],
       },
     ],
   },
@@ -119,8 +119,8 @@ export const TERMS_SECTIONS: TermsSection[] = [
       {
         type: 'p',
         parts: [
-          { text: 'Subscription Plans:', strong: true },
-          `Monthly and annual subscription plans include a set number of credits. Plan credits roll over month to month while the plan is active. ${CREDIT_EXPIRY_RULE}`,
+          { text: 'Credit Bundles:', strong: true },
+          `Credits are sold in 12-month bundles. One payment covers the bundle, and no recurring charge applies. ${CREDIT_EXPIRY_RULE} ${CREDIT_ROLLOVER_RULE}`,
         ],
       },
       {
@@ -134,7 +134,7 @@ export const TERMS_SECTIONS: TermsSection[] = [
         type: 'p',
         parts: [
           { text: 'Payment:', strong: true },
-          'All payments are processed through Paystack. By subscribing or purchasing credits, you authorize us to charge your payment method for the applicable amounts.',
+          'All payments are processed through Paystack. By purchasing credits, you authorize us to charge your payment method for the applicable amounts.',
         ],
       },
       {
