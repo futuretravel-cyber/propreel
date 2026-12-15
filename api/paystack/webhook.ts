@@ -403,7 +403,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       // metadata.credits (since 2026-10-21 packs charge credits × 1.50). The
       // `amount` fallback keeps pre-ratelimit references (R1/credit) exact.
       const creditsGranted =
-        (Number(data.metadata?.credits) || amount) + (Number(data.metadata?.bonus_credits) || 0);
+        (Number(data.metadata?.credits) || amount);
 
       // Add credits — eventId (Paystack's unique data.id) makes the ledger
       // row itself idempotent, so duplicate/re-delivered webhooks (and
@@ -450,10 +450,6 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         return res.status(200).json({ success: true, already_processed: true, reference });
       }
 
-      // Black Friday bonus gate: remember the first personal credit purchase.
-      if (!isPoolPurchase) {
-        await updateUser(userId, { firstPurchaseAt: new Date().toISOString() });
-      }
 
       // Give 5, get 5: first purchase by a referred user pays their referrer +5.
       // Idempotent — referralPaid + an addCredits event lock make it once-only.

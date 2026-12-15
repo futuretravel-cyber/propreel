@@ -26,7 +26,8 @@ import NarratorModeToggle from './NarratorModeToggle';
 import { type VoiceoverLanguageCheck } from '../lib/useVoiceoverLanguageCheck';
 import LanguageMismatchBanner from './LanguageMismatchBanner';
 import RenderProgressBar from './RenderProgressBar';
-import { Video, Image, Share2, Play, Square, Check, X, Sparkles, AlertTriangle, RefreshCw, VolumeX, Mic, Music, Zap } from 'lucide-react';
+import { Video, Image, Share2, Play, Square, Check, X, Sparkles, AlertTriangle, RefreshCw, VolumeX, Mic, Music } from 'lucide-react';
+import CreditAmount, { creditText } from './CreditAmount';
 import { track } from '../lib/analytics';
 import { workerHeaders, jobHeaders } from '../lib/workerAuth';
 import { RENDER_ENDPOINT } from '../lib/renderEndpoint';
@@ -368,7 +369,7 @@ export function VideoTab({ sharedScript, onScriptChange, langCheck, initialImage
   const generateScript = async () => {
     if (!user) { toast.error('Sign in to use AI Write'); return; }
     if ((user.credits ?? 0) < scriptPrice) {
-      toast.error(`Not enough credits — AI Write for a ${selectedConfig.duration}s script costs ${scriptPrice} ⚡. Top up on the Credits page.`, 'Insufficient credits');
+      toast.error(`Not enough credits — AI Write for a ${selectedConfig.duration}s script costs ${creditText(scriptPrice)}. Top up on the Credits page.`, 'Insufficient credits');
       return;
     }
     const descriptionPart = sharedDescription;
@@ -434,7 +435,7 @@ export function VideoTab({ sharedScript, onScriptChange, langCheck, initialImage
     } catch (e: any) {
       // A failed generation refunds the script charge (server-verified once).
       await refundCredits('script').catch(() => {});
-      const msg = e?.message || `Script generation failed — your ${scriptPrice} ⚡ were refunded`;
+      const msg = e?.message || `Script generation failed — your ${creditText(scriptPrice)} were refunded`;
       setScriptError(msg);
       toast.error(msg);
     } finally {
@@ -524,7 +525,7 @@ export function VideoTab({ sharedScript, onScriptChange, langCheck, initialImage
           throw new Error(`The voiceover script is too long for the AI Avatar — narration is capped at ${FLASHHEAD_MAX_SECONDS}s (~${Math.floor(FLASHHEAD_MAX_SECONDS * NARRATION_WORDS_PER_SEC)} words). Shorten it on Step 5, or switch the AI Avatar off on Step 6.`);
         }
         if ((user?.credits ?? 0) < avatarAddonCredits) {
-          throw new Error(`Not enough credits — the AI Avatar add-on costs ${avatarAddonCredits} ⚡ for this script (~${Math.round(narrationSecondsForText(script))}s of narration). Top up, or switch the AI Avatar off on Step 6.`);
+          throw new Error(`Not enough credits — the AI Avatar add-on costs ${creditText(avatarAddonCredits)} for this script (~${Math.round(narrationSecondsForText(script))}s of narration). Top up, or switch the AI Avatar off on Step 6.`);
         }
         setRenderPhase('avatar');
         const avatarOpts: Parameters<typeof flashHead.generate>[0] = {
@@ -1176,7 +1177,7 @@ export function VideoTab({ sharedScript, onScriptChange, langCheck, initialImage
                 <p className="text-xs text-ink-500 mt-1">
                   {t.resolution} • {t.configurations.length} options
                 </p>
-                <p className="text-sm font-semibold text-purple-400 mt-2">{creditRange} ⚡</p>
+                <p className="text-sm font-semibold text-purple-400 mt-2"><CreditAmount credits={creditRange} /></p>
               </button>
             );
           })}
@@ -1200,7 +1201,7 @@ export function VideoTab({ sharedScript, onScriptChange, langCheck, initialImage
               <p className={`font-bold ${configIndex === idx ? 'text-purple-300' : 'text-white'}`}>
                 {config.duration}s Video
               </p>
-              <p className="text-xs text-ink-400 mt-1">{config.images} images</p>                  <p className="text-sm font-semibold text-purple-400 mt-2">{config.credits} ⚡ ≈ {creditListZar(config.credits)}</p>
+              <p className="text-xs text-ink-400 mt-1">{config.images} images</p>                  <p className="text-sm font-semibold text-purple-400 mt-2"><CreditAmount credits={config.credits} /> ≈ {creditListZar(config.credits)}</p>
             </button>
           ))}
         </div>
@@ -1405,15 +1406,15 @@ export function VideoTab({ sharedScript, onScriptChange, langCheck, initialImage
           <button 
             onClick={() => {
               const price = scriptCreditsForDuration(selectedConfig.duration);
-              confirm(`AI Write for a ${selectedConfig.duration}s script costs ${price} ⚡.\n\nIt writes the voiceover from your Listing details and uploaded photos, sized to the ${selectedConfig.duration}s duration (${targetWords} words).\n\nGenerate now?`, { title: 'Generate AI script?', confirmLabel: 'Generate' }).then((ok) => {
+              confirm(`AI Write for a ${selectedConfig.duration}s script costs ${creditText(price)}.\n\nIt writes the voiceover from your Listing details and uploaded photos, sized to the ${selectedConfig.duration}s duration (${targetWords} words).\n\nGenerate now?`, { title: 'Generate AI script?', confirmLabel: 'Generate' }).then((ok) => {
                 if (ok) generateScript();
               });
             }} 
             disabled={generatingScript} 
-            title={`Costs ${scriptPrice} ⚡ at ${selectedConfig.duration}s — confirmed before running`}
+            title={`Costs ${creditText(scriptPrice)} at ${selectedConfig.duration}s — confirmed before running`}
             className="text-xs text-purple-400 hover:text-purple-300 font-semibold flex items-center gap-1"
           >
-            {generatingScript ? <RefreshCw className="w-3 h-3 animate-spin" /> : <Sparkles className="w-3 h-3" />} AI Write {generatingScript ? '' : `· ${scriptPrice}⚡`}
+            {generatingScript ? <RefreshCw className="w-3 h-3 animate-spin" /> : <Sparkles className="w-3 h-3" />} AI Write {generatingScript ? '' : `· ${creditText(scriptPrice)}`}
           </button>
           </div>
         </div>
@@ -1478,7 +1479,7 @@ export function VideoTab({ sharedScript, onScriptChange, langCheck, initialImage
       <div>
         <div className="flex items-center gap-2 mb-2">
           <label className="label mb-0">Narrator</label>
-          <span className="badge badge-brand"><Zap className="w-3 h-3" /> 1 ⚡</span>
+          <span className="badge badge-brand"><CreditAmount credits={1} /></span>
         </div>
         <NarratorModeToggle
           on={!noNarration}
@@ -1495,7 +1496,7 @@ export function VideoTab({ sharedScript, onScriptChange, langCheck, initialImage
             onChange={setVoice}
             language={language}
             preview={voicePreview}
-            costLabel={`${NARRATION_CREDITS} ⚡`}
+            costLabel={creditText(NARRATION_CREDITS)}
           />
         )}
         {!noNarration && voicePreview.error && <p className="text-xs text-red-400 mt-1">{voicePreview.error}</p>}
@@ -1661,20 +1662,20 @@ export function VideoTab({ sharedScript, onScriptChange, langCheck, initialImage
         <div className="rounded-xl border border-white/10 bg-ink-800/40 p-4 text-sm space-y-2">
           <div className="flex items-center justify-between gap-3">
             <span className="text-ink-300">{tierConfig.label} · {selectedConfig.duration}s · {selectedConfig.images} photos</span>
-            <span className="text-white font-semibold tabular-nums">{selectedConfig.credits} ⚡</span>
+            <span className="text-white font-semibold tabular-nums"><CreditAmount credits={selectedConfig.credits} /></span>
           </div>
           {aiTalkingProfile && avatarAddonCredits != null && (
             <div className="flex items-center justify-between gap-3">
               <span className="text-ink-300">AI Avatar · ~{Math.round(narrationSecondsForText(script))}s narration</span>
-              <span className="text-white font-semibold tabular-nums">{avatarAddonCredits} ⚡</span>
+              <span className="text-white font-semibold tabular-nums"><CreditAmount credits={avatarAddonCredits} /></span>
             </div>
           )}
           <div className="flex items-center justify-between gap-3 border-t border-white/10 pt-2">
             <span className="text-white font-semibold">Total for this render</span>
-            <span className="text-purple-300 font-bold tabular-nums">{totalCredits} ⚡ ≈ {creditListZar(totalCredits)}</span>
+            <span className="text-purple-300 font-bold tabular-nums"><CreditAmount credits={totalCredits} /> ≈ {creditListZar(totalCredits)}</span>
           </div>
           <p className="text-xs text-ink-500">
-            AI Write is charged separately ({scriptPrice} ⚡) when you use it. A failed render is refunded automatically.
+            AI Write is charged separately (<CreditAmount credits={scriptPrice} />) when you use it. A failed render is refunded automatically.
           </p>
         </div>
         {!clipReview && (
@@ -1687,7 +1688,7 @@ export function VideoTab({ sharedScript, onScriptChange, langCheck, initialImage
             const balance = user?.credits ?? 0;
             const withAvatar = !!(aiTalkingProfile && avatarAddonCredits != null);
             confirm(
-              `${tierConfig.label} · ${selectedConfig.duration}s${withAvatar ? ' with AI Avatar' : ''} costs ${totalCredits} ⚡${withAvatar ? ` (tier ${selectedConfig.credits} + avatar ${avatarAddonCredits})` : narrationAddonCredits ? ` (tier ${selectedConfig.credits} + narration ${narrationAddonCredits})` : ''}.\n\nYou have ${balance} ⚡. A failed render is refunded automatically.\n\nGenerate now?`,
+              `${tierConfig.label} · ${selectedConfig.duration}s${withAvatar ? ' with AI Avatar' : ''} costs ${creditText(totalCredits)}${withAvatar ? ` (tier ${creditText(selectedConfig.credits)} + avatar ${creditText(avatarAddonCredits)})` : narrationAddonCredits ? ` (tier ${creditText(selectedConfig.credits)} + narration ${creditText(narrationAddonCredits)})` : ''}.\n\nYou have ${creditText(balance)}. A failed render is refunded automatically.\n\nGenerate now?`,
               { title: 'Generate video?', confirmLabel: 'Generate' },
             ).then((ok) => {
               if (ok) void guardAIRender(generateReel);
@@ -1699,11 +1700,11 @@ export function VideoTab({ sharedScript, onScriptChange, langCheck, initialImage
           {generating ? (
             <><span aria-hidden="true" className="inline-block h-5 w-5 shrink-0 rounded-full border-2 border-sky-200/25 border-t-sky-200 shadow-[0_0_10px_rgba(125,211,252,0.5)] animate-spin" /> Generating Video...</>
           ) : (
-            <><Play className="w-5 h-5" /> Generate Video ({totalCredits} ⚡)</>
+            <><Play className="w-5 h-5" /> Generate Video (<CreditAmount credits={totalCredits} />)</>
           )}
         </button>
         <p className="text-xs text-ink-500 text-center">
-          Your balance: <span className="text-white font-semibold tabular-nums">{user?.credits ?? 0} ⚡</span> · this render costs {totalCredits} ⚡.
+          Your balance: <span className="text-white font-semibold tabular-nums"><CreditAmount credits={user?.credits ?? 0} /></span> · this render costs <CreditAmount credits={totalCredits} />.
         </p>
         </>
         )}
@@ -1753,7 +1754,7 @@ export function VideoTab({ sharedScript, onScriptChange, langCheck, initialImage
         )}
         {aiTalkingProfile && !generating && (avatarAddonCredits != null ? (
           <p className="text-xs text-ink-400 text-center">
-            Includes the AI Avatar add-on (+{avatarAddonCredits} ⚡ for ≈{Math.round(narrationSecondsForText(script))}s of narration): the avatar renders first, then the video with the avatar in the top-left corner — its voiceover replaces the reel's narration.
+            Includes the AI Avatar add-on (+<CreditAmount credits={avatarAddonCredits} /> for ≈{Math.round(narrationSecondsForText(script))}s of narration): the avatar renders first, then the video with the avatar in the top-left corner — its voiceover replaces the reel's narration.
           </p>
         ) : (
           <p className="text-xs text-red-300 text-center">

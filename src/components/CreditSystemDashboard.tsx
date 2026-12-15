@@ -13,6 +13,7 @@ import { PLANS, CREDIT_PACK_RAND } from '../lib/constants';
 import { BUNDLES, bundleZarPerCredit } from '../../lib/bundles';
 import { CREDIT_EXPIRY_RULE, CREDIT_ROLLOVER_RULE, CREDIT_CANCEL_RULE, CREDIT_SPEND_RULE } from '../../lib/creditPolicy';
 import { Zap, AlertTriangle, TrendingUp, CreditCard, Gift, Clock, Check, X, Shield, Plus, RefreshCw } from 'lucide-react';
+import CreditAmount from './CreditAmount';
 
 /** The plan's real monthly allowance. This used to be a hardcoded map
  *  (115/600/1300/5000) that had drifted from PLANS (110/520/1150/4300), so
@@ -119,7 +120,7 @@ export default function CreditSystemDashboard() {
       </div>
       {/* Credits / Bundles / Billing sub-tabs */}
       <div className="flex gap-2">
-        <button onClick={() => setActiveTab('credits')} className={`tab-pill ${activeTab === 'credits' ? 'tab-pill-active' : ''}`}>⚡ Credits</button>
+        <button onClick={() => setActiveTab('credits')} className={`tab-pill ${activeTab === 'credits' ? 'tab-pill-active' : ''}`}>Credits</button>
         <button onClick={() => setActiveTab('bundles')} className={`tab-pill ${activeTab === 'bundles' ? 'tab-pill-active' : ''}`}>Buy credits</button>
         <button onClick={() => setActiveTab('billing')} className={`tab-pill ${activeTab === 'billing' ? 'tab-pill-active' : ''}`}>Billing</button>
       </div>
@@ -150,7 +151,7 @@ export default function CreditSystemDashboard() {
               </div>
               <p className="text-xs text-ink-500 mt-1">One payment · no renewal</p>
               <p className="text-sm text-purple-300 font-semibold mt-2">
-                {b.credits.toLocaleString('en-ZA')} ⚡ <span className="text-ink-400 font-normal">· R{bundleZarPerCredit(b).toFixed(2)}/credit</span>
+                <CreditAmount credits={b.credits} /> <span className="text-ink-400 font-normal">· R{bundleZarPerCredit(b).toFixed(2)}/credit</span>
               </p>
               <p className="text-xs text-emerald-300 mt-1">Saves you {formatZar(b.credits * CREDIT_PACK_RAND - b.zar)} against the {formatZar(CREDIT_PACK_RAND)}/credit top-up rate</p>
               <ul className="mt-4 space-y-2">
@@ -181,7 +182,7 @@ export default function CreditSystemDashboard() {
             <RefreshCw className="w-5 h-5 text-blue-300" />
             <div>
               <p className="text-sm font-semibold text-blue-300">Finish setting up Auto Top-up</p>
-              <p className="text-xs text-ink-400">Your balance dropped below {user?.autoTopup?.threshold} ⚡ but no card is saved yet — complete one checkout to enable automatic recharges of {user?.autoTopup?.amount} ⚡.</p>
+              <p className="text-xs text-ink-400">Your balance dropped below <CreditAmount credits={user?.autoTopup?.threshold} /> but no card is saved yet — complete one checkout to enable automatic recharges of <CreditAmount credits={user?.autoTopup?.amount} />.</p>
             </div>
           </div>
           <div className="flex gap-2">
@@ -242,7 +243,7 @@ export default function CreditSystemDashboard() {
         <h3 className="font-semibold text-white mb-1 flex items-center gap-2">
           <Plus className="w-5 h-5 text-green-400" /> Custom top-up
         </h3>
-        <p className="text-xs text-ink-400 mb-4">Pick any amount from 50 to 1 000 ⚡. You pay for exactly what you pick.</p>
+        <p className="text-xs text-ink-400 mb-4">Pick any amount from <CreditAmount credits={50} /> to <CreditAmount credits={1000} />. You pay for exactly what you pick.</p>
         <div className="space-y-4">
           <div>
             <label className="label" htmlFor="topup-credits">Amount (credits)</label>
@@ -257,9 +258,9 @@ export default function CreditSystemDashboard() {
               className="w-full"
             />
             <div className="flex justify-between text-sm mt-2">
-              <span className="text-ink-400">50 ⚡</span>
-              <span className="text-white font-bold text-lg">{topupAmount} ⚡</span>
-              <span className="text-ink-400">1000 ⚡</span>
+              <span className="text-ink-400"><CreditAmount credits={50} /></span>
+              <span className="text-white font-bold text-lg"><CreditAmount credits={topupAmount} /></span>
+              <span className="text-ink-400"><CreditAmount credits={1000} /></span>
             </div>
           </div>
           <div className="bg-ink-800/50 rounded-xl p-4">
@@ -285,7 +286,7 @@ export default function CreditSystemDashboard() {
         <button onClick={scrollToTopup} className="btn btn-primary flex-col items-start gap-1 p-4 min-h-[92px]">
           <Plus className="w-5 h-5" />
           <span className="font-semibold text-sm mt-1">Top up credits</span>
-          <span className="text-xs font-normal text-white/70">From R50 (50 ⚡)</span>
+          <span className="text-xs font-normal text-white/70">From R50 (<CreditAmount credits={50} />)</span>
         </button>
         <button onClick={() => setShowAutoTopup(!showAutoTopup)} className="btn btn-secondary flex-col items-start gap-1 p-4 min-h-[92px]">
           <RefreshCw className="w-5 h-5 text-purple-300" />
@@ -345,7 +346,7 @@ export default function CreditSystemDashboard() {
                 min={50}
                 max={1000}
               />
-              <p className="text-xs text-ink-500 mt-1">Amount to add when triggered (minimum 50 ⚡)</p>
+              <p className="text-xs text-ink-500 mt-1">Amount to add when triggered (minimum <CreditAmount credits={50} />)</p>
             </div>
           </div>
           <div className="mt-4 p-3 bg-blue-950/30 border border-blue-500/20 rounded-lg">
@@ -402,7 +403,7 @@ export default function CreditSystemDashboard() {
           <div>
             <p className="text-sm font-semibold text-white">Credit runway</p>
             <p className="text-xs text-ink-400 mt-1">
-              You've used {activityStats.used30d} ⚡ in the last 30 days — at that pace your {balance.total} credits last {runwayLabel}.
+              You've used <CreditAmount credits={activityStats.used30d} /> in the last 30 days — at that pace your {balance.total} credits last {runwayLabel}.
             </p>
           </div>
           {balance.expiringSoon > 0 && (
@@ -446,7 +447,7 @@ export default function CreditSystemDashboard() {
               const daysLeft = Math.ceil((new Date(exp.expiresAt).getTime() - Date.now()) / (1000 * 60 * 60 * 24));
               return (
                 <div key={i} className="flex items-center justify-between py-2 text-sm">
-                  <span className="text-ink-300">{exp.amount} ⚡ ({exp.source})</span>
+                  <span className="text-ink-300"><CreditAmount credits={exp.amount} /> ({exp.source})</span>
                   <span className={daysLeft <= 7 ? 'text-red-400' : daysLeft <= 30 ? 'text-yellow-400' : 'text-ink-400'}>
                     expires in {daysLeft} days
                   </span>

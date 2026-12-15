@@ -11,14 +11,17 @@
  * that shows a second bolt.
  */
 
-/** "3" → "3 ⚡". Thousands are grouped: 5000 → "5 000 ⚡". */
-export function creditText(credits: number | null | undefined): string {
-  if (credits == null || !Number.isFinite(credits)) return '—';
+/** "3" → "3 ⚡". Thousands are grouped: 5000 → "5 000 ⚡".
+ *  A string input is a ready-made range such as "8-15" → "8-15 ⚡". */
+export function creditText(credits: number | string | null | undefined): string {
+  if (credits == null) return '—';
+  if (typeof credits === 'string') return `${credits} ⚡`;
+  if (!Number.isFinite(credits)) return '—';
   return `${credits.toLocaleString('en-ZA')} ⚡`;
 }
 
 interface CreditAmountProps {
-  credits: number | null | undefined;
+  credits: number | string | null | undefined;
   /** Extra classes for the wrapper span. */
   className?: string;
 }

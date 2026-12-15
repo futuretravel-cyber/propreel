@@ -6,12 +6,12 @@ import { useConfirm } from '../context/ConfirmContext';
 import { formatZar, formatDate, creditListZar } from '../lib/utils';
 import { PLANS, TIERS, CREDIT_PACK_RAND, SIGNUP_BONUS } from '../lib/constants';
 import { BUNDLES, bundleZarPerCredit } from '../../lib/bundles';
-import { blackFridayBonusCredits } from '../../lib/renderPricing';
 import { PropReelAPI, CreditReportData, ReferralStats } from '../lib/api';
 import { BackendAPI } from '../lib/backendAPI';
 import { track } from '../lib/analytics';
 import { AI_DISCLAIMER_TEXT } from '../lib/aiDisclaimer';
 import { CreditCard, Zap, Download, Search, Gift, Package, TrendingUp, Clock, Check, Star, Info, Sparkles, History, BarChart3, XCircle, Copy, MessageCircle, Facebook, Twitter, Linkedin, Mail, Users, UserCheck } from 'lucide-react';
+import CreditAmount, { creditText } from './CreditAmount';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell } from 'recharts';
 
 // ─── Real data: everything on this page comes from the credits ledger ──────
@@ -20,8 +20,6 @@ import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContaine
 const bundles = [
   { credits: 50, price: 50, popular: false },
   { credits: 100, price: 100, popular: true },
-  // 200 = the Black Friday pack (BLACK_FRIDAY_PACK_CREDITS). It must exist in
-  // this grid or the advertised pack with 30 bonus credits cannot be bought.
   { credits: 200, price: 200, popular: false },
   { credits: 250, price: 250, popular: false },
   { credits: 500, price: 500, popular: false },
@@ -208,7 +206,7 @@ export default function EnhancedBilling() {
     setGifting(true);
     try {
       await giftCredits(giftEmail.trim(), giftAmount);
-      toast.success(`Gifted ${giftAmount} ⚡ to ${giftEmail}`, 'Gift Sent!');
+      toast.success(`Gifted ${creditText(giftAmount)} to ${giftEmail}`, 'Gift Sent!');
       setGiftEmail('');
       loadReport();
     } catch (e: any) {
@@ -261,7 +259,7 @@ export default function EnhancedBilling() {
   return (
     <div className="space-y-6 animate-fade-in">
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-        <h1 className="text-2xl font-bold text-white">Billing & ⚡ Credits</h1>
+        <h1 className="text-2xl font-bold text-white">Billing & Credits</h1>
         <div className="flex items-center gap-3">
           <div className="card-dark px-4 py-2 flex items-center gap-2">
             <Zap className="w-4 h-4 text-yellow-400" />
@@ -303,7 +301,7 @@ export default function EnhancedBilling() {
                       <p className="text-xs text-ink-400 mt-1">
                         Expires <span className="text-white font-semibold">{formatExact(trialExpiryIso!)}</span>
                         {' '}— <span className="text-purple-300 font-semibold">{trialDaysLeft} day{trialDaysLeft === 1 ? '' : 's'} left</span>.
-                        {' '}Upgrade before then and your projects, branding and {user?.credits ?? 0} ⚡ carry over.
+                        {' '}Upgrade before then and your projects, branding and <CreditAmount credits={user?.credits ?? 0} /> carry over.
                       </p>
                     ) : (
                       <p className="text-xs text-ink-400 mt-1">
@@ -350,7 +348,7 @@ export default function EnhancedBilling() {
                     const days = Math.ceil((new Date(e.expiresAt).getTime() - Date.now()) / 86400000);
                     return (
                       <div key={i} className="flex justify-between text-sm">
-                        <span className="text-white">{e.amount} ⚡ <span className="text-xs text-ink-500">({e.source})</span></span>
+                        <span className="text-white"><CreditAmount credits={e.amount} /> <span className="text-xs text-ink-500">({e.source})</span></span>
                         <span className={`text-xs ${days <= 7 ? 'text-red-400' : days <= 30 ? 'text-yellow-400' : 'text-ink-400'}`}>
                           {days > 0 ? `expires in ${days} day${days === 1 ? '' : 's'}` : 'expired'} · {formatDate(e.expiresAt)}
                         </span>
@@ -372,7 +370,7 @@ export default function EnhancedBilling() {
                   </h3>
                   <p className="text-xs text-ink-400 mt-1">
                     Share your link: they get <span className="text-purple-300 font-semibold">5 bonus credits</span> on signup,
-                    and you get <span className="text-purple-300 font-semibold">{SIGNUP_BONUS} ⚡</span> the moment they make their first purchase.
+                    and you get <span className="text-purple-300 font-semibold"><CreditAmount credits={SIGNUP_BONUS} /></span> the moment they make their first purchase.
                   </p>
                 </div>
                 <div className="flex items-center gap-2">
@@ -434,8 +432,7 @@ export default function EnhancedBilling() {
                   </div>
                   <div className="rounded-xl bg-white/5 border border-purple-500/30 p-3">
                     <p className="text-lg font-bold text-purple-300 flex items-center gap-1.5">
-                      <Zap className="w-4 h-4" />
-                      {refStatsLoading ? '…' : `${refStats!.pendingCredits} ⚡`}
+                      {refStatsLoading ? '…' : creditText(refStats!.pendingCredits)}
                     </p>
                     <p className="text-[11px] text-ink-400 mt-0.5">
                       Pending payout{refStats && refStats.pending > 0 ? ` — ${refStats.pending} friend${refStats.pending === 1 ? '' : 's'} yet to buy` : ''}
@@ -443,8 +440,7 @@ export default function EnhancedBilling() {
                   </div>
                   <div className="rounded-xl bg-white/5 border border-white/10 p-3">
                     <p className="text-lg font-bold text-emerald-400 flex items-center gap-1.5">
-                      <Zap className="w-4 h-4" />
-                      {refStatsLoading ? '…' : `${refStats!.earnedCredits} ⚡`}
+                      {refStatsLoading ? '…' : creditText(refStats!.earnedCredits)}
                     </p>
                     <p className="text-[11px] text-ink-400 mt-0.5">Earned from referrals</p>
                   </div>
@@ -579,7 +575,7 @@ export default function EnhancedBilling() {
             <div className="mt-4 p-3 bg-purple-950/30 border border-purple-500/20 rounded-lg">
               <p className="text-xs text-purple-300 flex items-center gap-2">
                 <Sparkles className="w-3 h-3" />
-                Each AI photo edit costs 2 ⚡.
+                Each AI photo edit costs <CreditAmount credits={2} />.
               </p>
             </div>
           </div>
@@ -701,10 +697,6 @@ export default function EnhancedBilling() {
                   <p className="text-sm text-ink-400">credits</p>
                   <div className="my-4">
                     <p className="text-2xl font-bold text-purple-400">{formatZar(b.price * CREDIT_PACK_RAND)}</p>
-                    {(() => {
-                      const bonus = blackFridayBonusCredits(b.credits, { nowMs: Date.now(), hasPurchased: !!user?.firstPurchaseAt });
-                      return bonus > 0 ? <p className="text-xs text-emerald-400 mt-1">+{bonus} bonus credits (Black Friday, first purchase)</p> : null;
-                    })()}
                   </div>
                   <button onClick={() => buyCredits(b.credits)} disabled={purchasing} className={`btn w-full ${b.popular ? 'btn-primary' : 'btn-secondary'}`}>
                     {purchasing ? 'Redirecting…' : 'Buy Now'}
@@ -731,7 +723,7 @@ export default function EnhancedBilling() {
                     <span className="text-[10px] font-semibold text-purple-300 border border-purple-500/40 rounded-full px-2 py-0.5 whitespace-nowrap">12 months</span>
                   </div>
                   <p className="text-2xl font-black text-white mt-2">{formatZar(b.zar)}<span className="text-sm text-ink-400 font-normal"> once</span></p>
-                  <p className="text-xs text-purple-400 mt-1">{b.credits.toLocaleString('en-ZA')} ⚡ ≈ {creditListZar(b.credits)}</p>
+                  <p className="text-xs text-purple-400 mt-1"><CreditAmount credits={b.credits} /> ≈ {creditListZar(b.credits)}</p>
                   <p className="text-[11px] text-ink-500 mt-1">R{bundleZarPerCredit(b).toFixed(2)} per credit</p>
                   <button
                     onClick={() => navigate(`/payment?bundle=${b.id}`)}
@@ -825,7 +817,7 @@ export default function EnhancedBilling() {
                 <input type="number" className="input" min={1} max={balance.personal} value={giftAmount} onChange={e => setGiftAmount(Number(e.target.value))} />
               </div>
               <button onClick={sendGift} disabled={gifting || balance.personal < 1} className="btn btn-primary w-full">
-                <Gift className="w-4 h-4" /> {gifting ? 'Sending…' : `Send Gift (${giftAmount} ⚡)`}
+                <Gift className="w-4 h-4" /> {gifting ? 'Sending…' : `Send Gift (${creditText(giftAmount)})`}
               </button>
             </div>
           </div>

@@ -241,7 +241,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     // metadata.credits (since 2026-10-21 packs charge credits × 1.50). The
     // `amount` fallback keeps pre-ratelimit references (R1/credit) exact.
     const creditsGranted =
-      (Number(result.data.metadata?.credits) || amount) + (Number(result.data.metadata?.bonus_credits) || 0);
+      (Number(result.data.metadata?.credits) || amount);
     const eventId = result.data.id != null ? `ps_${result.data.id}` : undefined;
     // 12-month bundle (lib/bundles.ts): the same grant path, but the ledger and
     // the invoice name the bundle so Billing, the invoice and the P&L can tell
@@ -281,10 +281,6 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       });
     }
 
-    // Black Friday bonus gate: remember the first personal credit purchase.
-    if (result.data.metadata?.type !== 'agency_pool_purchase') {
-      await updateUser(userId, { firstPurchaseAt: new Date().toISOString() });
-    }
 
     // Give 5, get 5: first purchase by a referred user pays their referrer +5.
     const { grantReferralPayout } = await import('../../lib/referral');

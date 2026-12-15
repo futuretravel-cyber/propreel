@@ -20,6 +20,7 @@ import { pollRenderJob, pollRerender, type RenderClip } from '../lib/renderPoll'
 import ClipReviewPanel from './ClipReviewPanel';
 import RenderProgressBar from './RenderProgressBar';
 import { Image, Share2, Play, Check, X, AlertTriangle, RefreshCw, Music, PiggyBank } from 'lucide-react';
+import CreditAmount from './CreditAmount';
 import { track } from '../lib/analytics';
 import { workerHeaders, jobHeaders } from '../lib/workerAuth';
 import { RENDER_ENDPOINT } from '../lib/renderEndpoint';
@@ -640,9 +641,9 @@ export function BudgetVideoTab() {
               >
                 <p className={`text-2xl font-bold ${configIndex === idx ? 'text-purple-300' : 'text-white'}`}>{config.resolution}</p>
                 <p className="text-xs text-ink-400 mt-1">{config.duration}s video from {config.images} photos — gentle cinematic motion, no voiceover</p>
-                <p className="text-sm font-semibold text-purple-400 mt-2">{config.credits} ⚡</p>
+                <p className="text-sm font-semibold text-purple-400 mt-2"><CreditAmount credits={config.credits} /></p>
                 {configIndex === idx && (user?.credits ?? 0) < config.credits && !((user?.agencyPoolCredits ?? 0) > 0) && (
-                  <p className="text-xs text-amber-400/90 mt-2">You have ⚡{user?.credits ?? 0} — <Link to="/dashboard/credits" className="underline hover:text-amber-300">top up</Link> before rendering.</p>
+                  <p className="text-xs text-amber-400/90 mt-2">You have <CreditAmount credits={user?.credits ?? 0} /> — <Link to="/dashboard/credits" className="underline hover:text-amber-300">top up</Link> before rendering.</p>
                 )}
               </button>
             ))}
@@ -924,7 +925,7 @@ export function BudgetVideoTab() {
           {generating ? (
             <><span aria-hidden="true" className="inline-block h-5 w-5 shrink-0 rounded-full border-2 border-sky-200/25 border-t-sky-200 shadow-[0_0_10px_rgba(125,211,252,0.5)] animate-spin" /> Generating Video...</>
           ) : (
-            <><Play className="w-5 h-5" /> Generate Video ({selectedConfig.credits} ⚡)</>
+            <><Play className="w-5 h-5" /> Generate Video (<CreditAmount credits={selectedConfig.credits} />)</>
           )}
         </button>
         )}
@@ -963,7 +964,7 @@ export function BudgetVideoTab() {
         )}
         {!generating && (user?.credits ?? 0) < selectedConfig.credits && !((user?.agencyPoolCredits ?? 0) > 0) && (
           <p className="text-xs text-amber-400/90 text-center">
-            You have {user?.credits ?? 0} ⚡ — this render costs {selectedConfig.credits} ⚡. <Link to="/dashboard/credits" className="underline hover:text-amber-300">Top up</Link> before generating.
+            You have <CreditAmount credits={user?.credits ?? 0} /> — this render costs <CreditAmount credits={selectedConfig.credits} />. <Link to="/dashboard/credits" className="underline hover:text-amber-300">Top up</Link> before generating.
           </p>
         )}
         {!generating && (
