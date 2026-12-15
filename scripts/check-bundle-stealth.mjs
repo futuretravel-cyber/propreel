@@ -70,6 +70,16 @@ const SUBSTRING_TOKENS = [
 const BOUNDARY_TOKENS = ['fal', 'aws', 'kling', 'grok', 'gemini', 'flux'];
 
 const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/**
+ * Vite adds a random 8-character content hash to every chunk and asset name
+ * (`CreditSystemDashboard-Ce4fAlTe.js`). The hash is noise, not a name — a
+ * random hash can spell a boundary token like "fal" and fail the build on a
+ * clean source tree (seen 2026-12-15). Mask the hash before matching, in the
+ * path and in the text (lazy-import URLs repeat the filename). The module
+ * name in front of the hash is still checked, so a bad name is still caught.
+ */
+const maskHashes = (s) => s.replace(/-[A-Za-z0-9_-]{8}(?=\.(?:js|mjs|css|map)\b)/g, '-<hash>');
 const charClass = (s) =>
   s.split('').map((c) => `[${c.toLowerCase()}${c.toUpperCase()}]`).join('');
 
@@ -112,13 +122,13 @@ for (const file of files) {
   // 0. The FILENAME itself is shipped (chunk names, asset URLs) — check it
   //    with the same vocabulary before reading a byte.
   for (const { token, re } of PATTERNS) {
-    if (re.test(rel)) {
+    if (re.test(maskHashes(rel))) {
       problems.push(`${rel}: filename contains "${token}" — rename the source module the chunk name derives from`);
     }
   }
 
   const text = readFileSync(file, 'utf8');
-  const lines = text.split('\n');
+  const lines = text.split('\n').map(maskHashes);
   for (const { token, re } of PATTERNS) {
     let hits = 0;
     for (let i = 0; i < lines.length; i++) {
