@@ -19,7 +19,7 @@
  */
 import { scanAll, updateItem, TABLES } from '../lib/db';
 import { BUNDLES } from '../lib/bundles';
-import { INTL_SITE_LAUNCH_MS, isSaAdmin } from '../lib/siteAccess';
+import { createdBeforeIntlLaunch, hasZarInvoice, isSaAdmin } from '../lib/siteAccess';
 
 const APPLY = process.argv.includes('--apply');
 
@@ -78,10 +78,10 @@ function classify(user: any, ctx: Context): { site: Site; reason: string } {
   }
 
   const invoices = Array.isArray(user.invoices) ? user.invoices : [];
-  if (invoices.some((inv: any) => typeof inv?.amountZar === 'number')) {
+  if (hasZarInvoice(user)) {
     return { site: 'ZA', reason: 'ZAR invoice on file' };
   }
-  if (invoices.some((inv: any) => typeof inv?.amountUsd === 'number')) {
+  if (invoices.some((inv: any) => typeof inv?.amountUsd === 'number' && Number.isFinite(inv.amountUsd))) {
     return { site: 'INTL', reason: 'USD invoice on file' };
   }
 
@@ -110,8 +110,7 @@ function classify(user: any, ctx: Context): { site: Site; reason: string } {
     if (site === 'ZA') return { site: 'ZA', reason: 'SA bundle/plan checkout path' };
   }
 
-  const created = Date.parse(String(user.createdAt || ''));
-  if (Number.isFinite(created) && created < INTL_SITE_LAUNCH_MS) {
+  if (createdBeforeIntlLaunch(user)) {
     return { site: 'ZA', reason: 'created before international site launch' };
   }
 
@@ -128,7 +127,7 @@ async function main() {
 
   const ctx: Context = { redirects: new Map(), txns: new Map(), visits: new Map() };
   for (const row of settings) {
-    if (row?.userId && typeof row.redirect === 'string') {
+    if (row?.userId && row.type === 'email_confirm' && typeof row.redirect === 'string') {
       ctx.redirects.set(row.userId, [...(ctx.redirects.get(row.userId) || []), row.redirect]);
     }
   }

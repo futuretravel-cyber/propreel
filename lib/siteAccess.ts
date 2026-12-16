@@ -24,6 +24,19 @@ export function isSaAdmin(user: any): boolean {
   return user.role === 'ADMIN' || SA_ADMIN_EMAILS.includes(email);
 }
 
+/** Positive SA payment evidence used by both the gate and the backfill. */
+export function hasZarInvoice(user: any): boolean {
+  return Array.isArray(user?.invoices) && user.invoices.some(
+    (inv: any) => typeof inv?.amountZar === 'number' && Number.isFinite(inv.amountZar)
+  );
+}
+
+/** Positive SA age evidence used by both the gate and the backfill. */
+export function createdBeforeIntlLaunch(user: any): boolean {
+  const created = Date.parse(String(user?.createdAt || ''));
+  return Number.isFinite(created) && created < INTL_SITE_LAUNCH_MS;
+}
+
 export function isSaAccountAllowed(user: any): boolean {
   if (!user) return false;
   if (isSaAdmin(user)) return true;
@@ -32,12 +45,7 @@ export function isSaAccountAllowed(user: any): boolean {
   if (user.signupSite === 'ZA') return true;
 
   // Legacy row without a marker: allow only clear SA evidence.
-  const hasZarInvoice = Array.isArray(user.invoices)
-    && user.invoices.some((inv: any) => typeof inv?.amountZar === 'number');
-  if (hasZarInvoice) return true;
-  const created = Date.parse(String(user.createdAt || ''));
-  if (Number.isFinite(created) && created < INTL_SITE_LAUNCH_MS) return true;
-  return false;
+  return hasZarInvoice(user) || createdBeforeIntlLaunch(user);
 }
 
 export const SA_ACCOUNT_DENIED_MESSAGE =

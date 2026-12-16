@@ -341,6 +341,34 @@ async function main() {
   r = await call('auth_login', { body: { email: 'sa@example.test', password: 'SaPass123!' } });
   check('SA login succeeds', r.status === 200 && r.body?.success === true && !!r.headers['set-cookie'], { status: r.status, body: r.body });
 
+  console.log('Legacy fallback checks');
+  const legacyCases: Array<{ name: string; user: any; allow: boolean }> = [
+    {
+      name: 'legacy pre-launch SA account',
+      user: { signupSite: undefined, phone: '+27 821234569', createdAt: '2026-12-01T00:00:00.000Z' },
+      allow: true,
+    },
+    {
+      name: 'legacy post-launch SA account with ZAR invoice',
+      user: { signupSite: undefined, phone: '+27 821234569', createdAt: new Date().toISOString(), invoices: [{ amountZar: 589 }] },
+      allow: true,
+    },
+    {
+      name: 'legacy post-launch account with no SA evidence',
+      user: { signupSite: undefined, phone: '+27 821234569', createdAt: new Date().toISOString() },
+      allow: false,
+    },
+    {
+      name: 'legacy account with non-SA phone',
+      user: { signupSite: undefined, phone: '+1 415 555 0100', createdAt: '2026-12-01T00:00:00.000Z' },
+      allow: false,
+    },
+  ];
+  const siteAccess = require(resolve('lib/siteAccess'));
+  for (const c of legacyCases) {
+    check(`${c.name} → ${c.allow ? 'allowed' : 'blocked'}`, siteAccess.isSaAccountAllowed(c.user) === c.allow);
+  }
+
   console.log(`\n${pass}/${pass + fail} checks passed`);
   if (fail > 0) process.exit(1);
 }
