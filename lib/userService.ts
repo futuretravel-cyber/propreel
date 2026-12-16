@@ -54,6 +54,8 @@ export interface User {
   agencyId: string | null;
   agencyName: string | null;
   avatarUrl: string | null;
+  phone?: string | null;
+  signupSite?: 'ZA' | 'INTL';
   emailVerified: boolean;
   lastLowCreditWarnedAt: string | null;
   createdAt: string;

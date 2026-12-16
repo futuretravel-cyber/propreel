@@ -4,6 +4,8 @@ import { useCredit, type AgentProfile } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { useConfirm } from '../context/ConfirmContext';
 import { uploadImagesForAI } from '../lib/propertyListing';
+import PhoneInput from './PhoneInput';
+import { normalizeSaPhone, saLocalDisplay } from '../lib/phone';
 
 /**
  * Agent Branding tab — mirrors base44's /brand-kits page.
@@ -93,7 +95,7 @@ function ProfileModal({
   const { user } = useCredit();
   const toast = useToast();
   const [tab, setTab] = useState<Tab>('details');
-  const [d, setD] = useState({ ...emptyDraft, ...(initial || {}) });
+  const [d, setD] = useState({ ...emptyDraft, ...(initial || {}), phone: saLocalDisplay(initial?.phone || '') });
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState<'photo' | 'logo' | null>(null);
   const set = (k: keyof typeof emptyDraft) => (e: any) => setD(prev => ({ ...prev, [k]: e.target.value }));
@@ -119,6 +121,13 @@ function ProfileModal({
       setTab('details');
       return;
     }
+    const rawPhone = d.phone.trim();
+    const saPhone = rawPhone ? normalizeSaPhone(rawPhone) : '';
+    if (rawPhone && !saPhone) {
+      toast.error('Enter a valid South African phone number (for example, 082 123 4567).', 'Phone number');
+      setTab('details');
+      return;
+    }
     setSaving(true);
     try {
       await onSave({
@@ -126,7 +135,7 @@ function ProfileModal({
         profileName: d.profileName.trim(),
         fullName: d.fullName.trim(),
         email: d.email.trim(),
-        phone: d.phone.trim(),
+        phone: saPhone || '',
         photoUrl: d.photoUrl || undefined,
         logoUrl: d.logoUrl || undefined,
         isDefault: d.isDefault,
@@ -191,7 +200,12 @@ function ProfileModal({
               </div>
               <div className="space-y-1">
                 <label className="label-light">Phone</label>
-                <input className="input-light" placeholder="+27 82 123 4567" value={d.phone} onChange={set('phone')} />
+                <PhoneInput
+                  light
+                  national={d.phone}
+                  onChange={phone => setD(prev => ({ ...prev, phone }))}
+                  placeholder="082 123 4567"
+                />
               </div>
 
               <div className="flex items-center justify-between bg-ink-50 rounded-xl px-4 py-3">

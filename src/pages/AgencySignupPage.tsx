@@ -3,6 +3,8 @@ import { useNavigate, Link } from 'react-router-dom';
 import { Building2, Users, Shield, Zap, ArrowRight, CheckCircle2 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
+import PhoneInput from '../components/PhoneInput';
+import { normalizeSaPhone } from '../lib/phone';
 
 const MAX_AGENTS = 10;
 
@@ -49,6 +51,12 @@ export default function AgencySignupPage() {
 
   const submit = async () => {
     if (!canSubmit || creating) return;
+    const rawPhone = form.contactPhone.trim();
+    const saPhone = rawPhone ? normalizeSaPhone(rawPhone) : '';
+    if (rawPhone && !saPhone) {
+      toast.error('Enter a valid South African phone number (for example, 082 123 4567).', 'Agency');
+      return;
+    }
     setCreating(true);
     try {
       const res = await fetch('/api/users?action=agency_create', {
@@ -62,7 +70,7 @@ export default function AgencySignupPage() {
             vatNumber: form.vatNumber.trim() || undefined,
             address: form.address.trim() || undefined,
             contactEmail: form.contactEmail.trim() || undefined,
-            contactPhone: form.contactPhone.trim() || undefined,
+            contactPhone: saPhone || undefined,
             website: form.website.trim() || undefined,
           },
           branding: {
@@ -152,7 +160,11 @@ export default function AgencySignupPage() {
               </div>
               <div>
                 <label className="label">Contact phone</label>
-                <input className="input" value={form.contactPhone} onChange={e => set('contactPhone', e.target.value)} placeholder="+27 82 123 4567" />
+                <PhoneInput
+                  national={form.contactPhone}
+                  onChange={phone => set('contactPhone', phone)}
+                  placeholder="082 123 4567"
+                />
               </div>
               <div className="md:col-span-2">
                 <label className="label">Website</label>

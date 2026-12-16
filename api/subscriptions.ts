@@ -17,10 +17,7 @@ import { requireOwner, requireAdminSession } from '../lib/auth';
  * Unified subscriptions endpoint (Hobby plan has a 12-function limit).
  * Routes on ?action= : cancel | admin_set_subscription
  * (GET ?action=pricing stays public and read-only).
- * Old-plan checkout, create and upgrade answer 410 PLANS_RETIRED.
- *
- * Response shapes are identical to the former /api/subscriptions/create
- * and /api/subscriptions/cancel endpoints.
+ * Retired old-plan actions answer 410 PLANS_RETIRED.
  */
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   const action = (req.query.action as string) || '';
@@ -48,11 +45,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   }
 
   try {
-    // ── PLANS ARE CLOSED (2026-12-14) ──────────────────────────────────
-    // New plan sales stopped: both sites now sell 12-month credit bundles
-    // (lib/bundles.ts). Existing subscribers keep renewing and can cancel;
-    // plan upgrades between closed plans are retired too. Legacy upgrade
-    // payments still in flight are applied by verify/webhook as before.
+    // Old plans are retired. Existing subscribers keep renewing and can cancel.
     if (action === 'checkout' || action === 'create' || action === 'upgrade') {
       return res.status(410).json({
         ok: false,

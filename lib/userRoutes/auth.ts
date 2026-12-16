@@ -19,6 +19,8 @@ import { recordCronRun } from '../../lib/cronRuns';
 import { rawS3Url, signS3Url, toEdgeUrl } from '../../lib/s3Urls';
 import { auditApiResponses, auditStoredRows, type MediaCheck } from '../../lib/mediaAudit';
 import { readCookie, siteOrigin, clientIp, tooMany } from './shared';
+import { normalizeSaPhone } from '../phone';
+import { isSaAccountAllowed, SA_ACCOUNT_DENIED_MESSAGE } from '../siteAccess';
 import { issueAltchaChallenge, verifyAltchaPayload } from '../altcha';
 
 /**
@@ -233,20 +235,39 @@ export async function updateUserFields(req: VercelRequest, res: VercelResponse) 
   // signature that no read path can renew (docs/uploads-origin-isolation.md §5).
   if (typeof clean.avatarUrl === 'string') clean.avatarUrl = rawS3Url(clean.avatarUrl);
 
+  // SA site: any stored phone must be a valid South African number.
+  if (typeof clean.phone === 'string') {
+    const raw = clean.phone.trim();
+    if (raw) {
+      const normalized = normalizeSaPhone(raw);
+      if (!normalized) {
+        return res.status(400).json({ ok: false, error: 'Enter a valid South African phone number (for example, 082 123 4567).', code: 'SA_PHONE_REQUIRED' });
+      }
+      clean.phone = normalized;
+    }
+  }
+
   // Agent branding profiles — server-side shape enforcement (cap, field
   // whitelisting, exactly one default) so the user row stays predictable.
   if ('agentProfiles' in clean) {
     const list = Array.isArray(clean.agentProfiles) ? clean.agentProfiles : [];
+    for (const p of list) {
+      const raw = String(p?.phone || '').trim();
+      if (raw && !normalizeSaPhone(raw)) {
+        return res.status(400).json({ ok: false, error: 'Enter a valid South African phone number for each agent profile (for example, 082 123 4567).', code: 'SA_PHONE_REQUIRED' });
+      }
+    }
     let seenDefault = false;
     clean.agentProfiles = list.slice(0, 12).map((p: any) => {
       const isDefault = !!p?.isDefault && !seenDefault;
       if (isDefault) seenDefault = true;
+      const rawPhone = String(p?.phone || '').trim();
       return {
         id: String(p?.id || `ap_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`),
         profileName: String(p?.profileName || '').slice(0, 120),
         fullName: String(p?.fullName || '').slice(0, 120),
         email: String(p?.email || '').slice(0, 200),
-        phone: String(p?.phone || '').slice(0, 40),
+        phone: rawPhone ? normalizeSaPhone(rawPhone)! : '',
         photoUrl: p?.photoUrl ? (rawS3Url(String(p.photoUrl).slice(0, 600)) as string) : undefined,
         logoUrl: p?.logoUrl ? (rawS3Url(String(p.logoUrl).slice(0, 600)) as string) : undefined,
         isDefault,
@@ -336,6 +357,7 @@ interface ProvisionInput {
   email: string;
   fullName: string;
   phone?: string | null;
+  signupSite?: 'ZA' | 'INTL';
   role?: string;
   agencyName?: string | null;
   planId?: string | null;
@@ -398,6 +420,8 @@ export async function provisionUser(input: ProvisionInput): Promise<{ user: any;
     notificationPreferences: { ...DEFAULT_NOTIFICATION_PREFERENCES },
     planId: input.planId || null,
     cycle: input.cycle || 'MONTHLY',
+    // Stamped only when a new row is created; existing accounts keep their site.
+    signupSite: input.signupSite || 'ZA',
   } as any);
 
   // Profile fields on an existing row are refreshed either way.
@@ -556,6 +580,11 @@ export async function authRoutes(req: VercelRequest, res: VercelResponse, action
       if (typeof password !== 'string' || password.length < 8) {
         return res.status(400).json({ error: 'Password must be at least 8 characters' });
       }
+      // SA signup requires a valid South African phone number.
+      const saPhone = normalizeSaPhone(phone);
+      if (!saPhone) {
+        return res.status(400).json({ ok: false, error: 'Enter a valid South African phone number (for example, 082 123 4567).', code: 'SA_PHONE_REQUIRED' });
+      }
 
       const normalized = String(email).toLowerCase();
       const existing = await getUserByEmail(normalized);
@@ -566,8 +595,8 @@ export async function authRoutes(req: VercelRequest, res: VercelResponse, action
       // ignored: no subscription prompts, no trial clock, no self-created
       // agency. The invite is accepted right here; the client-side
       // agency_accept_pending call stays as a no-op fallback (idempotent).
-      const pendingInvite = existing?.emailVerified ? null : await findPendingAgencyInvite(normalized);
-      if (existing?.emailVerified) {
+      const pendingInvite = (existing?.emailVerified || existing?.signupSite === 'INTL') ? null : await findPendingAgencyInvite(normalized);
+      if (existing?.emailVerified || existing?.signupSite === 'INTL') {
         // Anti-enumeration (L-2): the response is byte-identical to a fresh
         // signup, so probing the register endpoint can never reveal which
         // addresses are taken. The real signal — "you already have an
@@ -597,7 +626,8 @@ export async function authRoutes(req: VercelRequest, res: VercelResponse, action
       const { user } = await provisionUser({
         email: normalized,
         fullName,
-        phone,
+        phone: saPhone,
+        signupSite: 'ZA',
         agencyName: pendingInvite ? null : agencyName,
         planId: pendingInvite ? null : planId,
         cycle,
@@ -705,6 +735,9 @@ export async function authRoutes(req: VercelRequest, res: VercelResponse, action
       }
       const user = await getUser(row.userId);
       if (!user) return res.status(404).json({ error: 'User not found' });
+      if (!isSaAccountAllowed(user)) {
+        return res.status(403).json({ ok: false, error: SA_ACCOUNT_DENIED_MESSAGE, code: 'ACCOUNT_NOT_ALLOWED' });
+      }
       // Idempotent: scanners / repeat clicks may arrive after the first
       // confirmation — keep the emailed link working until its TTL.
       if (!user.emailVerified) {
@@ -726,7 +759,7 @@ export async function authRoutes(req: VercelRequest, res: VercelResponse, action
       const email = String(body.email || '').toLowerCase();
       if (!EMAIL_RE.test(email)) return res.status(400).json({ error: 'Enter a valid email address' });
       const user = await getUserByEmail(email);
-      if (user && !user.emailVerified) {
+      if (user && !user.emailVerified && isSaAccountAllowed(user)) {
         const last = (user as any).confirmEmailLastSentAt;
         if (last && Date.now() - new Date(last).getTime() < 30_000) {
           return res.status(200).json({ success: true, message: 'A confirmation email was just sent — give it a moment.' });
@@ -782,6 +815,10 @@ export async function authRoutes(req: VercelRequest, res: VercelResponse, action
           error: 'Confirm your email first — open the confirmation link we sent you.',
           code: 'EMAIL_NOT_CONFIRMED',
         });
+      }
+      // SA site isolation: international accounts cannot sign in here.
+      if (!isSaAccountAllowed(user)) {
+        return res.status(403).json({ ok: false, error: SA_ACCOUNT_DENIED_MESSAGE, code: 'ACCOUNT_NOT_ALLOWED' });
       }
 
       // Expired temporary account: sign-in is locked until they subscribe.
@@ -861,7 +898,14 @@ export async function authRoutes(req: VercelRequest, res: VercelResponse, action
         'Max-Age=600',
       ];
       if (String(req.headers['x-forwarded-proto'] || 'https') === 'https' || process.env.VERCEL) cookieAttrs.push('Secure');
-      res.setHeader('Set-Cookie', cookieAttrs.join('; '));
+      const oauthCookies = [cookieAttrs.join('; ')];
+      const saPhone = normalizeSaPhone(req.query.phone);
+      if (saPhone) {
+        const phoneAttrs = [`propreel_oauth_phone=${encodeURIComponent(saPhone)}`, 'Path=/', 'HttpOnly', 'SameSite=Lax', 'Max-Age=600'];
+        if (String(req.headers['x-forwarded-proto'] || 'https') === 'https' || process.env.VERCEL) phoneAttrs.push('Secure');
+        oauthCookies.push(phoneAttrs.join('; '));
+      }
+      res.setHeader('Set-Cookie', oauthCookies);
       const params = new URLSearchParams({
         client_id: clientId,
         redirect_uri: `${siteOrigin(req)}/api/users?action=auth_google_callback`,
@@ -901,10 +945,25 @@ export async function authRoutes(req: VercelRequest, res: VercelResponse, action
       // One-time use — clear it whether the rest of the flow succeeds or not.
       // (Re-set as an array when the session cookie is issued below so both land.)
       let clearOauthCookie: string;
+      let clearOauthPhoneCookie: string;
+      let oauthPhone: string | null = null;
       {
         const clearAttrs = ['propreel_oauth_state=', 'Path=/', 'HttpOnly', 'SameSite=Lax', 'Max-Age=0'];
-        if (String(req.headers['x-forwarded-proto'] || 'https') === 'https' || process.env.VERCEL) clearAttrs.push('Secure');
+        const phoneClearAttrs = ['propreel_oauth_phone=', 'Path=/', 'HttpOnly', 'SameSite=Lax', 'Max-Age=0'];
+        if (String(req.headers['x-forwarded-proto'] || 'https') === 'https' || process.env.VERCEL) {
+          clearAttrs.push('Secure');
+          phoneClearAttrs.push('Secure');
+        }
         clearOauthCookie = clearAttrs.join('; ');
+        clearOauthPhoneCookie = phoneClearAttrs.join('; ');
+        const rawPhoneCookie = readCookie(req, 'propreel_oauth_phone');
+        if (rawPhoneCookie) {
+          try {
+            oauthPhone = normalizeSaPhone(decodeURIComponent(rawPhoneCookie));
+          } catch {
+            oauthPhone = null;
+          }
+        }
         res.setHeader('Set-Cookie', clearOauthCookie);
       }
 
@@ -944,9 +1003,17 @@ export async function authRoutes(req: VercelRequest, res: VercelResponse, action
         //    these users are emailVerified — otherwise password login would be
         //    permanently blocked while Resend stays unverified (it isn't).
         const existing = await getUserByEmail(email);
+        if (existing && !isSaAccountAllowed(existing)) {
+          return res.status(403).send(googleConfigError('Use the South African site', SA_ACCOUNT_DENIED_MESSAGE));
+        }
+        if (!existing && !oauthPhone) {
+          return res.status(400).send(googleConfigError('South African phone number required', 'Enter a valid South African phone number on the signup page before you continue with Google.'));
+        }
         let user = existing || (await provisionUser({
           email,
           fullName: String(profile.name || email).slice(0, 120),
+          phone: oauthPhone,
+          signupSite: 'ZA',
           role: 'AGENT',
           emailVerified: true,
         })).user;
@@ -975,7 +1042,7 @@ export async function authRoutes(req: VercelRequest, res: VercelResponse, action
 
         // 4) First-party session + land on the requested destination
         const token = await createSession(user.id, clientMeta(req));
-        res.setHeader('Set-Cookie', [sessionCookie(token, req), clearOauthCookie]);
+        res.setHeader('Set-Cookie', [sessionCookie(token, req), clearOauthCookie, clearOauthPhoneCookie]);
         return res.redirect(302, dest);
       } catch (oauthErr: any) {
         console.error('Google OAuth error:', oauthErr);
@@ -1009,7 +1076,7 @@ export async function authRoutes(req: VercelRequest, res: VercelResponse, action
         if (!emRl.allowed) return tooMany(res, emRl);
       }
       const user = EMAIL_RE.test(email) ? await getUserByEmail(email) : null;
-      if (user) {
+      if (user && isSaAccountAllowed(user)) {
         const token = await issuePasswordResetToken(user);
         const tpl = resetPasswordTemplate(`${siteOrigin(req)}/reset-password?token=${token}`);
         const sent = await sendEmail({ to: user.email, subject: tpl.subject, html: tpl.html, text: tpl.text });
@@ -1027,6 +1094,10 @@ export async function authRoutes(req: VercelRequest, res: VercelResponse, action
       if (password.length < 8) return res.status(400).json({ error: 'Password must be at least 8 characters' });
       const row = await consumePasswordResetToken(token);
       if (!row) return res.status(410).json({ error: 'This reset link is invalid or has expired. Request a new one.' });
+      const resetTarget = await getUser(row.userId);
+      if (!resetTarget || !isSaAccountAllowed(resetTarget)) {
+        return res.status(403).json({ ok: false, error: SA_ACCOUNT_DENIED_MESSAGE, code: 'ACCOUNT_NOT_ALLOWED' });
+      }
       await updateUser(row.userId, { passwordHash: await hashPassword(password), passwordResetToken: null, twoFactorEnabled: false, twoFactorSecret: null, twoFactorOptIn: false, twoFactorPendingToken: null, passwordChangedAt: new Date().toISOString() } as any);
       await deleteSessionsForUser(row.userId);
       return res.status(200).json({ success: true });
@@ -1095,6 +1166,9 @@ export async function authRoutes(req: VercelRequest, res: VercelResponse, action
       const expires = pendingUser ? Date.parse(pendingUser.twoFactorPendingExpires || '') : NaN;
       if (!pendingUser || !token || pendingUser.twoFactorPendingToken !== token || Number.isNaN(expires) || expires < Date.now()) {
         return res.status(400).json({ error: 'This verification expired — sign in again' });
+      }
+      if (!isSaAccountAllowed(pendingUser)) {
+        return res.status(403).json({ ok: false, error: SA_ACCOUNT_DENIED_MESSAGE, code: 'ACCOUNT_NOT_ALLOWED' });
       }
       if (!verifyTotp(pendingUser.twoFactorSecret || '', body.code)) {
         return res.status(401).json({ error: 'Invalid code — check your authenticator app' });

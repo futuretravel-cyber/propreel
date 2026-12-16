@@ -13,6 +13,7 @@ import { deleteItem } from '../../lib/db-helpers';
 import { deleteSessionsForUser, requireOwner, requireAdminSession, isAdminEmail } from '../../lib/auth';
 import { sendEmail, agencyInviteTemplate } from '../../lib/email';
 import { rawS3Url, signS3Url, toEdgeUrl } from '../../lib/s3Urls';
+import { normalizeSaPhone } from '../phone';
 import { siteOrigin } from './shared';
 
 /**
@@ -80,6 +81,12 @@ export async function agencyRoutes(req: VercelRequest, res: VercelResponse, acti
     if (action === 'agency_create') {
       const { user_id, name, company, branding } = body;
       if (!user_id || !name) return res.status(400).json({ error: 'user_id and name are required' });
+      let companyInput = company;
+      if (companyInput && typeof companyInput === 'object' && companyInput.contactPhone) {
+        const normalized = normalizeSaPhone(companyInput.contactPhone);
+        if (!normalized) return res.status(400).json({ error: 'Enter a valid South African phone number (for example, 082 123 4567).', code: 'SA_PHONE_REQUIRED' });
+        companyInput = { ...companyInput, contactPhone: normalized };
+      }
       const owner = await getUser(user_id);
       if (!owner) return res.status(404).json({ error: 'User not found' });
       if (owner.agencyId) {
@@ -87,7 +94,7 @@ export async function agencyRoutes(req: VercelRequest, res: VercelResponse, acti
       }
       const agency = await createAgency(
         { id: owner.id, email: owner.email, fullName: owner.fullName, agencyName: owner.agencyName },
-        { name: String(name), company, branding: normalizeBranding(branding) }
+        { name: String(name), company: companyInput, branding: normalizeBranding(branding) }
       );
       return res.status(201).json({
         success: true,
@@ -329,7 +336,20 @@ export async function agencyRoutes(req: VercelRequest, res: VercelResponse, acti
       }
       const updates: any = {};
       if (name) updates.name = String(name).slice(0, 100);
-      if (company) updates.company = { ...agency.company, ...company };
+      if (company) {
+        let companyInput = company;
+        if (typeof companyInput === 'object' && 'contactPhone' in companyInput) {
+          const raw = String(companyInput.contactPhone || '').trim();
+          if (raw) {
+            const normalized = normalizeSaPhone(raw);
+            if (!normalized) return res.status(400).json({ error: 'Enter a valid South African phone number (for example, 082 123 4567).', code: 'SA_PHONE_REQUIRED' });
+            companyInput = { ...companyInput, contactPhone: normalized };
+          } else {
+            companyInput = { ...companyInput, contactPhone: '' };
+          }
+        }
+        updates.company = { ...agency.company, ...companyInput };
+      }
       if (branding) updates.branding = { ...agency.branding, ...normalizeBranding(branding) };
       if (webhook_url !== undefined) updates.webhookUrl = webhook_url ? String(webhook_url) : undefined;
       await updateAgency(owner.agencyId, updates);

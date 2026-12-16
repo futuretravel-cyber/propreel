@@ -4,7 +4,9 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { track } from '../lib/analytics';
 import { useCredit } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
-import { SIGNUP_BONUS, PHONE_COUNTRY_CODES, CREDIT_PACK_RAND } from '../lib/constants';
+import { SIGNUP_BONUS, CREDIT_PACK_RAND } from '../lib/constants';
+import PhoneInput from '../components/PhoneInput';
+import { normalizeSaPhone } from '../lib/phone';
 import { BUNDLES, getBundle } from '../../lib/bundles';
 import { formatZar } from '../lib/utils';
 import { Check, ArrowRight, ArrowLeft, Building2, User, Mail, RefreshCw, AlertTriangle } from 'lucide-react';
@@ -81,7 +83,6 @@ export default function SignupPage() {
   // Nothing here starts a new trial clock; the lib/trial.ts machinery still
   // runs for rows that already carry one.
   const [subscribeNow, setSubscribeNow] = useState(() => !!searchParams.get('bundle'));
-  const [dial, setDial] = useState('+27');
   const [formData, setFormData] = useState({
     fullName: '', email: inviteEmailParam, password: '', phone: '',
     agencyName: '', companyName: '', companyReg: '', companyVat: '', companyAddress: '',
@@ -159,16 +160,13 @@ export default function SignupPage() {
   // (agency-linked) dashboard.
   const subscribeSelected = !invited && subscribeNow;
   const postAuthUrl = subscribeSelected ? paymentUrl : '/dashboard';
-  // Combine the selected dial code with the number; if the user typed an
-  // international number (+…) themselves, strip that prefix so it isn't
-  // double-dialled.
-  const national = formData.phone.trim().replace(/^\+\d{1,4}\s*/, '');
-  const fullPhone = national ? `${dial} ${national}` : '';
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!formData.agreed) { setError('You must acknowledge the AI disclaimer'); return; }
     if (!altchaPayload) { setError('Please complete the verification check'); return; }
+    const fullPhone = normalizeSaPhone(formData.phone);
+    if (!fullPhone) { setError('Enter a valid South African phone number (for example, 082 123 4567).'); return; }
     setLoading(true);
     setError('');
     setExistingAccount(false);
@@ -419,27 +417,14 @@ export default function SignupPage() {
                 </div>
                 <div><label className="label">Password *</label><input type="password" className="input" value={formData.password} onChange={e => setFormData({...formData, password: e.target.value})} placeholder="Min. 8 characters" required minLength={8} /></div>
                 <div>
-                  <label className="label">Phone</label>
-                  <div className="flex gap-2">
-                    <select
-                      aria-label="Country dialing code"
-                      className="input w-32 shrink-0"
-                      value={dial}
-                      onChange={e => setDial(e.target.value)}
-                    >
-                      {PHONE_COUNTRY_CODES.map(c => (
-                        <option key={`${c.code}-${c.dial}`} value={c.dial}>{c.dial} {c.code}</option>
-                      ))}
-                    </select>
-                    <input
-                      className="input flex-1 min-w-0"
-                      value={formData.phone}
-                      onChange={e => setFormData({...formData, phone: e.target.value})}
-                      placeholder="82 123 4567"
-                      inputMode="tel"
-                    />
-                  </div>
-                  <p className="text-xs text-ink-500 mt-1">Optional — includes your international dialing code</p>
+                  <label className="label">Phone *</label>
+                  <PhoneInput
+                    national={formData.phone}
+                    onChange={phone => setFormData({ ...formData, phone })}
+                    placeholder="082 123 4567"
+                    required
+                  />
+                  <p className="text-xs text-ink-500 mt-1">South African number only — for example 082 123 4567</p>
                 </div>
               </div>
 
@@ -508,12 +493,14 @@ export default function SignupPage() {
                   <button
                     type="button"
                     onClick={() => {
+                      const saPhone = normalizeSaPhone(formData.phone);
+                      if (!saPhone) {
+                        setError('Enter a valid South African phone number before continuing with Google.');
+                        return;
+                      }
                       import('../lib/postAuth').then(({ setPostAuthRedirect }) => setPostAuthRedirect(postAuthUrl));
-                      // Carry plan, cycle and referral into the OAuth state. The
-                      // server keeps them on the landing URL and records the
-                      // referral, so the visitor comes back to this plan's
-                      // payment page instead of a free dashboard.
-                      const q = new URLSearchParams({ redirect: postAuthUrl });
+                      // Carry plan, cycle, referral and the SA phone into the OAuth flow.
+                      const q = new URLSearchParams({ redirect: postAuthUrl, phone: saPhone });
                       if (subscribeSelected) q.set('bundle', selectedBundle);
                       if (referralCode) q.set('ref', referralCode);
                       window.location.href = `/api/users?action=auth_google_start&${q.toString()}`;

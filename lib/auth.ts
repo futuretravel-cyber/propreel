@@ -16,6 +16,7 @@
 
 import crypto from 'crypto';
 import { getItem, putItem, deleteItem, updateItem, scanItems, queryIndex, TABLES } from './db';
+import { isSaAccountAllowed } from './siteAccess';
 import type { ApiErrorCode } from './apiError';
 import type { User } from './userService';
 
@@ -122,6 +123,8 @@ export async function getSessionUser(token: string | undefined | null): Promise<
     // it runs. Re-login (with reactivate) re-enters legitimately.
     const { isTrialLocked } = await import('./trial');
     if (isTrialLocked(user)) return null;
+    // SA site isolation: international accounts never resolve a SA session.
+    if (!isSaAccountAllowed(user)) return null;
     return user;
   } catch (e) {
     console.error('Session lookup failed:', e);

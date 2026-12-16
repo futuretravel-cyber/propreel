@@ -19,6 +19,8 @@ import { SearchButton } from './components/GlobalSearch';
 import { DEFAULT_VOICE_LANGUAGE, PLANS, SIGNUP_BONUS, RETENTION_NOTICE, RETENTION_NOTICE_LONG, RETENTION_DAYS, SOCIAL_LINKS } from './lib/constants';
 import { BUNDLES } from '../lib/bundles';
 import { CREDIT_EXPIRY_RULE, CREDIT_ROLLOVER_RULE } from '../lib/creditPolicy';
+import PhoneInput from './components/PhoneInput';
+import { normalizeSaPhone, saLocalDisplay } from './lib/phone';
 import { AI_DISCLAIMER_TEXT } from './lib/aiDisclaimer';
 import { useStudioDraft, studioDraftKey } from './lib/studioDrafts';
 import { formatZar, formatDate, zarComma, zarCommaCompact } from './lib/utils';
@@ -1944,7 +1946,7 @@ function SettingsProfileForm() {
     setForm({
       fullName: user.fullName || '',
       agencyName: user.agencyName || '',
-      phone: (user as any).phone || '',
+      phone: saLocalDisplay((user as any).phone || ''),
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user?.id]);
@@ -1952,6 +1954,12 @@ function SettingsProfileForm() {
   const save = async () => {
     if (!user || saving) return;
     if (!form.fullName.trim()) { toast.error('Your name cannot be empty', 'Profile'); return; }
+    const rawPhone = form.phone.trim();
+    const savedPhone = rawPhone ? normalizeSaPhone(rawPhone) : '';
+    if (rawPhone && !savedPhone) {
+      toast.error('Enter a valid South African phone number (for example, 082 123 4567).', 'Profile');
+      return;
+    }
     setSaving(true);
     try {
       const res = await fetch('/api/users?action=update', {
@@ -1962,7 +1970,7 @@ function SettingsProfileForm() {
           updates: {
             fullName: form.fullName.trim(),
             agencyName: form.agencyName.trim(),
-            phone: form.phone.trim(),
+            phone: savedPhone || '',
           },
         }),
       });
@@ -2011,14 +2019,13 @@ function SettingsProfileForm() {
           </div>
           <div>
             <label className="label" htmlFor="settings-phone">Phone</label>
-            <input
+            <PhoneInput
               id="settings-phone"
-              className="input"
-              value={form.phone}
-              onChange={e => setForm(f => ({ ...f, phone: e.target.value }))}
-              placeholder="+27 82 000 0000"
-              autoComplete="tel"
+              national={form.phone}
+              onChange={phone => setForm(f => ({ ...f, phone }))}
+              placeholder="082 000 0000"
             />
+            <p className="text-xs text-ink-500 mt-1">South African numbers only</p>
           </div>
         </div>
         <button onClick={save} disabled={saving} className="btn btn-primary mt-6">
@@ -2488,21 +2495,14 @@ function VisitTracker() {
 function ScrollToTop() {
   const { pathname, hash } = useLocation();
   useEffect(() => {
-    // The stylesheet enables smooth scrolling. Reset instantly so the jump
-    // finishes before the new route replaces the old page.
-    const root = document.documentElement;
-    const previous = root.style.scrollBehavior;
-    root.style.scrollBehavior = 'auto';
     if (hash) {
       const target = document.getElementById(decodeURIComponent(hash.slice(1)));
       if (target) {
-        target.scrollIntoView();
-        root.style.scrollBehavior = previous;
+        target.scrollIntoView({ behavior: 'instant' });
         return;
       }
     }
-    window.scrollTo(0, 0);
-    root.style.scrollBehavior = previous;
+    window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
   }, [pathname, hash]);
   return null;
 }
