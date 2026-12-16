@@ -92,6 +92,7 @@ async function nonAdminIdentity(): Promise<{ cookie?: string; email?: string; pa
     email: `propreel.smoke.nonadmin.${Date.now()}@example.com`,
     fullName: 'Smoke Non-Admin',
     role: 'AGENT',
+    signupSite: 'ZA',
     credits: 0,
     creditExpiries: [],
     subscription: null,

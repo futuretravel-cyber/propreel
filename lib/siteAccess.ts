@@ -3,21 +3,41 @@
  *
  * The SA and international sites share one users table. New accounts carry
  * signupSite: 'ZA' or 'INTL'. International accounts must never open a session
- * on the SA site. Legacy rows without a marker are allowed only when their
- * phone is a valid SA number (or they have no phone on file yet), while known
- * platform admins keep access.
+ * on the SA site. Known platform admins always keep access.
+ *
+ * Legacy rows created before signupSite existed are allowed on SA only with
+ * positive evidence that they belong to the SA site. A South African phone is
+ * not enough: old international accounts could carry one. Rows with no site
+ * marker after the international launch are blocked until the backfill script
+ * (scripts/backfill-signup-site.ts) stamps them.
  */
 import { isValidSaPhone } from './phone';
 
-const SA_ADMIN_EMAILS = ['futuretravel@gmail.com', 'ulric@propreel.co.za'];
+export const SA_ADMIN_EMAILS = ['futuretravel@gmail.com', 'ulric@propreel.co.za'];
+
+/** First commit of the international site (2026-12-11 22:38:08 +0200). */
+export const INTL_SITE_LAUNCH_MS = Date.parse('2026-12-11T20:38:08.000Z');
+
+export function isSaAdmin(user: any): boolean {
+  if (!user) return false;
+  const email = String(user.email || '').toLowerCase();
+  return user.role === 'ADMIN' || SA_ADMIN_EMAILS.includes(email);
+}
 
 export function isSaAccountAllowed(user: any): boolean {
   if (!user) return false;
-  const email = String(user.email || '').toLowerCase();
-  if (user.role === 'ADMIN' || SA_ADMIN_EMAILS.includes(email)) return true;
+  if (isSaAdmin(user)) return true;
   if (user.signupSite === 'INTL') return false;
   if (user.phone && !isValidSaPhone(user.phone)) return false;
-  return true;
+  if (user.signupSite === 'ZA') return true;
+
+  // Legacy row without a marker: allow only clear SA evidence.
+  const hasZarInvoice = Array.isArray(user.invoices)
+    && user.invoices.some((inv: any) => typeof inv?.amountZar === 'number');
+  if (hasZarInvoice) return true;
+  const created = Date.parse(String(user.createdAt || ''));
+  if (Number.isFinite(created) && created < INTL_SITE_LAUNCH_MS) return true;
+  return false;
 }
 
 export const SA_ACCOUNT_DENIED_MESSAGE =

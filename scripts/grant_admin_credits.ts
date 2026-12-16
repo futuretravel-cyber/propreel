@@ -24,6 +24,7 @@ async function main() {
         email,
         fullName: 'Ulric (PropReel Admin)',
         role: 'ADMIN',
+        signupSite: 'ZA',
         credits: 0,
         creditExpiries: [],
         subscription: null,

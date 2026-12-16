@@ -97,11 +97,11 @@ async function main() {
   const userId = `usr_autotest_recipient_${STAMP}`;
   await putItem(TABLES.USERS, {
     id: adminId, email: ADMIN_EMAIL, fullName: 'Auto Test Admin',
-    role: 'ADMIN', credits: 0, createdAt: new Date().toISOString(),
+    role: 'ADMIN', signupSite: 'ZA', credits: 0, createdAt: new Date().toISOString(),
   } as any);
   await putItem(TABLES.USERS, {
     id: userId, email: USER_EMAIL, fullName: 'Auto Test Recipient',
-    role: 'AGENT', credits: 0, createdAt: new Date().toISOString(),
+    role: 'AGENT', signupSite: 'ZA', credits: 0, createdAt: new Date().toISOString(),
   } as any);
 
   const adminToken = await createSession(adminId);
