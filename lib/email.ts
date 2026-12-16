@@ -197,7 +197,7 @@ export function accountExistsTemplate(loginUrl: string, resetUrl: string): { sub
 /**
  * Daily trial reminder — sent by the 9am cron while a temporary account's
  * 7-day clock is still ticking. Copy nudges the one conversion action:
- * subscribe before the deadline or the account is deleted.
+ * buy a bundle before the deadline or the account is deleted.
  */
 export function trialReminderTemplate(
   name: string,
@@ -228,7 +228,7 @@ export function trialReminderTemplate(
 /**
  * One-shot email when the nightly sweep soft-deletes an unconverted trial
  * (day 7). Tells them the account is locked, data is kept for 30 days, and
- * how to reactivate by subscribing.
+ * how to restore it by buying a bundle.
  */
 export function trialEndedTemplate(
   name: string,

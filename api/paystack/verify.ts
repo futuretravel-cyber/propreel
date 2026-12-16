@@ -108,6 +108,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           success: true,
           already_processed: true,
           plan_upgrade: true,
+          amount_zar: amount,
           reference,
           subscription: user?.subscription,
           new_balance: user?.credits,
@@ -144,6 +145,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       return res.status(200).json({
         success: true,
         plan_upgrade: true,
+        amount_zar: amount,
         reference,
         subscription: user?.subscription,
         new_balance: user?.credits,

@@ -11,7 +11,7 @@ import { formatZar } from '../lib/utils';
 import { useActivity } from '../lib/useActivity';
 import { PLANS, CREDIT_PACK_RAND } from '../lib/constants';
 import { BUNDLES } from '../../lib/bundles';
-import { CREDIT_EXPIRY_RULE, CREDIT_ROLLOVER_RULE, CREDIT_CANCEL_RULE, CREDIT_SPEND_RULE } from '../../lib/creditPolicy';
+import { CREDIT_EXPIRY_RULE, CREDIT_ROLLOVER_RULE, CREDIT_SPEND_RULE } from '../../lib/creditPolicy';
 import { Zap, AlertTriangle, TrendingUp, CreditCard, Gift, Clock, Check, X, Shield, Plus, RefreshCw } from 'lucide-react';
 import CreditAmount from './CreditAmount';
 
@@ -435,7 +435,7 @@ export default function CreditSystemDashboard() {
             <CreditCard className="w-5 h-5 text-blue-400 flex-shrink-0 mt-0.5" />
             <div>
               <p className="text-sm text-white font-medium">Refunds</p>
-              <p className="text-xs text-ink-400">{CREDIT_SPEND_RULE} {CREDIT_CANCEL_RULE}</p>
+              <p className="text-xs text-ink-400">{CREDIT_SPEND_RULE}</p>
             </div>
           </div>
         </div>

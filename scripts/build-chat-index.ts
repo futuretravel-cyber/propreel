@@ -39,7 +39,6 @@ import {
 import {
   CREDIT_EXPIRY_RULE,
   CREDIT_ROLLOVER_RULE,
-  CREDIT_CANCEL_RULE,
   CREDIT_SPEND_RULE,
 } from '../lib/creditPolicy';
 
@@ -206,16 +205,16 @@ chunks.push({
         (b) => `${b.name} is R${b.zar} for ${b.credits} credits (R${(b.zar / b.credits).toFixed(3)} per credit)`
       ).join('; ')}. ${CREDIT_ROLLOVER_RULE} ` +
       `The old monthly and annual subscription plans are closed to new customers. Existing subscribers on an old plan keep renewing it until they cancel. ` +
-      `New accounts do not get a timed free trial: they are permanent free accounts with ${SIGNUP_BONUS} free credits and no expiry, created since 21 October 2026. Accounts opened before then with the old ${trialDays}-day trial keep that clock — ${trialDays} days after signup without a subscription, signing in shows a trial-ended notice and rendering stays locked until they subscribe, although projects, branding and credits are kept for 30 days.`
+      `New accounts do not get a timed free trial: they are permanent free accounts with ${SIGNUP_BONUS} free credits and no expiry, created since 21 October 2026. Accounts opened before then with the old ${trialDays}-day trial keep that clock — ${trialDays} days after signup without a subscription, signing in shows a trial-ended notice and rendering stays locked until they buy a bundle, although projects, branding and credits are kept for 30 days.`
   ),
 });
 
 chunks.push({
   source: 'Credits · Rules',
   href: '/faq',
-  title: 'How credits expire, roll over, and what cancellation does',
+  title: 'How credits expire, roll over, and what happens when a render fails',
   text: clean(
-    `Credit rules. ${CREDIT_EXPIRY_RULE} ${CREDIT_ROLLOVER_RULE} ${CREDIT_CANCEL_RULE} ${CREDIT_SPEND_RULE}`
+    `Credit rules. ${CREDIT_EXPIRY_RULE} ${CREDIT_ROLLOVER_RULE} ${CREDIT_SPEND_RULE}`
   ),
 });
 

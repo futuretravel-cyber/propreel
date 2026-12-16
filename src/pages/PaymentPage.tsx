@@ -5,7 +5,7 @@ import { useToast } from '../context/ToastContext';
 import { formatZar } from '../lib/utils';
 import { PLANS, CREDIT_PACK_RAND } from '../lib/constants';
 import { getBundle, BUNDLE_MONTHS } from '../../lib/bundles';
-import { CREDIT_EXPIRY_RULE, CREDIT_SPEND_RULE, CREDIT_CANCEL_RULE } from '../../lib/creditPolicy';
+import { CREDIT_EXPIRY_RULE, CREDIT_SPEND_RULE } from '../../lib/creditPolicy';
 import { BackendAPI } from '../lib/backendAPI';
 import { CreditCard, Check, Shield, Lock, Loader2, LogIn } from 'lucide-react';
 
@@ -19,8 +19,6 @@ export default function PaymentPage() {
   const [success, setSuccess] = useState(false);
 
   const planId = searchParams.get('plan') || 'PROFESSIONAL';
-  const cycle = searchParams.get('cycle') || 'MONTHLY';
-  const priceParam = Number(searchParams.get('price')) || 0;
   const isTopup = searchParams.get('topup') === 'true';
   const topupAmount = Number(searchParams.get('amount')) || 0;
   // 12-month bundle (lib/bundles.ts): the server owns the price and the credit
@@ -37,21 +35,22 @@ export default function PaymentPage() {
   const [verifyError, setVerifyError] = useState<string | null>(null);
   const [creditsAdded, setCreditsAdded] = useState<number | null>(null);
   const [newBalance, setNewBalance] = useState<number | null>(null);
+  // Server-confirmed charge from the verify response (used for the old-plan
+  // upgrade return link, which carries no price in the URL).
+  const [amountPaidZar, setAmountPaidZar] = useState<number | null>(null);
   const verifiedRef = useRef(false);
 
   const plan = PLANS.find(p => p.id === planId);
   const planName = plan?.name ?? 'PropReel';
   // Everything money-shaped on this page uses chargeZar: top-ups are priced
-  // in CREDITS (?amount=) and converted at the same rate the server charges,
-  // while annual plans pass the per-month equivalent in ?price= and are
-  // billed for the full year (annualZar × 12, matching Paystack's plan).
-  // Printing `amount` for a top-up showed credits as rand (100 ⚡ →
-  // "R100" instead of R150) on the receipt.
+  // in CREDITS (?amount=) and converted at the same rate the server charges.
+  // Plan pages are retired, so the URL never sets a price — an upgrade's
+  // success screen uses the charge returned by the server instead.
   const chargeZar = bundle
     ? bundle.zar
     : isTopup
       ? Math.round(topupAmount * CREDIT_PACK_RAND)
-      : (cycle === 'ANNUAL' ? priceParam * 12 : priceParam);
+      : 0;
   const loginPath = `/login?next=${encodeURIComponent(location.pathname + location.search)}`;
 
   const runVerify = async (reference: string) => {
@@ -67,6 +66,7 @@ export default function PaymentPage() {
       if (!res.ok || !data.success) throw new Error(data.error || 'Payment not verified');
       setCreditsAdded(typeof data.credits_added === 'number' ? data.credits_added : 0);
       if (typeof data.new_balance === 'number') setNewBalance(data.new_balance);
+      if (typeof data.amount_zar === 'number') setAmountPaidZar(data.amount_zar);
       setSuccess(true);
       await refresh();
     } catch (err: any) {
@@ -84,11 +84,9 @@ export default function PaymentPage() {
   }, [callbackRef]);
 
   // Real payment flow:
-  //  - Credit top-ups → Paystack hosted checkout (initialize → redirect).
-  //    Credits are credited server-side by /api/paystack/verify + webhook
-  //    after the customer pays.
-  //  - Plan subscriptions → /api/subscriptions?action=create (creates the
-  //    subscription, Paystack customer/plan, and allocates plan credits).
+  //  - Bundles and credit top-ups → Paystack hosted checkout (initialize →
+  //    redirect). Credits are credited server-side by /api/paystack/verify
+  //    + webhook after the customer pays.
   const handlePaystack = async () => {
     setProcessing(true);
     try {
@@ -112,10 +110,8 @@ export default function PaymentPage() {
         return; // page navigates away
       }
 
-      // No bundle and no top-up: this is an old plan link. Plans are closed
-      // (2026-12-14) and the server refuses them with 410 PLANS_RETIRED, so
-      // send the visitor to the bundle page instead of a dead checkout.
-      navigate('/pricing');
+      // The checkout form only renders for a bundle or a top-up.
+      return;
     } catch (err: any) {
       toast.error(err.message || 'Payment failed');
       setProcessing(false);
@@ -124,6 +120,7 @@ export default function PaymentPage() {
 
   if (success) {
     const balance = newBalance ?? user?.credits ?? 0;
+    const paidZar = isBundle || isTopup ? (amountPaidZar ?? chargeZar) : amountPaidZar;
     return (
       <div className="min-h-screen bg-ink-950 flex items-center justify-center p-4">
         <div className="card-dark p-8 max-w-md text-center animate-scale-in">
@@ -145,7 +142,7 @@ export default function PaymentPage() {
           </p>
           <div className="bg-ink-800/50 rounded-xl p-4 mb-6">
             <p className="text-sm text-ink-400">Amount paid</p>
-            <p className="text-2xl font-bold text-white">{formatZar(chargeZar)}</p>
+            <p className="text-2xl font-bold text-white">{paidZar != null ? formatZar(paidZar) : '—'}</p>
             {isBundle && (
               <p className="text-xs text-ink-500 mt-1">{bundle!.credits.toLocaleString('en-ZA')} credits · valid for {BUNDLE_MONTHS} months</p>
             )}
@@ -310,7 +307,7 @@ export default function PaymentPage() {
           <div className="mt-6 p-3 bg-ink-800/30 rounded-lg">
             <p className="text-xs text-ink-400 text-center">
               <strong className="text-ink-300">Credit policy:</strong> {CREDIT_EXPIRY_RULE}{' '}
-              {CREDIT_SPEND_RULE} {CREDIT_CANCEL_RULE}
+              {CREDIT_SPEND_RULE}
             </p>
           </div>
         </div>

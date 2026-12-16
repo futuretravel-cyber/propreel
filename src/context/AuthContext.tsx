@@ -147,7 +147,6 @@ interface CreditContextType {
   purchaseCredits: (amount: number) => Promise<{ authorizationUrl: string; reference: string }>;
   setAutoTopup: (config: AutoTopup) => void;
   giftCredits: (toEmail: string, amount: number) => Promise<void>;
-  upgradePlan: (planId: PlanId, cycle: BillingCycle) => Promise<{ authorizationUrl?: string; chargedZar?: number; requiresCheckout?: boolean }>;
   downgradePlan: (planId: PlanId) => void;
   acknowledgeLowCredit: () => void;
   deductCredits: (amount: number, reason: string, metadata?: any, pool?: 'personal' | 'agency') => Promise<boolean>;
@@ -382,32 +381,6 @@ export function CreditProvider({ children }: { children: ReactNode }) {
     await refresh();
   }, [user, refresh]);
 
-  const upgradePlan = useCallback(async (planId: PlanId, cycle: BillingCycle) => {
-    if (!user) throw new Error('Not logged in');
-
-    // Active subscription → prorated immediate upgrade (charges the plan
-    // difference via saved card, credits unused allowance back).
-    if (user.subscription?.status === 'ACTIVE') {
-      const response = await fetch(`${import.meta.env.VITE_API_URL || ''}/api/subscriptions?action=upgrade`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ user_id: user.id, plan_id: planId, cycle }),
-      });
-      const data = await response.json().catch(() => ({} as any));
-      if (!response.ok) throw new Error(data.error || 'Upgrade failed');
-      if (data.requires_checkout && data.authorization_url) {
-        return { authorizationUrl: data.authorization_url as string, requiresCheckout: true };
-      }
-      await refresh();
-      return { chargedZar: data.charged_zar as number | undefined };
-    }
-
-    // Plans are closed to new customers (2026-12-14). Only an existing
-    // subscriber can change plan (the prorated upgrade above); everyone else
-    // buys a 12-month credit bundle instead.
-    throw new Error('Plans are no longer for sale — buy a 12-month credit bundle instead.');
-  }, [user, refresh]);
-
   const downgradePlan = useCallback((planId: PlanId) => {
     setUser(prev => prev?.subscription ? {
       ...prev,
@@ -478,7 +451,7 @@ export function CreditProvider({ children }: { children: ReactNode }) {
       user, balance, loading: isInitialLoad, isAdmin, isAgencyOwner, lowCreditWarning,
       login, loginWithTwoFactor, register, logout, refresh, acceptPendingAgencyInvite,
       purchaseCredits, setAutoTopup, giftCredits,
-      upgradePlan, downgradePlan, acknowledgeLowCredit,
+      downgradePlan, acknowledgeLowCredit,
       deductCredits, refundCredits,
     }}>
       {children}

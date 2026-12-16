@@ -245,7 +245,7 @@ export async function sendTrialReminders(): Promise<TrialReminderResult> {
         u.fullName || '',
         daysLeft,
         u.trialExpiresAt!,
-        `${SITE_BASE}/dashboard/billing`
+        `${SITE_BASE}/pricing`
       );
       const sent = await sendEmail({ to: u.email, subject: tpl.subject, html: tpl.html, text: tpl.text });
       if (sent.ok) {

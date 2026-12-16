@@ -150,9 +150,6 @@ All of these are single serverless functions with an `action` query parameter.
 - `GET /api/credits?action=report` - Get credit usage report
 
 ### Subscriptions
-- `POST /api/subscriptions?action=create` - Create subscription
-- `POST /api/subscriptions?action=checkout` - Start a Paystack checkout
-- `POST /api/subscriptions?action=upgrade` - Prorated plan upgrade
 - `POST /api/subscriptions?action=cancel` - Cancel subscription
 - `GET /api/subscriptions?action=pricing` - Current plan pricing
 
