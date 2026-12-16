@@ -1205,7 +1205,7 @@ function LoginPage() {
   // so signing in doesn't become a dead end when the email never arrived.
   const [unconfirmed, setUnconfirmed] = useState(false);
   const [resendingConfirm, setResendingConfirm] = useState(false);
-  // Trial (temporary account) expired: show the "keep browsing / subscribe"
+  // Trial (temporary account) expired: show the "keep browsing / buy a bundle"
   // notice instead of a raw 403, and let a re-login reactivate the account.
   const [trialExpired, setTrialExpired] = useState(false);
   const [trialReactivate, setTrialReactivate] = useState(false);
@@ -1265,8 +1265,8 @@ function LoginPage() {
       toast.success(reactivate ? 'Welcome back — your trial account is active again.' : 'Welcome back!');
     } catch (err: any) {
       if (err.code === 'TRIAL_EXPIRED') {
-        // Temporary account hit day 7 without a subscription — the notice
-        // below offers "keep browsing" (reactivate) or a plan upgrade.
+        // Temporary account hit day 7 without buying a bundle — the notice
+        // below offers "keep browsing" (reactivate) or the pricing page.
         setTrialExpired(true);
         setTrialReactivate(false);
       } else {
@@ -1846,7 +1846,7 @@ function DashboardLayout({ children }: { children: React.ReactNode }) {
                   <p className="text-xs text-ink-400">
                     {trialEndedNotice
                       ? 'Your projects and branding are kept — choose a bundle any time to pick up where you left off.'
-                      : 'Your projects, branding and remaining credits carry over when you upgrade.'}
+                      : 'Your projects, branding and remaining credits carry over when you buy a bundle.'}
                   </p>
                 </div>
               </div>
@@ -2483,6 +2483,23 @@ function VisitTracker() {
   return null;
 }
 
+// Start every new page at the top (or at its hash target). Without this a link
+// at the bottom of a page opens the next page at the old scroll offset.
+function ScrollToTop() {
+  const { pathname, hash } = useLocation();
+  useEffect(() => {
+    if (hash) {
+      const target = document.getElementById(decodeURIComponent(hash.slice(1)));
+      if (target) {
+        target.scrollIntoView();
+        return;
+      }
+    }
+    window.scrollTo(0, 0);
+  }, [pathname, hash]);
+  return null;
+}
+
 function OnboardingAndHelp() {
   const { user, loading } = useAuth();
   const location = useLocation();
@@ -2646,6 +2663,7 @@ export default function App() {
             <OfflineBanner />
             <AIDisclaimerGate />
             <CookieConsent />
+            <ScrollToTop />
             <VisitTracker />
             <SupportAssistant />
           </CreditProvider>
