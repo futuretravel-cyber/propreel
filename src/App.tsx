@@ -2488,14 +2488,21 @@ function VisitTracker() {
 function ScrollToTop() {
   const { pathname, hash } = useLocation();
   useEffect(() => {
+    // The stylesheet enables smooth scrolling. Reset instantly so the jump
+    // finishes before the new route replaces the old page.
+    const root = document.documentElement;
+    const previous = root.style.scrollBehavior;
+    root.style.scrollBehavior = 'auto';
     if (hash) {
       const target = document.getElementById(decodeURIComponent(hash.slice(1)));
       if (target) {
         target.scrollIntoView();
+        root.style.scrollBehavior = previous;
         return;
       }
     }
     window.scrollTo(0, 0);
+    root.style.scrollBehavior = previous;
   }, [pathname, hash]);
   return null;
 }
