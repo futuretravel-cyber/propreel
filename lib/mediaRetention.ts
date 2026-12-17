@@ -21,7 +21,7 @@
  * A brand image uploaded BEFORE that key space existed still sits in
  * uploads/; it is spared while a user or agency row still points at it.
  */
-import { scanItems, TABLES } from './db';
+import { scanAll, TABLES } from './db';
 import { parseObjectUrl } from './s3Urls';
 
 const OUTPUT_BUCKET = process.env.AWS_S3_OUTPUT_BUCKET || 'propreel-video-outputs-sa';
@@ -69,14 +69,18 @@ async function referencedBrandingKeys(): Promise<Set<string> | null> {
     if (obj && obj.bucket === RAW_BUCKET) keys.add(obj.key);
   };
   try {
-    const users = await scanItems<any>(TABLES.USERS, { limit: 1000 });
+    // Read every page: a 1 MB scan page can miss the row that points at an
+    // older uploads/ logo, and one missed row means a deleted logo. Any scan
+    // error throws into catch and returns null, so the raw purge is skipped
+    // (fail closed). New logos live under branding/ and are never candidates.
+    const users = await scanAll<any>(TABLES.USERS);
     for (const u of users) {
       for (const p of Array.isArray(u?.agentProfiles) ? u.agentProfiles : []) {
         add(p?.photoUrl);
         add(p?.logoUrl);
       }
     }
-    const agencies = await scanItems<any>(TABLES.AGENCIES, { limit: 1000 });
+    const agencies = await scanAll<any>(TABLES.AGENCIES);
     for (const a of agencies) {
       add(a?.branding?.logoUrl);
       add(a?.branding?.reportLogoUrl);

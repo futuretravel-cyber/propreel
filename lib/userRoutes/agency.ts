@@ -13,6 +13,7 @@ import { deleteItem } from '../../lib/db-helpers';
 import { deleteSessionsForUser, requireOwner, requireAdminSession, isAdminEmail } from '../../lib/auth';
 import { sendEmail, agencyInviteTemplate } from '../../lib/email';
 import { rawS3Url, signS3Url, toEdgeUrl } from '../../lib/s3Urls';
+import { userHasAgencyBundle } from '../bundles';
 import { normalizeSaPhone } from '../phone';
 import { siteOrigin } from './shared';
 
@@ -91,6 +92,12 @@ export async function agencyRoutes(req: VercelRequest, res: VercelResponse, acti
       if (!owner) return res.status(404).json({ error: 'User not found' });
       if (owner.agencyId) {
         return res.status(400).json({ error: 'You already belong to an agency — leave it before creating a new one' });
+      }
+      if (!userHasAgencyBundle(owner)) {
+        return res.status(403).json({
+          error: 'Buy the Agency or Brokerage bundle before you create an agency.',
+          code: 'AGENCY_BUNDLE_REQUIRED',
+        });
       }
       const agency = await createAgency(
         { id: owner.id, email: owner.email, fullName: owner.fullName, agencyName: owner.agencyName },

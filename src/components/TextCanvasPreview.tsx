@@ -24,6 +24,16 @@ function rgba(hex: string, alpha: number): string {
   }
 }
 
+function backgroundCss(bg: TextLayer['background']): CSSProperties {
+  if (!bg.enabled) return {};
+  if (bg.gradient?.enabled) {
+    return {
+      background: `linear-gradient(${bg.gradient.angle}deg, ${rgba(bg.gradient.from, bg.opacity)} 0%, ${rgba(bg.gradient.to, bg.opacity)} 100%)`,
+    };
+  }
+  return { backgroundColor: rgba(bg.color, bg.opacity) };
+}
+
 function animName(a: string): string | null {
   switch (a) {
     case 'fade': return 'pr-fade';
@@ -75,6 +85,17 @@ export default function TextCanvasPreview({
   const [dragging, setDragging] = useState(false);
   const [guides, setGuides] = useState<{ v: number | null; h: number | null }>({ v: null, h: null });
   const cleanLayers = useMemo(() => sanitizeLayers(layers), [layers]);
+  const groupBoxes = useMemo(() => {
+    const map = new Map<string, { id: string; box: NonNullable<TextLayer['groupBox']>; bg: TextLayer['background'] }>();
+    for (const layer of cleanLayers) {
+      const gid = layer.backgroundGroup;
+      if (!gid || map.has(gid)) continue;
+      const anchor = cleanLayers.find(l => l.backgroundGroup === gid && l.background.enabled && l.groupBox);
+      if (!anchor?.groupBox) continue;
+      map.set(gid, { id: gid, box: anchor.groupBox, bg: anchor.background });
+    }
+    return Array.from(map.values());
+  }, [cleanLayers]);
 
   useEffect(() => {
     const ids = Array.from(new Set(cleanLayers.filter(l => !l.fontId.startsWith('uploaded:')).map(l => l.fontId)));
@@ -169,6 +190,23 @@ export default function TextCanvasPreview({
         </div>
       )}
 
+      {groupBoxes.map(group => (
+        <div
+          key={`group-${group.id}`}
+          aria-hidden="true"
+          className="absolute pointer-events-none"
+          style={{
+            left: `${group.box.x}%`,
+            top: `${group.box.y}%`,
+            width: `${group.box.width}%`,
+            height: `${group.box.height}%`,
+            ...backgroundCss(group.bg),
+            borderRadius: cqw(group.bg.radius),
+            boxShadow: group.bg.borderWidth > 0 ? `inset 0 0 0 ${cqw(group.bg.borderWidth)} ${rgba(group.bg.borderColor, 1)}` : undefined,
+          }}
+        />
+      ))}
+
       {cleanLayers.map(layer => {
         const resolved = resolveLayerText(layer, values, { keepMissing: true });
         const text = resolved.text;
@@ -177,6 +215,7 @@ export default function TextCanvasPreview({
           ? builtin.cssFamily
           : fontCssFamily(layer.fontId, layer.fontFamily);
         const bg = layer.background;
+        const bgEnabled = bg.enabled && !(layer.backgroundGroup && groupBoxes.some(g => g.id === layer.backgroundGroup));
         const sh = layer.shadow;
         const ol = layer.outline;
         const selected = selectedLayerId === layer.id;
@@ -195,6 +234,7 @@ export default function TextCanvasPreview({
           letterSpacing: cqw(layer.letterSpacing),
           textTransform: layer.uppercase ? 'uppercase' : 'none',
           textAlign: layer.align,
+          display: 'block',
           whiteSpace: 'pre-wrap',
           wordBreak: 'break-word',
           textShadow: sh.enabled
@@ -217,9 +257,10 @@ export default function TextCanvasPreview({
               transform: 'translate(-50%, -50%)',
               width: 'max-content',
               maxWidth: '90%',
-              backgroundColor: bg.enabled ? rgba(bg.color, bg.opacity) : undefined,
-              padding: bg.enabled ? `${cqw(bg.paddingY)} ${cqw(bg.paddingX)}` : undefined,
-              borderRadius: bg.enabled ? cqw(bg.radius) : undefined,
+              ...(bgEnabled ? backgroundCss(bg) : {}),
+              padding: bgEnabled ? `${cqw(bg.paddingY)} ${cqw(bg.paddingX)}` : undefined,
+              borderRadius: bgEnabled ? cqw(bg.radius) : undefined,
+              boxShadow: bgEnabled && bg.borderWidth > 0 ? `inset 0 0 0 ${cqw(bg.borderWidth)} ${rgba(bg.borderColor, 1)}` : undefined,
               cursor: onMoveLayer && !compact ? (dragging ? 'grabbing' : 'grab') : undefined,
               outline: selected ? '2px dashed rgba(216,180,254,.95)' : undefined,
               outlineOffset: '4px',

@@ -4,7 +4,7 @@ import { useCredit } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { formatZar } from '../lib/utils';
 import { PLANS, CREDIT_PACK_RAND } from '../lib/constants';
-import { getBundle, BUNDLE_MONTHS } from '../../lib/bundles';
+import { getBundle, BUNDLE_MONTHS, bundleUnlocksAgency } from '../../lib/bundles';
 import { CREDIT_EXPIRY_RULE, CREDIT_SPEND_RULE } from '../../lib/creditPolicy';
 import { BackendAPI } from '../lib/backendAPI';
 import { CreditCard, Check, Shield, Lock, Loader2, LogIn } from 'lucide-react';
@@ -81,8 +81,13 @@ export default function PaymentPage() {
           bundleId: data.bundle_id ? String(data.bundle_id) : null,
         });
       }
-      setSuccess(true);
       await refresh();
+      const purchasedBundleId = data.bundle_id ? String(data.bundle_id) : (bundle?.id ?? null);
+      if (bundleUnlocksAgency(purchasedBundleId)) {
+        navigate('/dashboard?agency_setup=1', { replace: true });
+        return;
+      }
+      setSuccess(true);
     } catch (err: any) {
       setVerifyError(err.message || 'Could not verify this payment yet');
     } finally {

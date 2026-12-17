@@ -1004,7 +1004,7 @@ export async function authRoutes(req: VercelRequest, res: VercelResponse, action
         //    permanently blocked while Resend stays unverified (it isn't).
         const existing = await getUserByEmail(email);
         if (existing && !isSaAccountAllowed(existing)) {
-          return res.status(403).send(googleConfigError('Use the South African site', SA_ACCOUNT_DENIED_MESSAGE));
+          return res.status(403).send(googleConfigError('Use the international site', SA_ACCOUNT_DENIED_MESSAGE));
         }
         if (!existing && !oauthPhone) {
           return res.status(400).send(googleConfigError('South African phone number required', 'Enter a valid South African phone number on the signup page before you continue with Google.'));

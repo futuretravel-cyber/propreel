@@ -87,6 +87,8 @@ export interface User {
   termsConsentVersion?: string | null;
   termsConsentAt?: string | null;
   projectFolders?: Array<{ id: string; name: string; icon: string; createdAt: string }>;
+  /** 12-month bundles this user has paid for (ids from lib/bundles.ts). */
+  purchasedBundles?: string[];
   planId?: string | null;
   cycle?: string;
   /** Paystack saved-card authorization (captured on charge.success; used by auto-topup) */
@@ -283,6 +285,26 @@ export async function updateUser(id: string, updates: Partial<User>): Promise<Us
     updated.updatedAt = new Date().toISOString();
   }
   return updated;
+}
+
+/**
+ * Remember a 12-month bundle purchase on the user row (idempotent). The
+ * dashboard uses this to show the Agency menu after an Agency or Brokerage
+ * bundle payment is approved, so the buyer can set up their agency.
+ * Non-fatal: a failure must never block crediting a paid order.
+ */
+export async function recordPurchasedBundle(userId: string, bundleId: string | null | undefined): Promise<void> {
+  const id = String(bundleId || '').trim();
+  if (!id) return;
+  try {
+    const user = await getUser(userId);
+    if (!user) return;
+    const current = Array.isArray(user.purchasedBundles) ? user.purchasedBundles : [];
+    if (current.includes(id)) return;
+    await updateUser(userId, { purchasedBundles: [...current, id] });
+  } catch (err) {
+    console.error('recordPurchasedBundle failed (non-fatal):', err);
+  }
 }
 
 // Deduct credits from user

@@ -9,6 +9,7 @@ import OfflineBanner from './components/OfflineBanner';
 import { useState, useEffect, useRef, type ComponentProps } from 'react';
 import { MotionConfig } from 'framer-motion';
 import MobileNav from './components/MobileNav';
+import AgencyBundleRequired from './components/AgencyBundleRequired';
 import UploadQueueNotifier from './components/UploadQueueNotifier';
 import AIDisclaimerGate from './components/AIDisclaimerGate';
 import { DashboardSkeleton, ProjectsSkeleton } from './components/Skeleton';
@@ -17,7 +18,7 @@ import { ToastProvider, useToast } from './context/ToastContext';
 import { ConfirmProvider } from './context/ConfirmContext';
 import { SearchButton } from './components/GlobalSearch';
 import { DEFAULT_VOICE_LANGUAGE, PLANS, SIGNUP_BONUS, RETENTION_NOTICE, RETENTION_NOTICE_LONG, RETENTION_DAYS, SOCIAL_LINKS } from './lib/constants';
-import { BUNDLES } from '../lib/bundles';
+import { BUNDLES, canAccessAgency } from '../lib/bundles';
 import { CREDIT_EXPIRY_RULE, CREDIT_ROLLOVER_RULE } from '../lib/creditPolicy';
 import PhoneInput from './components/PhoneInput';
 import { normalizeSaPhone, saLocalDisplay } from './lib/phone';
@@ -1615,9 +1616,10 @@ function DashboardLayout({ children }: { children: React.ReactNode }) {
     { path: '/dashboard/branding', icon: <Palette className="w-5 h-5" />, label: 'Agent Branding' },
     { path: '/dashboard/analytics', icon: <BarChart3 className="w-5 h-5" />, label: 'Analytics' },
     { path: '/dashboard/tutorials', icon: <GraduationCap className="w-5 h-5" />, label: 'Tutorials' },
-    // Agency tab only appears once an agency signup exists (or for admins,
-    // who have full visibility across the site including agency dashboards)
-    ...((user?.agencyId || isAdmin) ? [{ path: '/dashboard/agency', icon: <Building2 className="w-5 h-5" />, label: 'Agency' }] : []),
+    // Agency tab appears once an agency exists, or for buyers of the Agency
+    // or Brokerage bundle so they can set up their agency. Admins are not
+    // exempt here; they inspect agencies in the Admin panel.
+    ...(canAccessAgency(user) ? [{ path: '/dashboard/agency', icon: <Building2 className="w-5 h-5" />, label: 'Agency' }] : []),
     // Billing lives inside Credits (?tab=billing); Notifications inside
     // Settings (?tab=notifications) — one less sidebar item each.
     { path: '/dashboard/settings', icon: <Settings className="w-5 h-5" />, label: 'Settings' },
@@ -2553,6 +2555,23 @@ function RequireAdmin({ children }: { children: React.ReactNode }) {
   return <>{children}</>;
 }
 
+function RequireAgencyAccess({ children }: { children: React.ReactNode }) {
+  const { user, loading } = useAuth();
+  if (loading) return <div className="min-h-screen bg-ink-950 flex items-center justify-center"><div className="w-8 h-8 border-2 border-purple-500 border-t-transparent rounded-full animate-spin" /></div>;
+  if (!user) return <Navigate to="/login?next=/dashboard/agency" replace />;
+  if (!canAccessAgency(user)) return <AgencyBundleRequired />;
+  return <>{children}</>;
+}
+
+function RequireAgencySetup({ children }: { children: React.ReactNode }) {
+  const { user, loading } = useAuth();
+  if (loading) return <div className="min-h-screen bg-ink-950 flex items-center justify-center"><div className="w-8 h-8 border-2 border-purple-500 border-t-transparent rounded-full animate-spin" /></div>;
+  if (!user) return <Navigate to="/login?next=/agency/signup" replace />;
+  if (user.agencyId) return <Navigate to="/dashboard/agency" replace />;
+  if (!canAccessAgency(user)) return <AgencyBundleRequired standalone />;
+  return <>{children}</>;
+}
+
 // Global keyboard shortcuts
 function useKeyboardShortcuts() {
   const navigate = useNavigate();
@@ -2642,6 +2661,7 @@ function OnboardingAndHelp() {
     // start it explicitly via the `propreel:start-tour` event.
     if (!location.pathname.startsWith('/dashboard')) return;
     if (new URLSearchParams(location.search).get('welcome') === '1') return; // welcome card owns the screen
+    if (new URLSearchParams(location.search).get('agency_setup') === '1') return; // agency setup prompt owns the screen
     try {
       const key = `propreel:onboarded:${user.id || user.email}`;
       if (!localStorage.getItem(key)) {
@@ -2751,8 +2771,8 @@ function AppRoutes() {
       <Route path="/dashboard/video" element={<RequireAuth><DashboardLayout><VideoGeneratorPage /></DashboardLayout></RequireAuth>} />
       {/* Billing moved into Credits; Notifications moved into Settings */}
       <Route path="/dashboard/billing" element={<Navigate to="/dashboard/credits?tab=billing" replace />} />
-      <Route path="/dashboard/agency" element={<RequireAuth><DashboardLayout><DashboardAgency /></DashboardLayout></RequireAuth>} />
-      <Route path="/agency/signup" element={<RequireAuth><AgencySignup /></RequireAuth>} />
+      <Route path="/dashboard/agency" element={<RequireAuth><DashboardLayout><RequireAgencyAccess><DashboardAgency /></RequireAgencyAccess></DashboardLayout></RequireAuth>} />
+      <Route path="/agency/signup" element={<RequireAuth><RequireAgencySetup><AgencySignup /></RequireAgencySetup></RequireAuth>} />
       <Route path="/dashboard/settings" element={<RequireAuth><DashboardLayout><DashboardSettings /></DashboardLayout></RequireAuth>} />
       <Route path="/dashboard/cancel-subscription" element={<RequireAuth><CancelSubscriptionPage /></RequireAuth>} />
       <Route path="/dashboard/delete-account" element={<RequireAuth><DeleteAccountPage /></RequireAuth>} />

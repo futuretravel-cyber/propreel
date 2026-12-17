@@ -91,6 +91,25 @@ export function getBundle(id: string | null | undefined): CreditBundle | undefin
   return BUNDLES.find((b) => b.id === id);
 }
 
+/** True for the Agency and Brokerage bundles — buyers can set up an agency. */
+export function bundleUnlocksAgency(id: string | null | undefined): boolean {
+  const b = getBundle(id);
+  return b?.name === 'Agency' || b?.name === 'Brokerage';
+}
+
+/** True when a user has paid for the Agency or Brokerage bundle. */
+export function userHasAgencyBundle(user: { purchasedBundles?: string[] | null } | null | undefined): boolean {
+  const ids = user?.purchasedBundles;
+  return Array.isArray(ids) ? ids.some((id) => bundleUnlocksAgency(id)) : false;
+}
+
+/** Existing agency members keep access; new agency setup needs an Agency/Brokerage bundle. */
+export function canAccessAgency(
+  user: { agencyId?: string | null; purchasedBundles?: string[] | null } | null | undefined
+): boolean {
+  return !!user && (!!user.agencyId || userHasAgencyBundle(user));
+}
+
 /** Rand per credit for one bundle, e.g. R90 / 100 = 0.900. */
 export function bundleZarPerCredit(b: CreditBundle): number {
   return b.zar / b.credits;

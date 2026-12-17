@@ -1,6 +1,6 @@
 import { VercelRequest, VercelResponse } from '@vercel/node';
 import { verifyPayment } from '../../lib/paystack';
-import { getUser, updateUser, creditTtlIso } from '../../lib/userService';
+import { getUser, updateUser, creditTtlIso, recordPurchasedBundle } from '../../lib/userService';
 import { sessionUser, requireOwner } from '../../lib/auth';
 import { consumeRateLimit } from '../../lib/rateLimit';
 import { tooMany } from '../../lib/userRoutes/shared';
@@ -233,6 +233,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     // a bundle sale from a plain top-up.
     const bundleId = String(result.data.metadata?.bundle_id || '');
     const bundleName = String(result.data.metadata?.bundle_name || '');
+    // Remember Agency/Brokerage bundle purchases so the dashboard shows the
+    // Agency menu for setting up an agency after checkout is approved.
+    await recordPurchasedBundle(userId, bundleId);
     const metaType = String(result.data.metadata?.type || '');
     // Purchase details for the callback success screen, so it does not need
     // topup/bundle query params (Paystack returns to the dashboard callback

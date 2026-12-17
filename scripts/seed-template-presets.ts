@@ -1,5 +1,5 @@
 /**
- * Seed the 10 built-in PropReel text-template presets into propreel-templates.
+ * Seed the built-in PropReel text-template presets into propreel-templates.
  *
  * Usage: npm run seed:presets
  * The API also serves PRESET_TEMPLATES directly (read-only), so this script

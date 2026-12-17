@@ -1,9 +1,11 @@
 import { useState } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import { useNavigate, Link, Navigate } from 'react-router-dom';
 import { Building2, Users, Shield, Zap, ArrowRight, CheckCircle2 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import PhoneInput from '../components/PhoneInput';
+import AgencyBundleRequired from '../components/AgencyBundleRequired';
+import { canAccessAgency } from '../../lib/bundles';
 import { normalizeSaPhone } from '../lib/phone';
 
 const MAX_AGENTS = 10;
@@ -46,6 +48,9 @@ export default function AgencySignupPage() {
       </div>
     );
   }
+
+  if (user.agencyId) return <Navigate to="/dashboard/agency" replace />;
+  if (!canAccessAgency(user)) return <AgencyBundleRequired standalone />;
 
   const canSubmit = form.name.trim().length >= 2 && form.acknowledgedCap;
 

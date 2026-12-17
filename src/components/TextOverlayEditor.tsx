@@ -1,23 +1,37 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowDown, ArrowUp, AlignCenter, AlignLeft, AlignRight, AlertTriangle, Bold, Check, Clock,
-  Copy, Eye, Italic, Loader2, Play, Plus, Save, Trash2, Type, Upload,
+  Copy, Eye, Italic, Loader2, Palette, Play, Plus, Save, Trash2, Type, Upload,
 } from 'lucide-react';
 import { useToast } from '../context/ToastContext';
 import TextCanvasPreview from './TextCanvasPreview';
 import { TemplatesAPI, TemplateApiError } from '../lib/templatesApi';
 import {
   ANIMATIONS, ASPECT_RATIOS, ASPECT_RATIO_IDS, DEFAULT_BRAND_KIT, FONT_OPTIONS,
-  MAX_TEMPLATE_LAYERS, POSITION_PRESETS, TEMPLATE_CATEGORIES, VARIABLES,
+  MAX_TEMPLATE_LAYERS, POSITION_PRESETS, TEMPLATE_CATEGORIES, TEXT_OVERLAY_COLOR_PALETTES, VARIABLES,
   buildRenderTextLayers, createDefaultLayer, layerContrastWarning,
   missingVariablesForLayers, repositionLayersForAspect, resolveLayerText,
   sanitizeLayers, type AspectRatio, type BrandKit, type CurrencyCode,
   type LayerAlignment, type LayerAnimation, type LayerTimingMode, type TemplateCategory,
   type TextLayer, type TextTemplate, type UserFont, type VariableValues,
-  fontCssFamily, hexColor, rgbToHex,
+  fontCssFamily, hexColor, hexToRgb, rgbToHex,
 } from '../../lib/textTemplates';
 
 export interface EditingTemplateRef { id: string; name: string }
+
+const PALETTE_TARGETS = [
+  { id: 'text', label: 'Text' },
+  { id: 'box', label: 'Box' },
+  { id: 'border', label: 'Border' },
+  { id: 'shadow', label: 'Shadow' },
+  { id: 'outline', label: 'Outline' },
+] as const;
+type PaletteTarget = typeof PALETTE_TARGETS[number]['id'];
+
+function isLightSwatch(hex: string): boolean {
+  const [r, g, b] = hexToRgb(hexColor(hex, '#000000'));
+  return (0.299 * r + 0.587 * g + 0.114 * b) > 160;
+}
 
 interface TextOverlayEditorProps {
   layers: TextLayer[];
@@ -229,6 +243,7 @@ export default function TextOverlayEditor({
   const toast = useToast();
   const [selectedId, setSelectedId] = useState<string>(layers[0]?.id || '');
   const [safeZone, setSafeZone] = useState(true);
+  const [paletteTarget, setPaletteTarget] = useState<PaletteTarget>('text');
   const [animKey, setAnimKey] = useState<number | undefined>(undefined);
   const [uploadingFont, setUploadingFont] = useState(false);
   const [saveOpen, setSaveOpen] = useState(false);
@@ -454,6 +469,23 @@ export default function TextOverlayEditor({
     }
     const b = FONT_OPTIONS.find(x => x.id === id);
     return { fontId: id, fontFamily: b?.family || 'Montserrat' };
+  };
+
+  const paletteTargetColor = selected
+    ? paletteTarget === 'text' ? selected.color
+      : paletteTarget === 'box' ? selected.background.color
+      : paletteTarget === 'border' ? selected.background.borderColor
+      : paletteTarget === 'shadow' ? selected.shadow.color
+      : selected.outline.color
+    : '';
+  const paletteTargetLabel = PALETTE_TARGETS.find(t => t.id === paletteTarget)?.label || 'Text';
+  const applyPaletteColour = (hex: string) => {
+    if (!selected) return;
+    if (paletteTarget === 'text') patchLayer(selected.id, { color: hex });
+    else if (paletteTarget === 'box') setBg({ color: hex });
+    else if (paletteTarget === 'border') setBg({ borderColor: hex });
+    else if (paletteTarget === 'shadow') setSh({ color: hex });
+    else setOl({ color: hex });
   };
 
   const brandColours = brandKit.colours?.length ? brandKit.colours : [];
@@ -705,6 +737,53 @@ export default function TextOverlayEditor({
                 </div>
               </Section>
 
+              <Section title="Color Palette" icon={<Palette className="w-3.5 h-3.5" />}>
+                <p className="text-[11px] text-ink-500">Choose a colour target, then click a swatch to apply it to the selected layer.</p>
+                <div className="flex flex-wrap gap-1" role="group" aria-label="Palette colour target">
+                  {PALETTE_TARGETS.map(target => {
+                    const off = target.id === 'box' ? !selected.background.enabled
+                      : target.id === 'border' ? !selected.background.enabled || selected.background.borderWidth <= 0
+                      : target.id === 'shadow' ? !selected.shadow.enabled
+                      : target.id === 'outline' ? !selected.outline.enabled
+                      : false;
+                    const activeTarget = paletteTarget === target.id;
+                    return (
+                      <button key={target.id} type="button" onClick={() => setPaletteTarget(target.id)}
+                        aria-pressed={activeTarget}
+                        title={`${target.label} colour${off ? ' (off — enable it below)' : ''}`}
+                        aria-label={`${target.label} colour target${off ? ' (off)' : ''}`}
+                        className={`px-1.5 py-1 rounded-lg text-[11px] font-semibold border transition min-h-[32px] ${activeTarget ? 'bg-purple-600 border-purple-500 text-white' : 'bg-white/5 border-white/10 text-ink-300 hover:bg-white/10'}`}>
+                        {target.label}
+                      </button>
+                    );
+                  })}
+                </div>
+                {TEXT_OVERLAY_COLOR_PALETTES.map(palette => (
+                  <div key={palette.id}>
+                    <p className="text-[11px] font-medium text-ink-300 mb-1.5">{palette.name}</p>
+                    <div className="flex flex-wrap items-start gap-x-1.5 gap-y-2">
+                      {palette.colours.map(colour => {
+                        const active = paletteTargetColor === colour.hex;
+                        const light = isLightSwatch(colour.hex);
+                        return (
+                          <div key={`${palette.id}-${colour.hex}-${colour.label}`} className="flex w-12 flex-col items-center gap-1">
+                            <button type="button"
+                              onClick={() => applyPaletteColour(colour.hex)}
+                              title={`${colour.label} — ${colour.hex} (${paletteTargetLabel.toLowerCase()})`}
+                              aria-label={`Set ${paletteTargetLabel.toLowerCase()} colour to ${colour.label} ${colour.hex}`}
+                              className={`relative w-8 h-8 rounded-full border-2 transition hover:scale-110 ${active ? (light ? 'border-ink-900 ring-2 ring-purple-400' : 'border-white ring-2 ring-purple-400/70') : (light ? 'border-black/25' : 'border-white/30')}`}
+                              style={{ backgroundColor: colour.hex }}>
+                              {active && <Check className={`w-4 h-4 mx-auto ${light ? 'text-ink-900' : 'text-white drop-shadow'}`} />}
+                            </button>
+                            <span className="text-[10px] font-mono font-medium text-ink-300 leading-none" title={`${colour.label} — ${colour.hex}`}>{colour.hex}</span>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                ))}
+              </Section>
+
               <Section title="Colour & background">
                 {brandColours.length > 0 && (
                   <div className="flex flex-wrap items-center gap-1.5">
@@ -736,7 +815,11 @@ export default function TextOverlayEditor({
                       <div className="grid grid-cols-3 gap-2">
                         <div><label className="label" htmlFor="bg-px">Padding X</label><input id="bg-px" type="number" min={0} max={120} className="input !py-1.5 text-xs" value={selected.background.paddingX} onChange={e => setBg({ paddingX: Math.max(0, Math.min(120, Number(e.target.value) || 0)) })} /></div>
                         <div><label className="label" htmlFor="bg-py">Padding Y</label><input id="bg-py" type="number" min={0} max={80} className="input !py-1.5 text-xs" value={selected.background.paddingY} onChange={e => setBg({ paddingY: Math.max(0, Math.min(80, Number(e.target.value) || 0)) })} /></div>
-                        <div><label className="label" htmlFor="bg-radius">Radius</label><input id="bg-radius" type="number" min={0} max={120} className="input !py-1.5 text-xs" value={selected.background.radius} onChange={e => setBg({ radius: Math.max(0, Math.min(120, Number(e.target.value) || 0)) })} /></div>
+                        <div><label className="label" htmlFor="bg-radius">Radius</label><input id="bg-radius" type="number" min={0} max={999} className="input !py-1.5 text-xs" value={selected.background.radius} onChange={e => setBg({ radius: Math.max(0, Math.min(999, Number(e.target.value) || 0)) })} /></div>
+                      </div>
+                      <div className="grid grid-cols-2 gap-2">
+                        <div><label className="label">Border colour</label><ColorInput value={selected.background.borderColor} onChange={c => setBg({ borderColor: c })} label="Border colour" /></div>
+                        <div><label className="label" htmlFor="bg-border">Border width</label><input id="bg-border" type="number" min={0} max={20} className="input !py-1.5 text-xs" value={selected.background.borderWidth} onChange={e => setBg({ borderWidth: Math.max(0, Math.min(20, Number(e.target.value) || 0)) })} /></div>
                       </div>
                     </>
                   )}

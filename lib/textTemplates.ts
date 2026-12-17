@@ -41,6 +41,13 @@ export interface TextLayerTiming {
   startTime?: number;
   endTime?: number;
 }
+export interface TextLayerBackgroundGradient {
+  enabled: boolean;
+  from: string;
+  to: string;
+  /** CSS-style angle: 90 = left-to-right, 180 = top-to-bottom. */
+  angle: number;
+}
 export interface TextLayerBackground {
   enabled: boolean;
   color: string;
@@ -48,6 +55,15 @@ export interface TextLayerBackground {
   paddingX: number;
   paddingY: number;
   radius: number;
+  borderColor: string;
+  borderWidth: number;
+  gradient: TextLayerBackgroundGradient;
+}
+export interface TextLayerGroupBox {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
 }
 export interface TextLayerShadow {
   enabled: boolean;
@@ -72,6 +88,10 @@ export interface TextLayer {
   fontSize: number;
   color: string;
   background: TextLayerBackground;
+  /** Layers sharing this id render one shared background box instead of per-layer boxes. */
+  backgroundGroup?: string;
+  /** Canvas-percentage rectangle for the shared box (top-left origin). */
+  groupBox?: TextLayerGroupBox;
   shadow: TextLayerShadow;
   outline: TextLayerOutline;
   align: LayerAlignment;
@@ -406,7 +426,7 @@ export function createDefaultLayer(partial: Partial<TextLayer> = {}): TextLayer 
     italic: false,
     fontSize: 72,
     color: '#FFFFFF',
-    background: { enabled: false, color: '#000000', opacity: 0.65, paddingX: 28, paddingY: 14, radius: 18 },
+    background: { enabled: false, color: '#000000', opacity: 0.65, paddingX: 28, paddingY: 14, radius: 18, borderColor: '#000000', borderWidth: 0, gradient: { enabled: false, from: '#F5DE9B', to: '#B68A3F', angle: 90 } },
     shadow: { enabled: true, color: '#000000', opacity: 0.65, blur: 12, offsetX: 0, offsetY: 4 },
     outline: { enabled: false, color: '#000000', width: 3 },
     align: 'center',
@@ -429,6 +449,14 @@ export function sanitizeLayer(raw: any, index = 0): TextLayer {
   const fontId = String(src.fontId || 'montserrat').slice(0, 80);
   const builtin = getFontOption(fontId);
   const bg = src.background && typeof src.background === 'object' ? src.background : {};
+  const grad = bg.gradient && typeof bg.gradient === 'object' ? bg.gradient : {};
+  const groupBoxSrc = src.groupBox && typeof src.groupBox === 'object' ? src.groupBox : null;
+  const groupBox = groupBoxSrc ? {
+    x: clamp(groupBoxSrc.x, 0, 100, 0),
+    y: clamp(groupBoxSrc.y, 0, 100, 0),
+    width: clamp(groupBoxSrc.width, 1, 100, 100),
+    height: clamp(groupBoxSrc.height, 1, 100, 100),
+  } : undefined;
   const sh = src.shadow && typeof src.shadow === 'object' ? src.shadow : {};
   const ol = src.outline && typeof src.outline === 'object' ? src.outline : {};
   const tm = src.timing && typeof src.timing === 'object' ? src.timing : {};
@@ -468,8 +496,20 @@ export function sanitizeLayer(raw: any, index = 0): TextLayer {
       opacity: clamp(bg.opacity, 0, 1, 0.65),
       paddingX: clamp(bg.paddingX, 0, 120, 28),
       paddingY: clamp(bg.paddingY, 0, 80, 14),
-      radius: clamp(bg.radius, 0, 120, 18),
+      radius: clamp(bg.radius, 0, 999, 18),
+      borderColor: hexColor(bg.borderColor, '#000000'),
+      borderWidth: clamp(bg.borderWidth, 0, 20, 0),
+      gradient: {
+        enabled: !!grad.enabled,
+        from: hexColor(grad.from, '#F5DE9B'),
+        to: hexColor(grad.to, '#B68A3F'),
+        angle: clamp(grad.angle, 0, 360, 90),
+      },
     },
+    ...(typeof src.backgroundGroup === 'string' && src.backgroundGroup.trim()
+      ? { backgroundGroup: src.backgroundGroup.trim().slice(0, 80) }
+      : {}),
+    ...(groupBox ? { groupBox } : {}),
     shadow: {
       enabled: !!sh.enabled,
       color: hexColor(sh.color, '#000000'),
@@ -564,12 +604,14 @@ export function repositionLayersForAspect(layers: TextLayer[], from?: AspectRati
   const src = ASPECT_RATIOS[from || '9:16'] || ASPECT_RATIOS['9:16'];
   const dst = ASPECT_RATIOS[target] || ASPECT_RATIOS['9:16'];
   // Moving to a wider/shorter canvas (e.g. 9:16 → 16:9) shrinks the height
-  // faster than the width. Without scaling the text down, a stacked portrait
-  // layout overlaps on landscape. Scale fonts/padding/effects by the height
-  // ratio so the same vertical rhythm fits the new canvas; never upscale.
+  // faster than the width. Both preview and renderer size fonts against a
+  // 1080px-wide reference, so to keep the same vertical rhythm we must scale
+  // by the canvas height/width shape ratio (newShape / oldShape), not its
+  // square root — the square root still lets stacked portrait layers overlap
+  // on landscape. Never upscale.
   const srcShape = src.height / src.width;
   const dstShape = dst.height / dst.width;
-  const ratio = dstShape < srcShape ? clamp(Math.sqrt(dstShape / srcShape), 0.45, 1, 1) : 1;
+  const ratio = dstShape < srcShape ? clamp(dstShape / srcShape, 0.25, 1, 1) : 1;
   const scaled = (v: number, lo: number, hi: number) => clamp(v * ratio, lo, hi, v);
   return layers.map(l => ({
     ...l,
@@ -581,7 +623,8 @@ export function repositionLayersForAspect(layers: TextLayer[], from?: AspectRati
       ...l.background,
       paddingX: scaled(l.background.paddingX, 0, 120),
       paddingY: scaled(l.background.paddingY, 0, 80),
-      radius: scaled(l.background.radius, 0, 120),
+      radius: scaled(l.background.radius, 0, 999),
+      borderWidth: scaled(l.background.borderWidth, 0, 20),
     },
     shadow: {
       ...l.shadow,
@@ -681,10 +724,14 @@ export function buildRenderTextLayers(
 
 // ── Built-in PropReel Presets (seed reads these too) ────────────────────────
 
-type PresetLayerSeed = Partial<TextLayer> & { text: string };
+type PresetLayerSeed = Partial<Omit<TextLayer, 'background' | 'shadow' | 'outline'>> & {
+  text: string;
+  background?: Partial<TextLayerBackground>;
+  shadow?: Partial<TextLayerShadow>;
+  outline?: Partial<TextLayerOutline>;
+};
 type PresetSeed = { id: string; name: string; category: TemplateCategory; aspectRatio: AspectRatio; layers: PresetLayerSeed[] };
 
-const P = (over: PresetLayerSeed): TextLayer => createDefaultLayer({ ...over, id: `preset_layer_${Math.random().toString(36).slice(2, 7)}` });
 const preset = (s: PresetSeed): TextTemplate => ({
   id: s.id,
   userId: '__preset__',
@@ -782,6 +829,111 @@ export const PRESET_TEMPLATES: TextTemplate[] = [
       { text: '{{agency_name}}', fontId: 'montserrat', fontFamily: 'Montserrat', fontWeight: 400, fontSize: 24, align: 'right', x: 80, y: 86, color: '#FFFFFF', animationIn: 'fade' },
     ],
   }),
+  preset({
+    id: 'preset_editorial_serif_villa', name: 'Editorial Serif & Geometric Sans', category: 'Luxury', aspectRatio: '4:5',
+    layers: [
+      { text: 'FOR SALE', fontId: 'playfair', fontFamily: 'Playfair Display', fontWeight: 700, fontSize: 124, letterSpacing: 1, x: 50, y: 11, color: '#FFFFFF', shadow: { enabled: true, color: '#000000', opacity: 0.35, blur: 10, offsetX: 0, offsetY: 4 }, animationIn: 'fade' },
+      { text: '{{price}}', fontId: 'playfair', fontFamily: 'Playfair Display', fontWeight: 700, fontSize: 96, x: 50, y: 22, color: '#FFFFFF', shadow: { enabled: true, color: '#000000', opacity: 0.35, blur: 10, offsetX: 0, offsetY: 4 }, animationIn: 'fade' },
+      { text: '{{suburb}}, {{city}}', fontId: 'montserrat', fontFamily: 'Montserrat', fontWeight: 700, fontSize: 44, letterSpacing: 2, uppercase: true, x: 50, y: 82, color: '#FFFFFF', shadow: { enabled: true, color: '#000000', opacity: 0.35, blur: 10, offsetX: 0, offsetY: 4 }, animationIn: 'fade' },
+      { text: '{{beds}} BEDROOMS • {{baths}} BATHROOMS', fontId: 'montserrat', fontFamily: 'Montserrat', fontWeight: 700, fontSize: 32, letterSpacing: 2, uppercase: true, x: 50, y: 88, color: '#FFFFFF', shadow: { enabled: true, color: '#000000', opacity: 0.35, blur: 10, offsetX: 0, offsetY: 4 }, animationIn: 'fade' },
+      { text: '{{agent_name}} • {{agency_name}}', fontId: 'montserrat', fontFamily: 'Montserrat', fontWeight: 700, fontSize: 30, letterSpacing: 2, uppercase: true, x: 50, y: 93.5, color: '#FFFFFF', shadow: { enabled: true, color: '#000000', opacity: 0.35, blur: 10, offsetX: 0, offsetY: 4 }, animationIn: 'fade' },
+    ],
+  }),
+  preset({
+    id: 'preset_modern_sans_gold_banner', name: 'Sleek Modern Sans & Gold Banner', category: 'Luxury', aspectRatio: '4:5',
+    layers: [
+      { text: 'FOR SALE', fontId: 'poppins', fontFamily: 'Poppins', fontWeight: 700, fontSize: 112, letterSpacing: 1, uppercase: true, x: 50, y: 11, color: '#FFFFFF', shadow: { enabled: true, color: '#000000', opacity: 0.4, blur: 12, offsetX: 0, offsetY: 4 }, animationIn: 'fade' },
+      { text: '{{price}}', fontId: 'poppins', fontFamily: 'Poppins', fontWeight: 700, fontSize: 108, x: 50, y: 22, color: '#FFFFFF', background: { enabled: true, color: '#C6A664', opacity: 0.78, paddingX: 80, paddingY: 14, radius: 2, borderColor: '#000000', borderWidth: 0, gradient: { enabled: true, from: '#F5DE9B', to: '#B68A3F', angle: 90 } }, shadow: { enabled: true, color: '#000000', opacity: 0.4, blur: 12, offsetX: 0, offsetY: 4 }, animationIn: 'fade' },
+      { text: '{{suburb}}, {{city}}', fontId: 'poppins', fontFamily: 'Poppins', fontWeight: 700, fontSize: 44, letterSpacing: 1, uppercase: true, x: 50, y: 32, color: '#FFFFFF', shadow: { enabled: true, color: '#000000', opacity: 0.4, blur: 12, offsetX: 0, offsetY: 4 }, animationIn: 'fade' },
+      { text: '{{beds}} BEDS • {{baths}} BATHS', fontId: 'poppins', fontFamily: 'Poppins', fontWeight: 700, fontSize: 36, letterSpacing: 1, uppercase: true, x: 50, y: 38, color: '#FFFFFF', shadow: { enabled: true, color: '#000000', opacity: 0.4, blur: 12, offsetX: 0, offsetY: 4 }, animationIn: 'fade' },
+      { text: '{{agent_name}} • {{agent_phone}}', fontId: 'poppins', fontFamily: 'Poppins', fontWeight: 700, fontSize: 34, letterSpacing: 1, uppercase: true, x: 50, y: 93, color: '#FFFFFF', shadow: { enabled: true, color: '#000000', opacity: 0.4, blur: 12, offsetX: 0, offsetY: 4 }, animationIn: 'fade' },
+    ],
+  }),
+  preset({
+    id: 'preset_neon_glow_penthouse', name: 'High-Contrast Futuristic Neon Glow', category: 'Luxury', aspectRatio: '4:5',
+    layers: [
+      { text: 'FOR SALE', fontId: 'montserrat', fontFamily: 'Montserrat', fontWeight: 700, fontSize: 108, letterSpacing: 2, uppercase: true, x: 50, y: 11, color: '#FFFFFF', shadow: { enabled: true, color: '#4DF2FF', opacity: 0.9, blur: 16, offsetX: 0, offsetY: 0 }, animationIn: 'fade' },
+      { text: '{{price}}', fontId: 'montserrat', fontFamily: 'Montserrat', fontWeight: 700, fontSize: 102, x: 50, y: 68, color: '#FFFFFF', background: { enabled: true, color: '#181E26', opacity: 0.72, paddingX: 60, paddingY: 14, radius: 24, borderColor: '#000000', borderWidth: 0 }, backgroundGroup: 'neon_lower_scrim', groupBox: { x: 11.4, y: 63.2, width: 77, height: 25 }, shadow: { enabled: true, color: '#4DF2FF', opacity: 0.9, blur: 16, offsetX: 0, offsetY: 0 }, animationIn: 'fade' },
+      { text: '{{suburb}}, {{city}}', fontId: 'montserrat', fontFamily: 'Montserrat', fontWeight: 700, fontSize: 44, letterSpacing: 1.5, uppercase: true, x: 50, y: 79, color: '#FFFFFF', backgroundGroup: 'neon_lower_scrim', shadow: { enabled: true, color: '#4DF2FF', opacity: 0.85, blur: 12, offsetX: 0, offsetY: 0 }, animationIn: 'fade' },
+      { text: '{{beds}} BEDS • {{baths}} BATHS', fontId: 'montserrat', fontFamily: 'Montserrat', fontWeight: 700, fontSize: 36, letterSpacing: 1.5, uppercase: true, x: 50, y: 85, color: '#FFFFFF', backgroundGroup: 'neon_lower_scrim', shadow: { enabled: true, color: '#4DF2FF', opacity: 0.85, blur: 12, offsetX: 0, offsetY: 0 }, animationIn: 'fade' },
+      { text: '{{agent_name}} • {{agency_name}}', fontId: 'montserrat', fontFamily: 'Montserrat', fontWeight: 700, fontSize: 30, letterSpacing: 1.5, uppercase: true, x: 50, y: 93, color: '#FFFFFF', background: { enabled: true, color: '#181E26', opacity: 0.95, paddingX: 32, paddingY: 10, radius: 999, borderColor: '#29E3FF', borderWidth: 2 }, shadow: { enabled: true, color: '#4DF2FF', opacity: 0.8, blur: 10, offsetX: 0, offsetY: 0 }, animationIn: 'fade' },
+    ],
+  }),
+  preset({
+    id: 'preset_sculptural_pill_badge', name: 'Sculptural Pill-Badge Overlay', category: 'Luxury', aspectRatio: '4:5',
+    layers: [
+      { text: 'FOR SALE', fontId: 'dmsans', fontFamily: 'DM Sans', fontWeight: 700, fontSize: 28, letterSpacing: 1.5, uppercase: true, align: 'left', x: 21.2, y: 10.75, color: '#F8FAFC', background: { enabled: true, color: '#1E2D3D', opacity: 0.95, paddingX: 28, paddingY: 6, radius: 999, borderColor: '#9C7A54', borderWidth: 6 }, backgroundGroup: 'sculptural_pill', groupBox: { x: 5.8, y: 6.4, width: 51.1, height: 21.9 }, shadow: { enabled: false, color: '#000000', opacity: 0.35, blur: 8, offsetX: 0, offsetY: 3 }, animationIn: 'fade' },
+      { text: '{{price}}', fontId: 'dmsans', fontFamily: 'DM Sans', fontWeight: 700, fontSize: 70, align: 'left', x: 31.2, y: 14.75, color: '#F8FAFC', backgroundGroup: 'sculptural_pill', shadow: { enabled: false, color: '#000000', opacity: 0.35, blur: 8, offsetX: 0, offsetY: 3 }, animationIn: 'fade' },
+      { text: '{{suburb}}, {{city}}', fontId: 'dmsans', fontFamily: 'DM Sans', fontWeight: 700, fontSize: 32, letterSpacing: 1.5, uppercase: true, align: 'left', x: 27.9, y: 19.5, color: '#F8FAFC', backgroundGroup: 'sculptural_pill', shadow: { enabled: false, color: '#000000', opacity: 0.35, blur: 8, offsetX: 0, offsetY: 3 }, animationIn: 'fade' },
+      { text: '{{beds}} BEDS • {{baths}} BATHS', fontId: 'dmsans', fontFamily: 'DM Sans', fontWeight: 700, fontSize: 28, letterSpacing: 1.5, uppercase: true, align: 'left', x: 24.4, y: 21.95, color: '#F8FAFC', backgroundGroup: 'sculptural_pill', shadow: { enabled: false, color: '#000000', opacity: 0.35, blur: 8, offsetX: 0, offsetY: 3 }, animationIn: 'fade' },
+      { text: '{{agent_name}} • {{agency_name}}', fontId: 'dmsans', fontFamily: 'DM Sans', fontWeight: 700, fontSize: 24, letterSpacing: 1.5, uppercase: true, align: 'left', x: 30.8, y: 24.25, color: '#F8FAFC', backgroundGroup: 'sculptural_pill', shadow: { enabled: false, color: '#000000', opacity: 0.35, blur: 8, offsetX: 0, offsetY: 3 }, animationIn: 'fade' },
+    ],
+  }),
+];
+
+// ── Color palettes for the Text Overlay editor ───────────────────────────────
+
+export interface OverlayPaletteColour {
+  hex: string;
+  label: string;
+}
+export interface OverlayPalette {
+  id: string;
+  name: string;
+  colours: OverlayPaletteColour[];
+}
+
+export const TEXT_OVERLAY_COLOR_PALETTES: OverlayPalette[] = [
+  {
+    id: 'editorial_serif_villa',
+    name: 'Editorial Serif & Geometric Sans',
+    colours: [
+      { hex: '#FFFFFF', label: 'Primary text' },
+      { hex: '#C8C0B4', label: 'Warm raw concrete' },
+      { hex: '#232526', label: 'Dark bronze charcoal' },
+      { hex: '#A67B5B', label: 'Natural wood soffit' },
+      { hex: '#4A5D3F', label: 'Olive forest green' },
+    ],
+  },
+  {
+    id: 'modern_sans_gold_banner',
+    name: 'Sleek Modern Sans & Gold Banner',
+    colours: [
+      { hex: '#FFFFFF', label: 'Primary text' },
+      { hex: '#C6A664', label: 'Warm metallic gold' },
+      { hex: '#1D3554', label: 'Deep twilight navy' },
+      { hex: '#F5C27B', label: 'Warm tungsten glow' },
+      { hex: '#8C583A', label: 'Teak wood cladding' },
+      { hex: '#8D9194', label: 'Cool concrete' },
+    ],
+  },
+  {
+    id: 'neon_glow_penthouse',
+    name: 'High-Contrast Futuristic Neon Glow',
+    colours: [
+      { hex: '#FFFFFF', label: 'Primary text' },
+      { hex: '#4DF2FF', label: 'Electric cyan glow' },
+      { hex: '#181E26', label: 'Frosted slate scrim' },
+      { hex: '#29E3FF', label: 'Cyan trim' },
+      { hex: '#A855F7', label: 'Violet wall light' },
+      { hex: '#E6E9EC', label: 'Off-white wall' },
+      { hex: '#E8E2D8', label: 'Cream bouclé seating' },
+    ],
+  },
+  {
+    id: 'sculptural_pill_badge',
+    name: 'Sculptural Pill-Badge Overlay',
+    colours: [
+      { hex: '#F8FAFC', label: 'Off-white text' },
+      { hex: '#1E2D3D', label: 'Deep slate navy pill' },
+      { hex: '#9C7A54', label: 'Brushed bronze border' },
+      { hex: '#E8C6B0', label: 'Soft peach sky' },
+      { hex: '#F4DFC8', label: 'Blush sunset sky' },
+      { hex: '#8A5A3C', label: 'Warm cedar siding' },
+      { hex: '#D8C3A5', label: 'Travertine stone' },
+      { hex: '#2C5364', label: 'Infinity pool water' },
+    ],
+  },
 ];
 
 // ── Template palette for thumbnail cards ────────────────────────────────────

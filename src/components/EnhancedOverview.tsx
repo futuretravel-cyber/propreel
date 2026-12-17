@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { userHasAgencyBundle } from '../../lib/bundles';
 import { formatZar, formatRelative, formatDate, creditListZar, displayProjectTitle } from '../lib/utils';
 import { PropReelAPI, Project, CreditReportData, ReferralStats } from '../lib/api';
 import { PLANS, RETENTION_DAYS, SIGNUP_BONUS } from '../lib/constants';
@@ -8,7 +9,7 @@ import { IMAGE_EDIT_CREDITS, DESCRIPTION_CREDITS, SOCIAL_POST_CREDITS, FLASHHEAD
 import CreditAmount, { creditText } from './CreditAmount';
 import { track } from '../lib/analytics';
 import UpgradeToProCTA from './UpgradeToProCTA';
-import { Video, Zap, List, Activity, BarChart3, PieChart as PieIcon, ChevronRight, Loader2, Image as ImageIcon, Sparkles, X, FileText, Camera, Users, MessageCircle, Facebook, Twitter, Linkedin, Mail } from 'lucide-react';
+import { Video, Zap, List, Activity, BarChart3, PieChart as PieIcon, ChevronRight, Loader2, Image as ImageIcon, Sparkles, X, FileText, Camera, Users, MessageCircle, Facebook, Twitter, Linkedin, Mail, Building2 } from 'lucide-react';
 import { XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, AreaChart, Area, PieChart, Pie, Cell } from 'recharts';
 
 // ─── Real-data dashboard: stats come from the credits ledger and projects DB ──
@@ -262,6 +263,7 @@ export default function EnhancedOverview() {
 
   // Subscription details from the real user record
   const sub = user?.subscription;
+  const showAgencySetupPrompt = userHasAgencyBundle(user) && !user?.agencyId;
   // Plan names live in PLANS — looking them up in TIERS (video tiers) never
   // matched, so the badge printed the raw id ("PROFESSIONAL").
   const planName = sub?.planId ? PLANS.find(p => p.id === sub.planId)?.name || sub.planId : null;
@@ -308,6 +310,23 @@ export default function EnhancedOverview() {
           <CreditExplorerInline />
         </div>
       </div>
+
+      {showAgencySetupPrompt && (
+        <div className="card-dark p-5 border border-purple-500/40 bg-gradient-to-r from-purple-700/20 to-purple-900/10">
+          <div className="flex flex-col sm:flex-row sm:items-center gap-4">
+            <div className="w-12 h-12 rounded-xl bg-purple-500/20 flex items-center justify-center shrink-0">
+              <Building2 className="w-6 h-6 text-purple-300" />
+            </div>
+            <div className="flex-1">
+              <h2 className="text-lg font-bold text-white">Set up your agency</h2>
+              <p className="text-sm text-ink-300 mt-1">
+                Your Agency or Brokerage bundle is active. Create your agency to add your team and manage shared credits.
+              </p>
+            </div>
+            <Link to="/agency/signup" className="btn btn-primary whitespace-nowrap">Set up your agency</Link>
+          </div>
+        </div>
+      )}
 
       <UpgradeToProCTA />
 

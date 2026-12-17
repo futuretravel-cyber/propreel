@@ -1,7 +1,7 @@
 import { createHash } from 'crypto';
 import { VercelRequest, VercelResponse } from '@vercel/node';
 import { verifyPaystackSignature, jsonWithPythonSpaces, escapeNonAscii } from '../../lib/paystack';
-import { addCredits, createSubscription, getUser, allocateMonthlyCredits, updateUser, creditTtlIso } from '../../lib/userService';
+import { addCredits, createSubscription, getUser, allocateMonthlyCredits, updateUser, creditTtlIso, recordPurchasedBundle } from '../../lib/userService';
 import { generateInvoicePdf } from '../../lib/invoice';
 import { clearDunningAndNotify } from '../../lib/dunning';
 import { sendEmail, paymentFailedTemplate } from '../../lib/email';
@@ -413,6 +413,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       // bundle named in the ledger and on the invoice (see verify.ts).
       const bundleId = String(data.metadata?.bundle_id || '');
       const bundleName = String(data.metadata?.bundle_name || '');
+      // Remember Agency/Brokerage bundle purchases so the dashboard shows the
+      // Agency menu for setting up an agency after checkout is approved.
+      await recordPurchasedBundle(userId, bundleId);
       const grantLabel = bundleName
         ? `12-month ${bundleName} bundle: R${amount} (${creditsGranted} credits)`
         : `Credit purchase: R${amount} (${creditsGranted} credits)`;

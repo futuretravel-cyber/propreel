@@ -111,6 +111,8 @@ export interface User {
   /** Two-step verification (authenticator app) */
   twoFactorEnabled?: boolean;
   twoFactorOptIn?: boolean;
+  /** 12-month bundles this user has paid for (ids from lib/bundles.ts). */
+  purchasedBundles?: string[];
   /** Plan picked at signup (pre-subscription) — the trial card upgrades to it */
   planId?: string | null;
   /** Temporary ("trial") account — 7 days from signup, see lib/trial.ts */

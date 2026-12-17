@@ -2946,6 +2946,112 @@ def _pr_paste_alpha(canvas, im, x, y) -> None:
     canvas.alpha_composite(im, (max(0, x), max(0, y)))
 
 
+def _pr_linear_gradient(size, from_rgb, to_rgb, angle_deg: float):
+    """Return an RGB image with a CSS-style linear gradient (0deg = up, 90deg = right)."""
+    from PIL import Image
+    import math as _math
+    w = max(1, int(round(size[0])))
+    h = max(1, int(round(size[1])))
+    img = Image.new("RGB", (w, h))
+    px = img.load()
+    theta = _math.radians(angle_deg)
+    dx = _math.sin(theta)
+    dy = -_math.cos(theta)
+    fr, fg, fb = from_rgb
+    tr, tg, tb = to_rgb
+
+    def _mix(t: float):
+        t = max(0.0, min(1.0, t))
+        return (
+            int(round(fr + (tr - fr) * t)),
+            int(round(fg + (tg - fg) * t)),
+            int(round(fb + (tb - fb) * t)),
+        )
+
+    if abs(dx - 1.0) < 1e-3 and abs(dy) < 1e-3:
+        for x in range(w):
+            c = _mix(x / max(1, w - 1))
+            for y in range(h):
+                px[x, y] = c
+    elif abs(dx) < 1e-3 and abs(dy - 1.0) < 1e-3:
+        for y in range(h):
+            c = _mix(y / max(1, h - 1))
+            for x in range(w):
+                px[x, y] = c
+    else:
+        corners = [(0, 0), (w - 1, 0), (0, h - 1), (w - 1, h - 1)]
+        projs = [x * dx + y * dy for x, y in corners]
+        pmin, pmax = min(projs), max(projs)
+        span = max(1e-6, pmax - pmin)
+        for y in range(h):
+            for x in range(w):
+                px[x, y] = _mix((x * dx + y * dy - pmin) / span)
+    return img
+
+
+def _pr_paint_background(canvas, rect, radius: float, bg: dict, scale: float) -> None:
+    """Draw a solid or gradient rounded background box with optional border."""
+    from PIL import Image, ImageDraw
+    x0, y0, x1, y1 = rect
+    bw = max(1, int(round(x1 - x0)))
+    bh = max(1, int(round(y1 - y0)))
+    opacity = _pr_num(bg.get("opacity"), 0, 1, 0.65)
+    grad = bg.get("gradient") if isinstance(bg.get("gradient"), dict) else {}
+    if grad.get("enabled"):
+        grad_img = _pr_linear_gradient(
+            (bw, bh),
+            _pr_hex(grad.get("from"), (255, 255, 255)),
+            _pr_hex(grad.get("to"), (0, 0, 0)),
+            _pr_num(grad.get("angle"), 0, 360, 90),
+        ).convert("RGBA")
+        mask = Image.new("L", (bw, bh), 0)
+        ImageDraw.Draw(mask).rounded_rectangle(
+            (0, 0, bw - 1, bh - 1),
+            radius=max(0, min(radius, bw / 2.0, bh / 2.0)),
+            fill=int(round(opacity * 255)),
+        )
+        grad_img.putalpha(mask)
+        canvas.alpha_composite(grad_img, (int(round(x0)), int(round(y0))))
+    else:
+        d = ImageDraw.Draw(canvas)
+        d.rounded_rectangle(
+            (x0, y0, x1, y1),
+            radius=max(0, min(radius, (x1 - x0) / 2.0, (y1 - y0) / 2.0)),
+            fill=(*_pr_hex(bg.get("color"), (0, 0, 0)), int(round(opacity * 255))),
+        )
+    border_px = min(40.0, _pr_num(bg.get("borderWidth"), 0, 20, 0) * scale)
+    if border_px >= 0.5:
+        d = ImageDraw.Draw(canvas)
+        d.rounded_rectangle(
+            (x0, y0, x1, y1),
+            radius=max(0, min(radius, (x1 - x0) / 2.0, (y1 - y0) / 2.0)),
+            outline=(*_pr_hex(bg.get("borderColor"), (0, 0, 0)), 255),
+            width=max(1, int(round(border_px))),
+        )
+
+
+def _pr_render_group_box(layer: dict, width: int, height: int):
+    """Render the shared background box for a layer group to an RGBA image."""
+    from PIL import Image
+    box = layer.get("groupBox") if isinstance(layer.get("groupBox"), dict) else None
+    bg = layer.get("background") if isinstance(layer.get("background"), dict) else None
+    if not box or not bg or not bg.get("enabled"):
+        return None
+    x_pct = _pr_num(box.get("x"), 0, 100, 0)
+    y_pct = _pr_num(box.get("y"), 0, 100, 0)
+    w_pct = _pr_num(box.get("width"), 1, 100, 50)
+    h_pct = _pr_num(box.get("height"), 1, 100, 20)
+    bw = max(1, int(round(width * w_pct / 100.0)))
+    bh = max(1, int(round(height * h_pct / 100.0)))
+    canvas = Image.new("RGBA", (bw, bh), (0, 0, 0, 0))
+    scale = width / 1080.0
+    radius = min(_pr_num(bg.get("radius"), 0, 999, 18) * scale, bh / 2.0, bw / 2.0)
+    _pr_paint_background(canvas, (0, 0, bw, bh), radius, bg, scale)
+    left = int(round(width * x_pct / 100.0))
+    top = int(round(height * y_pct / 100.0))
+    return {"img": canvas, "left": left, "top": top}
+
+
 def _pr_render_text_layer(layer: dict, width: int, height: int, work_dir: str, font_cache: dict):
     """Render one text layer to a tight RGBA image using Pillow."""
     from PIL import Image, ImageDraw, ImageFilter
@@ -3005,9 +3111,11 @@ def _pr_render_text_layer(layer: dict, width: int, height: int, work_dir: str, f
     block_w = max([1.0] + widths)
     block_h = line_advance * len(lines) + font_px * 0.12
     bg = layer.get("background") if isinstance(layer.get("background"), dict) else {}
-    bg_on = bool(bg.get("enabled"))
+    grouped = bool(str(layer.get("backgroundGroup") or "").strip())
+    bg_on = bool(bg.get("enabled")) and not grouped
     pad_x = _pr_num(bg.get("paddingX"), 0, 120, 28) * scale if bg_on else 0.0
     pad_y = _pr_num(bg.get("paddingY"), 0, 80, 14) * scale if bg_on else 0.0
+    border_px = min(40.0, _pr_num(bg.get("borderWidth"), 0, 20, 0) * scale) if bg_on else 0.0
     box_w = block_w + 2 * pad_x
     box_h = block_h + 2 * pad_y
     sh = layer.get("shadow") if isinstance(layer.get("shadow"), dict) else {}
@@ -3024,11 +3132,8 @@ def _pr_render_text_layer(layer: dict, width: int, height: int, work_dir: str, f
     img_h = max(1, int(_math.ceil(box_h)) + 2 * margin)
     canvas = Image.new("RGBA", (img_w, img_h), (0, 0, 0, 0))
     if bg_on:
-        d = ImageDraw.Draw(canvas)
-        radius = min(_pr_num(bg.get("radius"), 0, 120, 18) * scale, box_h / 2, box_w / 2)
-        bg_rgb = _pr_hex(bg.get("color"), (0, 0, 0))
-        bg_a = int(round(_pr_num(bg.get("opacity"), 0, 1, 0.65) * 255))
-        d.rounded_rectangle((margin, margin, margin + box_w, margin + box_h), radius=max(0, radius), fill=(*bg_rgb, bg_a))
+        radius = min(_pr_num(bg.get("radius"), 0, 999, 18) * scale, box_h / 2.0, box_w / 2.0)
+        _pr_paint_background(canvas, (margin, margin, margin + box_w, margin + box_h), radius, bg, scale)
 
     text_img = Image.new("RGBA", (img_w, img_h), (0, 0, 0, 0))
     td = ImageDraw.Draw(text_img)
@@ -3190,9 +3295,44 @@ def _pr_burn_text_layers(input_path: str, output_path: str, layers, width: int, 
     clean = [l for l in (layers or []) if isinstance(l, dict) and str(l.get("resolvedText") if l.get("resolvedText") is not None else (l.get("text") or "")).strip()]
     if not clean:
         return False
+    clean = clean[:20]
     font_cache: dict = {}
+    group_metas = []
+    seen_groups = set()
+    for l in clean:
+        gid = str(l.get("backgroundGroup") or "").strip()
+        if not gid or gid in seen_groups:
+            continue
+        seen_groups.add(gid)
+        anchor = next(
+            (q for q in clean
+             if str(q.get("backgroundGroup") or "").strip() == gid
+             and isinstance(q.get("background"), dict)
+             and q.get("background", {}).get("enabled")
+             and isinstance(q.get("groupBox"), dict)),
+            None,
+        )
+        if not anchor:
+            continue
+        rendered_box = _pr_render_group_box(anchor, width, height)
+        if not rendered_box:
+            continue
+        timing = anchor.get("timing") if isinstance(anchor.get("timing"), dict) else {}
+        mode = str(timing.get("mode") or "entire")
+        if mode == "entire":
+            start, end = 0.0, 1e9
+        else:
+            start = max(0.0, _pr_num(anchor.get("startTime"), 0, 3600, 0))
+            end = max(start + 0.1, _pr_num(anchor.get("endTime"), 0, 3600, start + 5.0))
+        dur = _pr_num(anchor.get("animationDuration"), 0.1, 3, 0.5)
+        group_metas.append({
+            **rendered_box,
+            "start": start, "end": end, "mode": mode, "dur": dur,
+            "anim_in": str(anchor.get("animationIn") or "none"),
+            "anim_out": str(anchor.get("animationOut") or "none"),
+        })
     metas = []
-    for l in clean[:20]:
+    for l in clean:
         rendered = _pr_render_text_layer(l, width, height, work_dir, font_cache)
         if not rendered:
             continue
@@ -3210,8 +3350,9 @@ def _pr_burn_text_layers(input_path: str, output_path: str, layers, width: int, 
             "anim_in": str(l.get("animationIn") or "none"),
             "anim_out": str(l.get("animationOut") or "none"),
         })
-    if not metas:
+    if not metas and not group_metas:
         return False
+    metas = group_metas + metas
     fps = _pr_probe_fps(input_path)
     try:
         duration = _media_duration(input_path)

@@ -363,7 +363,7 @@ export default function EnhancedProjects() {
         </div>
 
         {/* Main Content */}
-        <div className="flex-1 space-y-4">
+        <div className="flex-1 min-w-0 space-y-4">
           {/* Search & View */}
           <div className="card-dark p-4">
             <div className="flex flex-col md:flex-row gap-3">
@@ -381,7 +381,7 @@ export default function EnhancedProjects() {
               <button onClick={() => setFavoritesOnly(!favoritesOnly)} className={`flex items-center gap-1 px-3 py-1 rounded-full text-xs font-medium transition ${favoritesOnly ? 'bg-yellow-500/20 text-yellow-300 border border-yellow-500/30' : 'bg-white/5 text-ink-400 hover:text-white'}`}>
                 <Star className={`w-3 h-3 ${favoritesOnly ? 'fill-yellow-400' : ''}`} /> Favorites only
               </button>
-              <div className="flex items-center gap-1 px-1" role="group" aria-label="Filter by project type">
+              <div className="flex flex-wrap items-center gap-1 px-1 min-w-0" role="group" aria-label="Filter by project type">
                 {([['all', 'All'], ['REEL', 'Video'], ['AVATAR', 'AI Avatar Video'], ['IMAGE', 'Images'], ['SOCIAL', 'Social']] as const).map(([k, label]) => (
                   <button key={k} onClick={() => setKindFilter(k)} className={`px-3 py-1 rounded-full text-xs font-medium transition ${kindFilter === k ? 'bg-purple-700/20 text-purple-300 border border-purple-500/30' : 'bg-white/5 text-ink-400 hover:text-white border border-transparent'}`}>
                     {label}
@@ -499,7 +499,7 @@ export default function EnhancedProjects() {
                         <p className="text-ink-500 text-xs">{formatRelative(p.createdAt)}</p>
                       </div>
                     </div>
-                    <div className="flex gap-2 mt-3 pt-3 border-t border-white/5">
+                    <div className="flex flex-wrap gap-2 mt-3 pt-3 border-t border-white/5">
                       {p.videoUrl && p.status === 'READY' && (
                         <button
                           onClick={() => { window.location.href = `/api/projects?action=social_pack&user_id=${encodeURIComponent(user!.id)}&id=${encodeURIComponent(p.id)}`; }}
@@ -567,10 +567,11 @@ export default function EnhancedProjects() {
 
           {!loading && view === 'list' && filtered.length > 0 && (
             <div className="card-dark overflow-hidden">
-              <table className="w-full">
-                <thead>
-                  <tr className="border-b border-white/5">
-                    <th className="text-left px-4 py-3 text-xs font-semibold text-ink-400 uppercase">Property</th>
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[720px]">
+                  <thead>
+                    <tr className="border-b border-white/5">
+                      <th className="text-left px-4 py-3 text-xs font-semibold text-ink-400 uppercase">Property</th>
                     <th className="text-left px-4 py-3 text-xs font-semibold text-ink-400 uppercase">Price</th>
                     <th className="text-left px-4 py-3 text-xs font-semibold text-ink-400 uppercase">Status</th>
                     <th className="text-left px-4 py-3 text-xs font-semibold text-ink-400 uppercase">Folder</th>
@@ -597,8 +598,9 @@ export default function EnhancedProjects() {
                       <td className="px-4 py-3 text-xs text-ink-500">{formatRelative(p.createdAt)}</td>
                     </tr>
                   ))}
-                </tbody>
-              </table>
+                  </tbody>
+                </table>
+              </div>
             </div>
           )}
         </div>

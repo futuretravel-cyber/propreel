@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { useConfirm } from '../context/ConfirmContext';
+import { canAccessAgency } from '../../lib/bundles';
 import { formatDate, formatRelative, formatZar } from '../lib/utils';
 import { PropReelAPI } from '../lib/api';
 import { Users, Plus, Zap, TrendingUp, Mail, Settings, BarChart3, CheckCircle2, Send, Gift, Film, Download, Building2, Clock, Mic, Upload, Loader2 } from 'lucide-react';
@@ -307,7 +308,7 @@ This removes their account, projects and sign-ins — it cannot be undone. The e
 
   // ── No agency yet → creation CTA (owners create via /agency/signup) ──
   if (!loading && !agency && !user?.agencyId) {
-    const canCreate = user?.role === 'AGENCY_OWNER' || user?.role === 'ADMIN' || !user?.agencyId;
+    const canCreate = canAccessAgency(user);
     return (
       <div className="space-y-6 animate-fade-in">
         <div className="card-dark p-10 text-center">
@@ -559,7 +560,8 @@ This removes their account, projects and sign-ins — it cannot be undone. The e
               <h3 className="font-semibold text-white text-sm">Agent Balances</h3>
               <p className="text-xs text-ink-500 mt-0.5">Personal credits per agent. Pool renders are deducted from the shared pool and appear in each agent's ledger as “agency pool”.</p>
             </div>
-            <table className="w-full">
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[760px]">
               <thead>
                 <tr className="border-b border-white/5">
                   <th className="text-left px-4 py-3 text-xs font-semibold text-ink-400 uppercase">Member</th>
@@ -601,7 +603,8 @@ This removes their account, projects and sign-ins — it cannot be undone. The e
                   </tr>
                 ))}
               </tbody>
-            </table>
+              </table>
+            </div>
           </div>
         </div>
       )}
@@ -636,10 +639,11 @@ This removes their account, projects and sign-ins — it cannot be undone. The e
             </div>
           )}
           <div className="card-dark overflow-hidden">
-            <table className="w-full">
-              <thead>
-                <tr className="border-b border-white/5">
-                  <th className="text-left px-4 py-3 text-xs font-semibold text-ink-400 uppercase">Member</th>
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[720px]">
+                <thead>
+                  <tr className="border-b border-white/5">
+                    <th className="text-left px-4 py-3 text-xs font-semibold text-ink-400 uppercase">Member</th>
                   <th className="text-left px-4 py-3 text-xs font-semibold text-ink-400 uppercase">Role</th>
                   <th className="text-left px-4 py-3 text-xs font-semibold text-ink-400 uppercase">⚡ Credits</th>
                   <th className="text-left px-4 py-3 text-xs font-semibold text-ink-400 uppercase">Joined</th>
@@ -668,7 +672,8 @@ This removes their account, projects and sign-ins — it cannot be undone. The e
                   </tr>
                 ))}
               </tbody>
-            </table>
+              </table>
+            </div>
           </div>
         </div>
       )}
@@ -837,7 +842,8 @@ function AgencyLiveUsage({ userId }: { userId: string }) {
           <h3 className="font-semibold text-white text-sm">Who is using credits</h3>
           <p className="text-xs text-ink-500 mt-0.5">Credit activity only — each agent's videos and images stay in their own dashboard.</p>
         </div>
-        <table className="w-full">
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[760px]">
           <thead>
             <tr className="border-b border-white/5">
               <th className="text-left px-4 py-3 text-xs font-semibold text-ink-400 uppercase">Agent</th>
@@ -883,7 +889,8 @@ function AgencyLiveUsage({ userId }: { userId: string }) {
             })}
             {usage.agents.length === 0 && <tr><td colSpan={5} className="px-4 py-6 text-center text-sm text-ink-400">No agents yet.</td></tr>}
           </tbody>
-        </table>
+          </table>
+        </div>
       </div>
     </div>
   );
@@ -991,9 +998,10 @@ function AgencyReportsPanel({ userId, agency, onRegenerated }: { userId: string;
         {reports.length === 0 ? (
           <p className="p-6 text-sm text-ink-400 text-center">No reports yet — generate one above, or wait for the 1st-of-month cron.</p>
         ) : (
-          <table className="w-full">
-            <tbody>
-              {reports.map(r => (
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[640px]">
+              <tbody>
+                {reports.map(r => (
                 <tr key={r.month} className="border-b border-white/5 last:border-0">
                   <td className="px-4 py-3 text-sm font-medium text-white">{new Date(r.month + '-01').toLocaleDateString('en-ZA', { month: 'long', year: 'numeric' })}</td>
                   <td className="px-4 py-3 text-sm text-ink-400">{r.totalCreditsUsed.toLocaleString()} ⚡ · {r.agentCount} agent{r.agentCount === 1 ? '' : 's'}</td>
@@ -1005,8 +1013,9 @@ function AgencyReportsPanel({ userId, agency, onRegenerated }: { userId: string;
                   </td>
                 </tr>
               ))}
-            </tbody>
-          </table>
+              </tbody>
+            </table>
+          </div>
         )}
       </div>
 
