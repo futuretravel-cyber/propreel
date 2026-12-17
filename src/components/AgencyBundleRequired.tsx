@@ -16,7 +16,7 @@ export default function AgencyBundleRequired({ standalone = false }: { standalon
         You need the Agency or Brokerage bundle to set up and manage an agency.
       </p>
       <Link to="/pricing" className="btn btn-primary w-full">Buy the Agency or Brokerage bundle</Link>
-      <Link to="/dashboard" className="btn w-full mt-3">Back to Dashboard</Link>
+      <Link to="/dashboard" className="btn btn-secondary w-full mt-3">Back to Dashboard</Link>
     </div>
   );
 

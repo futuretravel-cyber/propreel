@@ -607,8 +607,12 @@ export async function authRoutes(req: VercelRequest, res: VercelResponse, action
         const noticeRl = await consumeRateLimit('register_notice', normalized, 3, 3600);
         if (noticeRl.allowed) {
           try {
-            const origin = siteOrigin(req);
-            const tpl = accountExistsTemplate(`${origin}/login`, `${origin}/forgot-password`);
+            // Send sign-in and reset links to the account's home site, not the
+            // site where the duplicate signup was attempted.
+            const accountOrigin = isSaAccountAllowed(existing)
+              ? 'https://www.propreel.co.za'
+              : 'https://propreel.net';
+            const tpl = accountExistsTemplate(`${accountOrigin}/login`, `${accountOrigin}/forgot-password`);
             const sent = await sendEmail({ to: existing.email, subject: tpl.subject, html: tpl.html, text: tpl.text });
             if (!sent.ok) console.error('Existing-account signup notice failed:', sent.error);
           } catch (noticeErr) {
