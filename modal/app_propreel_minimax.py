@@ -357,7 +357,10 @@ image = modal.Image.debian_slim().apt_install(
     "python-dotenv",
     "fal-client==1.0.3",
     "fastapi",
-    "pydantic"
+    "pydantic",
+    # Text overlays: convert uploaded .woff2 fonts to TTF/OTF for Pillow.
+    "fonttools",
+    "brotli"
 ).add_local_file(str(Path(__file__).parent / "image_prompts.py"), remote_path="/root/image_prompts.py").add_local_file(str(Path(__file__).parent / "camera_prompts.py"), remote_path="/root/camera_prompts.py")
 
 
@@ -901,6 +904,10 @@ class RenderVideoRequest(BaseModel):
     # in two, so no extra charge lands at assembly. Ignored for ESSENTIAL
     # (local FFmpeg render — no clips to review).
     review: bool = False
+    # Text Overlay & Templates: explicit aspect ratio (9:16, 1:1, 4:5, 16:9)
+    # and resolved text layers. Empty layers leave the render path unchanged.
+    aspect_ratio: Optional[str] = None
+    text_layers: Optional[List[dict]] = None
 
 class CancelRenderRequest(BaseModel):
     # render record_id or flashhead job_id — both live in the jobs/ store
@@ -2801,6 +2808,490 @@ def tut_tts_one(text: str, voice: str = "charlize") -> tuple:
     return base64.b64encode(mp3).decode("ascii"), round(float(tts_seconds), 2)
 
 
+# ═══════════════════════════════════════════════════════════════════════════
+# TEXT OVERLAY BURN-IN
+# ═══════════════════════════════════════════════════════════════════════════
+
+def _canvas_dims(orientation: str, aspect_ratio: str | None = None) -> tuple[int, int]:
+    """Delivery canvas for an orientation and optional explicit aspect ratio."""
+    ar = str(aspect_ratio or "").strip()
+    if ar == "9:16":
+        return 1080, 1920
+    if ar == "1:1":
+        return 1080, 1080
+    if ar == "4:5":
+        return 1080, 1350
+    if ar == "16:9":
+        return 1920, 1080
+    if orientation == "PORTRAIT":
+        return 1080, 1920
+    return 1920, 1080
+
+
+def _pr_num(value, lo: float, hi: float, default: float) -> float:
+    try:
+        n = float(value)
+    except Exception:
+        return float(default)
+    if n != n:  # NaN
+        return float(default)
+    return max(lo, min(hi, n))
+
+
+def _pr_hex(value, fallback=(255, 255, 255)) -> tuple[int, int, int]:
+    import re as _re
+    s = str(value or "").strip()
+    if _re.fullmatch(r"#[0-9a-fA-F]{6}", s):
+        return int(s[1:3], 16), int(s[3:5], 16), int(s[5:7], 16)
+    if _re.fullmatch(r"#[0-9a-fA-F]{3}", s):
+        return int(s[1] * 2, 16), int(s[2] * 2, 16), int(s[3] * 2, 16)
+    return fallback
+
+
+def _pr_fallback_font(bold: bool) -> str:
+    paths = [
+        "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf" if bold else "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+        "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+    ]
+    for p in paths:
+        if os.path.exists(p):
+            return p
+    return ""
+
+
+def _pr_fetch_font(layer: dict, work_dir: str, cache: dict) -> str:
+    """Resolve a layer's font URL to a local TTF/OTF path (cached)."""
+    url = str(layer.get("fontUrl") or "").strip()
+    fallback = _pr_fallback_font(int(_pr_num(layer.get("fontWeight"), 400, 700, 400)) >= 600)
+    if not url:
+        return fallback
+    if url in cache:
+        return cache[url]
+    try:
+        import hashlib as _hashlib
+        from urllib.parse import urlparse
+        if not url.startswith("https://"):
+            raise ValueError("font URL must be https")
+        host = (urlparse(url).hostname or "").lower()
+        if not (_our_s3_object(url) or host.endswith("propreel.co.za") or host.endswith("propreel.net") or host.endswith(".vercel.app")):
+            raise ValueError("font host not allowed")
+        data = fetch_media(url, timeout=60)
+        if len(data) < 4 or len(data) > 5 * 1024 * 1024:
+            raise ValueError("font file size invalid")
+        if data[:4] == b"wOF2":
+            from fontTools.ttLib import TTFont
+            import io as _io
+            f = TTFont(_io.BytesIO(data))
+            f.flavor = None
+            out = _io.BytesIO()
+            f.save(out)
+            data = out.getvalue()
+        ext = ".otf" if data[:4] == b"OTTO" else ".ttf"
+        path = os.path.join(work_dir, f"font_{_hashlib.sha1(url.encode()).hexdigest()[:12]}{ext}")
+        with open(path, "wb") as fh:
+            fh.write(data)
+        cache[url] = path
+        return path
+    except Exception as e:
+        print(f"text overlay font fetch failed ({url[:80]}): {e}")
+        cache[url] = fallback
+        return fallback
+
+
+def _pr_load_font(path: str, px: float, bold: bool):
+    from PIL import ImageFont
+    font = None
+    if path:
+        try:
+            font = ImageFont.truetype(path, size=max(1, int(round(px))))
+        except Exception as e:
+            print(f"text overlay font load failed ({path}): {e}")
+    if font is None:
+        font = ImageFont.load_default()
+    if bold:
+        try:
+            axes = font.get_variation_axes()
+            vals = []
+            for a in axes:
+                name = a.get("name", "")
+                if isinstance(name, bytes):
+                    name = name.decode("utf-8", "ignore")
+                if str(name).lower() in ("weight", "wght"):
+                    vals.append(700)
+                else:
+                    vals.append(a.get("default", a.get("minimum", 0)))
+            font.set_variation_by_axes(vals)
+        except Exception:
+            try:
+                font.set_variation_by_name("Bold")
+            except Exception:
+                pass
+    return font
+
+
+def _pr_paste_alpha(canvas, im, x, y) -> None:
+    x = int(round(x))
+    y = int(round(y))
+    cw, ch = canvas.size
+    if x >= cw or y >= ch or x + im.width <= 0 or y + im.height <= 0:
+        return
+    sx0 = max(0, -x)
+    sy0 = max(0, -y)
+    sx1 = min(im.width, cw - x)
+    sy1 = min(im.height, ch - y)
+    if sx1 <= sx0 or sy1 <= sy0:
+        return
+    if (sx0, sy0, sx1, sy1) != (0, 0, im.width, im.height):
+        im = im.crop((sx0, sy0, sx1, sy1))
+    canvas.alpha_composite(im, (max(0, x), max(0, y)))
+
+
+def _pr_render_text_layer(layer: dict, width: int, height: int, work_dir: str, font_cache: dict):
+    """Render one text layer to a tight RGBA image using Pillow."""
+    from PIL import Image, ImageDraw, ImageFilter
+    import math as _math
+    text = str(layer.get("resolvedText") if layer.get("resolvedText") is not None else (layer.get("text") or ""))
+    if not text.strip():
+        return None
+    if layer.get("uppercase"):
+        text = text.upper()
+    scale = width / 1080.0
+    font_px = max(1.0, _pr_num(layer.get("fontSize"), 12, 200, 72) * scale)
+    bold = _pr_num(layer.get("fontWeight"), 400, 700, 400) >= 600
+    italic = bool(layer.get("italic"))
+    font_path = _pr_fetch_font(layer, work_dir, font_cache)
+    font = _pr_load_font(font_path, font_px, bold)
+    letter_sp = _pr_num(layer.get("letterSpacing"), -5, 30, 0) * scale
+    line_h = _pr_num(layer.get("lineHeight"), 0.8, 2.5, 1.15)
+    line_advance = max(font_px, font_px * line_h)
+
+    def _line_w(line: str) -> float:
+        if not line:
+            return 0.0
+        if abs(letter_sp) < 0.01:
+            try:
+                return float(font.getlength(line))
+            except Exception:
+                return len(line) * font_px * 0.6
+        total = 0.0
+        for ch in line:
+            try:
+                total += float(font.getlength(ch))
+            except Exception:
+                total += font_px * 0.6
+        return total + letter_sp * (len(line) - 1)
+
+    # Word-wrap long lines to the same 90% canvas width the preview wraps at
+    # (CSS max-width), so a variable like {{address}} never clips at render.
+    max_line_w = max(font_px * 2, width * 0.90)
+    lines: list[str] = []
+    for raw_line in text.split("\n"):
+        words = raw_line.split(" ")
+        if not raw_line.strip() or _line_w(raw_line) <= max_line_w:
+            lines.append(raw_line)
+            continue
+        current = ""
+        for word in words:
+            candidate = word if not current else f"{current} {word}"
+            if current and _line_w(candidate) > max_line_w:
+                lines.append(current)
+                current = word
+            else:
+                current = candidate
+        if current:
+            lines.append(current)
+
+    widths = [_line_w(l) for l in lines]
+    block_w = max([1.0] + widths)
+    block_h = line_advance * len(lines) + font_px * 0.12
+    bg = layer.get("background") if isinstance(layer.get("background"), dict) else {}
+    bg_on = bool(bg.get("enabled"))
+    pad_x = _pr_num(bg.get("paddingX"), 0, 120, 28) * scale if bg_on else 0.0
+    pad_y = _pr_num(bg.get("paddingY"), 0, 80, 14) * scale if bg_on else 0.0
+    box_w = block_w + 2 * pad_x
+    box_h = block_h + 2 * pad_y
+    sh = layer.get("shadow") if isinstance(layer.get("shadow"), dict) else {}
+    ol = layer.get("outline") if isinstance(layer.get("outline"), dict) else {}
+    outline_px = (_pr_num(ol.get("width"), 0, 20, 3) * scale) if ol.get("enabled") else 0.0
+    outline_px = min(outline_px, 40.0)
+    sh_on = bool(sh.get("enabled"))
+    blur_px = min(40.0, _pr_num(sh.get("blur"), 0, 60, 12) * scale) if sh_on else 0.0
+    off_x = _pr_num(sh.get("offsetX"), -30, 30, 0) * scale if sh_on else 0.0
+    off_y = _pr_num(sh.get("offsetY"), -30, 30, 4) * scale if sh_on else 0.0
+    sh_margin = blur_px * 3 + max(abs(off_x), abs(off_y)) + 2 if sh_on else 2
+    margin = int(_math.ceil(max(outline_px + 2, sh_margin, 4)))
+    img_w = max(1, int(_math.ceil(box_w)) + 2 * margin)
+    img_h = max(1, int(_math.ceil(box_h)) + 2 * margin)
+    canvas = Image.new("RGBA", (img_w, img_h), (0, 0, 0, 0))
+    if bg_on:
+        d = ImageDraw.Draw(canvas)
+        radius = min(_pr_num(bg.get("radius"), 0, 120, 18) * scale, box_h / 2, box_w / 2)
+        bg_rgb = _pr_hex(bg.get("color"), (0, 0, 0))
+        bg_a = int(round(_pr_num(bg.get("opacity"), 0, 1, 0.65) * 255))
+        d.rounded_rectangle((margin, margin, margin + box_w, margin + box_h), radius=max(0, radius), fill=(*bg_rgb, bg_a))
+
+    text_img = Image.new("RGBA", (img_w, img_h), (0, 0, 0, 0))
+    td = ImageDraw.Draw(text_img)
+    align = str(layer.get("align") or "center")
+    fill = (*_pr_hex(layer.get("color"), (255, 255, 255)), 255)
+    stroke_fill = (*_pr_hex(ol.get("color"), (0, 0, 0)), 255) if outline_px > 0 else None
+    stroke_w = int(round(outline_px))
+    base_x = margin + pad_x
+    base_y = margin + pad_y + font_px * 0.06
+    for i, line in enumerate(lines):
+        lw = widths[i]
+        if align == "left":
+            ox = 0.0
+        elif align == "right":
+            ox = block_w - lw
+        else:
+            ox = (block_w - lw) / 2.0
+        ly = base_y + i * line_advance
+        lx = base_x + ox
+        if abs(letter_sp) < 0.01:
+            td.text((lx, ly), line, font=font, fill=fill, stroke_width=stroke_w, stroke_fill=stroke_fill)
+        else:
+            cx = lx
+            for ch in line:
+                td.text((cx, ly), ch, font=font, fill=fill, stroke_width=stroke_w, stroke_fill=stroke_fill)
+                try:
+                    cx += float(font.getlength(ch)) + letter_sp
+                except Exception:
+                    cx += font_px * 0.6 + letter_sp
+
+    if italic and "italic" not in str(layer.get("fontUrl") or "").lower():
+        resample = getattr(Image, "Resampling", Image).BICUBIC
+        text_img = text_img.transform(
+            text_img.size, Image.AFFINE,
+            (1, 0.22, -0.22 * img_h / 2.0, 0, 1, 0),
+            resample=resample,
+        )
+
+    if sh_on:
+        alpha = text_img.getchannel("A").point(lambda v: int(v * _pr_num(sh.get("opacity"), 0, 1, 0.65)))
+        sh_rgb = _pr_hex(sh.get("color"), (0, 0, 0))
+        shadow = Image.new("RGBA", text_img.size, (*sh_rgb, 0))
+        shadow.putalpha(alpha)
+        if blur_px > 0.1:
+            shadow = shadow.filter(ImageFilter.GaussianBlur(blur_px))
+        sh_canvas = Image.new("RGBA", (img_w, img_h), (0, 0, 0, 0))
+        _pr_paste_alpha(sh_canvas, shadow, off_x, off_y)
+        canvas = Image.alpha_composite(canvas, sh_canvas)
+    canvas = Image.alpha_composite(canvas, text_img)
+
+    x_pct = _pr_num(layer.get("x"), 0, 100, 50)
+    y_pct = _pr_num(layer.get("y"), 0, 100, 50)
+    left = int(round(width * x_pct / 100.0 - img_w / 2.0))
+    top = int(round(height * y_pct / 100.0 - img_h / 2.0))
+    return {"img": canvas, "left": left, "top": top}
+
+
+def _pr_layer_frame(meta: dict, t: float, width: int, height: int):
+    """Transform a rendered layer for time t (animations in/out + timing)."""
+    from PIL import Image
+    start = meta["start"]
+    end = meta["end"]
+    if t < start - 1e-6 or t > end + 1e-6:
+        return None
+    lt = max(0.0, t - start)
+    rem = max(0.0, end - t)
+    img = meta["img"]
+    base_img_w = img.width
+    base_img_h = img.height
+    left = float(meta["left"])
+    top = float(meta["top"])
+    alpha = 1.0
+    crop = 1.0
+    zoom = 1.0
+    dx = 0.0
+    dy = 0.0
+    dur = max(0.1, min(3.0, float(meta.get("dur") or 0.5)))
+    a_in = meta.get("anim_in") or "none"
+    a_out = meta.get("anim_out") or "none"
+    slide_x = width * 0.07
+    slide_y = height * 0.06
+    if a_in != "none" and lt < dur:
+        p = min(1.0, max(0.0, lt / dur))
+        e = 1.0 - (1.0 - p) * (1.0 - p)
+        if a_in == "fade":
+            alpha *= e
+        elif a_in == "slide_up":
+            alpha *= e
+            dy += (1.0 - e) * slide_y
+        elif a_in == "slide_left":
+            alpha *= e
+            dx += -(1.0 - e) * slide_x
+        elif a_in == "typewriter":
+            crop *= max(0.0, e)
+        elif a_in == "zoom":
+            alpha *= e
+            zoom *= 0.72 + 0.28 * e
+    if a_out != "none" and rem < dur:
+        q = min(1.0, max(0.0, rem / dur))
+        e = 1.0 - (1.0 - q) * (1.0 - q)
+        if a_out == "fade":
+            alpha *= e
+        elif a_out == "slide_up":
+            alpha *= e
+            dy -= (1.0 - e) * slide_y
+        elif a_out == "slide_left":
+            alpha *= e
+            dx -= (1.0 - e) * slide_x
+        elif a_out == "typewriter":
+            crop *= max(0.0, e)
+        elif a_out == "zoom":
+            alpha *= e
+            zoom *= 0.72 + 0.28 * e
+    if alpha <= 0.002 or crop <= 0.002:
+        return None
+    if crop < 0.999:
+        cw = max(1, int(round(img.width * crop)))
+        img = img.crop((0, 0, cw, img.height))
+    if abs(zoom - 1.0) > 0.001:
+        nw = max(1, int(round(img.width * zoom)))
+        nh = max(1, int(round(img.height * zoom)))
+        cx = left + base_img_w / 2.0
+        cy = top + base_img_h / 2.0
+        left = cx - nw / 2.0
+        top = cy - nh / 2.0
+        resample = getattr(Image, "Resampling", Image).LANCZOS
+        img = img.resize((nw, nh), resample)
+    if alpha < 0.999:
+        a = img.getchannel("A").point(lambda v: int(v * alpha))
+        img = img.copy()
+        img.putalpha(a)
+    return img, left + dx, top + dy
+
+
+def _pr_probe_fps(path: str) -> float:
+    import subprocess as _sp
+    try:
+        p = _sp.run(
+            ["ffprobe", "-v", "error", "-select_streams", "v:0",
+             "-show_entries", "stream=r_frame_rate", "-of", "default=nw=1:nk=1", path],
+            capture_output=True, text=True, timeout=30,
+        )
+        raw = (p.stdout or "").strip().splitlines()[0]
+        if "/" in raw:
+            a, b = raw.split("/", 1)
+            val = float(a) / float(b) if float(b) else 24.0
+        else:
+            val = float(raw)
+        return val if 1.0 <= val <= 60.0 else 24.0
+    except Exception:
+        return 24.0
+
+
+def _pr_burn_text_layers(input_path: str, output_path: str, layers, width: int, height: int, work_dir: str, record_id: str = "") -> bool:
+    """Burn styled text layers into a local video. Returns True when written."""
+    from PIL import Image
+    import subprocess as _sp
+    import math as _math
+    clean = [l for l in (layers or []) if isinstance(l, dict) and str(l.get("resolvedText") if l.get("resolvedText") is not None else (l.get("text") or "")).strip()]
+    if not clean:
+        return False
+    font_cache: dict = {}
+    metas = []
+    for l in clean[:20]:
+        rendered = _pr_render_text_layer(l, width, height, work_dir, font_cache)
+        if not rendered:
+            continue
+        timing = l.get("timing") if isinstance(l.get("timing"), dict) else {}
+        mode = str(timing.get("mode") or "entire")
+        if mode == "entire":
+            start, end = 0.0, 1e9
+        else:
+            start = max(0.0, _pr_num(l.get("startTime"), 0, 3600, 0))
+            end = max(start + 0.1, _pr_num(l.get("endTime"), 0, 3600, start + 5.0))
+        dur = _pr_num(l.get("animationDuration"), 0.1, 3, 0.5)
+        metas.append({
+            **rendered,
+            "start": start, "end": end, "mode": mode, "dur": dur,
+            "anim_in": str(l.get("animationIn") or "none"),
+            "anim_out": str(l.get("animationOut") or "none"),
+        })
+    if not metas:
+        return False
+    fps = _pr_probe_fps(input_path)
+    try:
+        duration = _media_duration(input_path)
+    except Exception:
+        duration = 0.0
+    if duration <= 0:
+        raise RuntimeError("text overlay could not measure video duration")
+    frame_count = max(1, int(_math.ceil(duration * fps)) + 2)
+    cmd = [
+        "ffmpeg", "-y", "-v", "error", "-i", input_path,
+        "-f", "rawvideo", "-pix_fmt", "rgba", "-framerate", f"{fps:.3f}",
+        "-s", f"{width}x{height}", "-i", "pipe:0",
+        "-filter_complex", "[0:v][1:v]overlay=0:0:format=auto:shortest=1[v]",
+        "-map", "[v]", "-map", "0:a?",
+        "-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-pix_fmt", "yuv420p",
+        "-c:a", "copy", "-movflags", "+faststart", output_path,
+    ]
+    log_path = os.path.join(work_dir, "text_overlay_ffmpeg.log")
+    transparent = Image.new("RGBA", (width, height), (0, 0, 0, 0))
+    transparent_bytes = transparent.tobytes()
+    with open(log_path, "wb") as logf:
+        proc = _sp.Popen(cmd, stdin=_sp.PIPE, stdout=_sp.DEVNULL, stderr=logf)
+        try:
+            for fi in range(frame_count):
+                t = fi / fps
+                active = []
+                for meta in metas:
+                    frame = _pr_layer_frame(meta, t, width, height)
+                    if frame is not None:
+                        active.append(frame)
+                if not active:
+                    proc.stdin.write(transparent_bytes)
+                else:
+                    canvas = Image.new("RGBA", (width, height), (0, 0, 0, 0))
+                    for im, x, y in active:
+                        _pr_paste_alpha(canvas, im, x, y)
+                    proc.stdin.write(canvas.tobytes())
+            proc.stdin.close()
+            ret = proc.wait(timeout=900)
+        except Exception:
+            try:
+                proc.kill()
+            except Exception:
+                pass
+            raise
+    if ret != 0:
+        err = b""
+        try:
+            with open(log_path, "rb") as lf:
+                err = lf.read()[-600:]
+        except Exception:
+            pass
+        raise RuntimeError(f"text overlay ffmpeg failed: {err}")
+    if not os.path.exists(output_path) or os.path.getsize(output_path) < 1024:
+        raise RuntimeError("text overlay output file missing")
+    print(f"Text overlay burned ({len(metas)} layer(s), {frame_count} frames): {record_id}")
+    return True
+
+
+def _apply_text_overlay_url(video_url: str, text_layers, width: int, height: int, record_id: str) -> str:
+    """Fetch a rendered video from S3, burn text layers, re-upload to the same key."""
+    import tempfile as _tf
+    import shutil as _sh
+    import boto3
+    with _tf.TemporaryDirectory(prefix=f"text_{record_id}_") as work:
+        src = os.path.join(work, "src.mp4")
+        out = os.path.join(work, "out.mp4")
+        with open(src, "wb") as f:
+            f.write(fetch_media(video_url, timeout=300))
+        wrote = _pr_burn_text_layers(src, out, text_layers, width, height, work, record_id)
+        if not wrote:
+            return video_url
+        s3 = boto3.client("s3", region_name=S3_REGION)
+        s3_key = f"renders/{record_id}/video.mp4"
+        s3.upload_file(out, S3_BUCKET, s3_key, ExtraArgs={"ContentType": "video/mp4"})
+        new_url = f"https://{S3_BUCKET}.s3.{S3_REGION}.amazonaws.com/{s3_key}"
+        print(f"Text overlay published: {new_url}")
+        return new_url
+
+
 @app.function(image=image, secrets=[modal.Secret.from_name("edge-hosts"), modal.Secret.from_name("aws-credentials"), modal.Secret.from_name("narakeet")], timeout=1200, retries=2)
 def render_video_local(
     record_id: str,
@@ -2814,6 +3305,8 @@ def render_video_local(
     language: str = "en-ZA",
     branding: dict | None = None,
     use_avatar: bool = False,
+    aspect_ratio: str | None = None,
+    text_layers: list[dict] | None = None,
 ) -> str:
     """
     Render video with pure FFmpeg (ESSENTIAL tier — no fal.ai involved).
@@ -2846,10 +3339,7 @@ def render_video_local(
     print(f"Rendering local (pure ffmpeg) video: {record_id}, {duration}s, {orientation}")
 
     fps = 24
-    if orientation == "PORTRAIT":
-        width, height = 1080, 1920
-    else:
-        width, height = 1920, 1080
+    width, height = _canvas_dims(orientation, aspect_ratio)
 
     work = _tf.mkdtemp(prefix=f"essential_{record_id}_")
     segment_paths = []
@@ -2958,6 +3448,16 @@ def render_video_local(
         except Exception as me:
             print(f"Music mix failed — shipping silent render: {me}")
 
+    # Text overlay burn-in (Pillow layer artwork + FFmpeg overlay, piped as
+    # RGBA frames). Runs before branding so both features share one canvas.
+    if text_layers:
+        try:
+            text_out = os.path.join(work, "output_text.mp4")
+            if _pr_burn_text_layers(output_path, text_out, text_layers, width, height, work, record_id):
+                _os.replace(text_out, output_path)
+        except Exception as te:
+            print(f"Text overlay failed — shipping video without text: {te}")
+
     # Agent branding: profile photo top-left, agency logo top-right,
     # contact details along the bottom — burned in on the final assembly.
     output_path = _apply_branding_overlay(
@@ -3003,6 +3503,8 @@ def render_video(
     use_avatar: bool = False,
     review: bool = False,
     clips_override: list[str] | None = None,
+    aspect_ratio: str | None = None,
+    text_layers: list[dict] | None = None,
 ) -> dict:
     """
     Render a property video based on the provided parameters.
@@ -3074,6 +3576,8 @@ def render_video(
             language=language,
             branding=branding,
             use_avatar=use_avatar,
+            aspect_ratio=aspect_ratio,
+            text_layers=text_layers,
         )
     else:
         # SOCIAL, CINEMATIC, PREMIUM tiers: AI rendering. All clips fan out
@@ -3164,6 +3668,8 @@ def render_video(
             if not c:
                 raise RuntimeError("One or more AI clips came back empty — render aborted")
 
+        bw, bh = _canvas_dims(orientation, aspect_ratio)
+
         # FlashVSR upscale hop — PREMIUM only (2026-10-21): Hailuo-02
         # standard has no 1080p rung, so Premium clips are generated at 768p
         # above and upscaled to the 1080p delivery resolution via the separate
@@ -3172,7 +3678,7 @@ def render_video(
         # never dies here — the assembler's lanczos normalize lifts it onto
         # the 1080p canvas regardless of source resolution.
         if _flashvsr_enabled() and clips_override is None and engine != ENG_KLING26 and resolution == "1080p":
-            portrait = (orientation == "PORTRAIT")
+            portrait = bh > bw
             try:
                 _fv = modal.Function.from_name(FLASHVSR_APP, FLASHVSR_FN)
                 # .map takes ONE ITERABLE PER POSITIONAL PARAMETER (zip
@@ -3251,6 +3757,8 @@ def render_video(
                     "photo_meta": photo_meta,
                     "branding": branding,
                     "use_avatar": use_avatar,
+                    "aspect_ratio": aspect_ratio,
+                    "text_layers": text_layers,
                     "ai_resolution": ai_resolution,
                     "clip_seconds": clip_seconds,
                     "engine": engine,
@@ -3277,21 +3785,8 @@ def render_video(
             # docs/flashvsr-upscale-integration.md). Every later stage
             # (avatar, branding, narration mix) composes on this SAME canvas
             # so cards align exactly.
-            if orientation == "PORTRAIT":
-                bw, bh = 1080, 1920
-            else:
-                # Cinematic keeps the 1080p landscape canvas even though its
-                # FlashVSR clips stop at a crisp 1280×720: ESSENTIAL already
-                # delivers 1920×1080 from the editor's 1080p photos, so a
-                # 720p Cinematic file would sit BELOW the cheapest tier in
-                # the nominal-resolution ladder — and the buyer's player/TV
-                # would then upscale that 720p with its own (worse) scaler.
-                # The 1.5× normalize here is lanczos (see _concat_ai_clips),
-                # so the FlashVSR detail survives the resample. The former
-                # tier-resolution branches (480p → 854×480, 720p → 1280×720)
-                # were DEAD once every AI engine became wan-25 — the engine
-                # check above always won — and were removed 2026-10-19.
-                bw, bh = 1920, 1080
+            # Delivery canvas supports all four ratios (9:16, 1:1, 4:5, 16:9).
+            bw, bh = _canvas_dims(orientation, aspect_ratio)
             try:
                 # Kling clips arrive 5s against a 6s per-shot share — the
                 # assembler slow-stretches them instead of stream-looping
@@ -3438,6 +3933,14 @@ def render_video(
     print(f"✅ Render complete: {video_url}")
 
     _ensure_not_cancelled(record_id)  # cancelled during assembly — don't publish
+
+    # Text overlay burn-in (AI tiers): after avatar/narration/music and before
+    # branding/endcard, on the same delivery canvas.
+    if text_layers and processing_type != "local":
+        try:
+            video_url = _apply_text_overlay_url(video_url, text_layers, bw, bh, record_id)
+        except Exception as te:
+            print(f"Text overlay failed (AI tier) — shipping video without text: {te}")
 
     # Agent branding burn-in (AI tiers): the overlay needs LOCAL bytes, and
     # the assembled video is a URL — fetch it, burn the card, re-upload.
@@ -3679,6 +4182,8 @@ async def render_video_job(
     use_avatar: bool = False,
     review: bool = False,
     clips_override: list[str] | None = None,
+    aspect_ratio: str | None = None,
+    text_layers: list[dict] | None = None,
 ) -> None:
     """Spawn target for POST /render_video: awaits the retried render and —
     ONLY once every Modal retry is exhausted — flips the job to `failed`.
@@ -3713,6 +4218,8 @@ async def render_video_job(
             use_avatar=use_avatar,
             review=review,
             clips_override=clips_override,
+            aspect_ratio=aspect_ratio,
+            text_layers=text_layers,
         )
     except Exception as e:
         print(f"❌ Render {record_id} failed after retries: {type(e).__name__}: {e}")
@@ -4728,6 +5235,8 @@ async def api_render_video(request: RenderVideoRequest, raw_request: Request):
                     branding=request.branding,
                     use_avatar=bool((request.branding or {}).get("use_avatar")),
                     review=bool(request.review),
+                    aspect_ratio=request.aspect_ratio,
+                    text_layers=request.text_layers,
                 )
             except Exception as e:
                 # Same contract as the async path: a crashed render must land
@@ -4764,6 +5273,8 @@ async def api_render_video(request: RenderVideoRequest, raw_request: Request):
                 branding=request.branding,
                 use_avatar=bool((request.branding or {}).get("use_avatar")),
                 review=bool(request.review),
+                aspect_ratio=request.aspect_ratio,
+                text_layers=request.text_layers,
             )
         except Exception as spawn_err:
             render_video_failed(request.record_id, f"spawn failed: {type(spawn_err).__name__}: {str(spawn_err)[:300]}")
@@ -4920,6 +5431,8 @@ async def api_assemble_reel(request: AssembleReelRequest, raw_request: Request):
             use_avatar=bool(review.get("use_avatar")),
             review=False,
             clips_override=[c["clip_url"] for c in clips],
+            aspect_ratio=review.get("aspect_ratio"),
+            text_layers=review.get("text_layers"),
         )
     except Exception as spawn_err:
         # Token for the ORIGINAL render was already spent long ago; if the

@@ -15,6 +15,7 @@ import {
   imagePresets, pnlRoutes, maintenanceRoute, adminAuditLog, adminUnmatchedPayments,
 } from '../lib/userRoutes/admin';
 import { agencyRoutes } from '../lib/userRoutes/agency';
+import { templateRoutes } from '../lib/userRoutes/templates';
 
 // isAdminEmail + ADMIN_EMAILS come from lib/auth — single source of truth.
 
@@ -126,6 +127,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   }
   if (String(req.query.action || '').startsWith('agency_') || req.query.action === 'admin_agencies' || req.query.action === 'feature_flags') {
     return agencyRoutes(req, res, String(req.query.action));
+  }
+  // Text Overlay & Templates, custom fonts and Brand Kit (session-keyed).
+  if (String(req.query.action || '').startsWith('template_') || req.query.action === 'templates' || String(req.query.action || '').startsWith('font_') || req.query.action === 'fonts' || req.query.action === 'brand_kit') {
+    return templateRoutes(req, res, String(req.query.action));
   }
 
   if (req.method === 'GET') {

@@ -46,6 +46,9 @@ export const TABLES = {
   SETTINGS: `${TABLE_PREFIX}settings`,
   SESSIONS: `${TABLE_PREFIX}sessions`,
   SITE_VISITS: `${TABLE_PREFIX}site_visits`,
+  TEMPLATES: `${TABLE_PREFIX}templates`,
+  USER_FONTS: `${TABLE_PREFIX}user_fonts`,
+  BRAND_KITS: `${TABLE_PREFIX}brand_kits`,
 };
 
 // Generic CRUD helpers

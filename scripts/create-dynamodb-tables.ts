@@ -163,6 +163,43 @@ const TABLES = [
     ],
     billingMode: 'PAY_PER_REQUEST' as const,
   },
+  {
+    // Text Overlay & Templates. PK userId, SK id — strict per-user tenancy.
+    name: 'propreel-templates',
+    attributes: [
+      { name: 'userId', type: 'S' },
+      { name: 'id', type: 'S' },
+    ],
+    keySchema: [
+      { name: 'userId', keyType: 'HASH' },
+      { name: 'id', keyType: 'RANGE' },
+    ],
+    billingMode: 'PAY_PER_REQUEST' as const,
+  },
+  {
+    // Uploaded custom fonts (TTF/OTF/WOFF2, max 5MB). PK userId, SK id.
+    name: 'propreel-user_fonts',
+    attributes: [
+      { name: 'userId', type: 'S' },
+      { name: 'id', type: 'S' },
+    ],
+    keySchema: [
+      { name: 'userId', keyType: 'HASH' },
+      { name: 'id', keyType: 'RANGE' },
+    ],
+    billingMode: 'PAY_PER_REQUEST' as const,
+  },
+  {
+    // Agent Brand Kit (logo, 2-4 brand colours, heading/body fonts). PK userId.
+    name: 'propreel-brand_kits',
+    attributes: [
+      { name: 'userId', type: 'S' },
+    ],
+    keySchema: [
+      { name: 'userId', keyType: 'HASH' },
+    ],
+    billingMode: 'PAY_PER_REQUEST' as const,
+  },
 ];
 
 async function createTables() {

@@ -5,6 +5,7 @@ import { useToast } from '../context/ToastContext';
 import { useConfirm } from '../context/ConfirmContext';
 import { uploadImagesForAI } from '../lib/propertyListing';
 import PhoneInput from './PhoneInput';
+import BrandKitPanel from './BrandKitPanel';
 import { normalizeSaPhone, saLocalDisplay } from '../lib/phone';
 
 /**
@@ -346,6 +347,8 @@ export default function AgentBranding() {
         <h1 className="text-2xl font-bold text-white">Agent Profile Branding</h1>
         <p className="text-sm text-ink-400">Save your branding once — auto-apply to every video.</p>
       </div>
+
+      <BrandKitPanel />
 
       {/* The two images are burned in at a FIXED size, so the source
           dimensions are what keep the mark identical in every video. Repeated

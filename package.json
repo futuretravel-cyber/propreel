@@ -9,7 +9,8 @@
     "e2e:pricing": "tsx scripts/pricing_paths_e2e.ts",
     "e2e:admin-ui": "tsx scripts/admin_ui_smoke.ts",
     "deploy": "vercel",
-    "create-tables": "tsx scripts/create-dynamodb-tables.ts"
+    "create-tables": "tsx scripts/create-dynamodb-tables.ts",
+    "seed:presets": "tsx scripts/seed-template-presets.ts"
   },
   "dependencies": {
     "@aws-sdk/client-dynamodb": "^3.1143.0",

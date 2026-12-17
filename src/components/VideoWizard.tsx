@@ -33,8 +33,39 @@ import { workerHeaders, jobHeaders } from '../lib/workerAuth';
 import { RENDER_ENDPOINT } from '../lib/renderEndpoint';
 import { ShareSheet, AITalkingProfile } from './ui';
 import { Link } from 'react-router-dom';
+import TextOverlayEditor, { type EditingTemplateRef } from './TextOverlayEditor';
+import {
+  ASPECT_RATIOS, ASPECT_RATIO_IDS, DEFAULT_BRAND_KIT, buildRenderTextLayers,
+  getFontOption, listingFieldsToVariables, repositionLayersForAspect,
+  type AspectRatio, type BrandKit, type CurrencyCode, type TextLayer,
+  type TextTemplate, type UserFont,
+} from '../../lib/textTemplates';
 
-export function VideoTab({ sharedScript, onScriptChange, langCheck, initialImages = [], profileImage, profileImageReady = true, onProfileImageChange, language, onLanguageChange, noNarration, onNoNarrationChange }: { sharedScript: string; onScriptChange: (s: string) => void; langCheck: VoiceoverLanguageCheck; initialImages?: string[]; profileImage: string | null; profileImageReady?: boolean; onProfileImageChange: (img: string | null) => void; language: string; onLanguageChange: (l: string) => void; noNarration: boolean; onNoNarrationChange: (v: boolean) => void }) {
+type Setter<T> = (v: T | ((prev: T) => T)) => void;
+
+interface VideoTabSharedProps {
+  fields?: Record<string, string>;
+  setFields?: Setter<Record<string, string>>;
+  selectedFeatures?: string[];
+  setSelectedFeatures?: Setter<string[]>;
+  orientation?: string;
+  setOrientation?: (v: string) => void;
+  aspectRatio?: AspectRatio;
+  onAspectChange?: (a: AspectRatio) => void;
+  textLayers?: TextLayer[];
+  setTextLayers?: Setter<TextLayer[]>;
+  editingTemplate?: EditingTemplateRef | null;
+  onEditingTemplateChange?: (t: EditingTemplateRef | null) => void;
+  openTextSignal?: number;
+  onOpenTemplates?: () => void;
+  onTemplateSaved?: (t: TextTemplate) => void;
+  fonts?: UserFont[];
+  onFontsRefresh?: () => Promise<void> | void;
+  brandKit?: BrandKit;
+  currency?: CurrencyCode;
+}
+
+export function VideoTab({ sharedScript, onScriptChange, langCheck, initialImages = [], profileImage, profileImageReady = true, onProfileImageChange, language, onLanguageChange, noNarration, onNoNarrationChange, fields: fieldsProp, setFields: setFieldsProp, selectedFeatures: selectedFeaturesProp, setSelectedFeatures: setSelectedFeaturesProp, orientation: orientationProp, setOrientation: setOrientationProp, aspectRatio: aspectRatioProp, onAspectChange, textLayers: textLayersProp, setTextLayers: setTextLayersProp, editingTemplate: editingTemplateProp = null, onEditingTemplateChange, openTextSignal = 0, onOpenTemplates, onTemplateSaved, fonts = [], onFontsRefresh, brandKit = DEFAULT_BRAND_KIT, currency = 'ZAR' }: { sharedScript: string; onScriptChange: (s: string) => void; langCheck: VoiceoverLanguageCheck; initialImages?: string[]; profileImage: string | null; profileImageReady?: boolean; onProfileImageChange: (img: string | null) => void; language: string; onLanguageChange: (l: string) => void; noNarration: boolean; onNoNarrationChange: (v: boolean) => void } & VideoTabSharedProps) {
   const { user, refundCredits, refresh } = useCredit();
   const toast = useToast();
   const confirm = useConfirm();
@@ -53,7 +84,17 @@ export function VideoTab({ sharedScript, onScriptChange, langCheck, initialImage
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user?.credits]);
   const [configIndex, setConfigIndex] = useState(0);
-  const [orientation, setOrientation] = useState('LANDSCAPE');
+  const [localOrientation, setLocalOrientation] = useState('LANDSCAPE');
+  const orientation = orientationProp ?? localOrientation;
+  const setOrientation = setOrientationProp ?? setLocalOrientation;
+  const [localAspect, setLocalAspect] = useState<AspectRatio>('16:9');
+  const aspectRatio: AspectRatio = aspectRatioProp ?? localAspect;
+  const chooseAspect = (a: AspectRatio) => {
+    setOrientation(a === '16:9' ? 'LANDSCAPE' : 'PORTRAIT');
+    if (onAspectChange) { onAspectChange(a); return; }
+    setLocalAspect(a);
+    if (textLayers.length) setTextLayers(repositionLayersForAspect(textLayers, aspectRatio, a));
+  };
   // Narrator voices are grouped per language — keep the pick valid when the
   // language changes (the worker also re-validates the pair server-side).
   const languageVoices = voicesForLanguage(language);
@@ -79,11 +120,21 @@ export function VideoTab({ sharedScript, onScriptChange, langCheck, initialImage
   // AI Write grounding so the voiceover speaks the real price/beds/features
   // without the agent retyping them. (The free-text Property Description
   // slot was removed — the Listing details form IS the description source.)
-  const [fields, setFields] = useStudioDraft<Record<string, string>>(studioDraftKey(user?.id, 'video:listing-details'), {
-    address: '', price: '', propertyType: 'House', province: '', bedrooms: '', bathrooms: '', garages: '', erf: '', floor: '', extraFeatures: '',
+  const [localFields, setLocalFields] = useStudioDraft<Record<string, string>>(studioDraftKey(user?.id, 'video:listing-details'), {
+    address: '', suburb: '', city: '', price: '', propertyType: 'House', province: '', bedrooms: '', bathrooms: '', garages: '', erf: '', floor: '', extraFeatures: '',
   });
+  const fields = fieldsProp ?? localFields;
+  const setFields = setFieldsProp ?? setLocalFields;
   const setField = (k: string) => (e: any) => setFields(f => ({ ...f, [k]: e.target.value }));
-  const [selectedFeatures, setSelectedFeatures] = useStudioDraft<string[]>(studioDraftKey(user?.id, 'video:listing-features'), []);
+  const [localSelectedFeatures, setLocalSelectedFeatures] = useStudioDraft<string[]>(studioDraftKey(user?.id, 'video:listing-features'), []);
+  const selectedFeatures = selectedFeaturesProp ?? localSelectedFeatures;
+  const setSelectedFeatures = setSelectedFeaturesProp ?? setLocalSelectedFeatures;
+  const [localTextLayers, setLocalTextLayers] = useStudioDraft<TextLayer[]>(studioDraftKey(user?.id, 'video:text-layers'), []);
+  const textLayers = textLayersProp ?? localTextLayers;
+  const setTextLayers = setTextLayersProp ?? setLocalTextLayers;
+  const [localEditingTemplate, setLocalEditingTemplate] = useState<EditingTemplateRef | null>(null);
+  const editingTemplate = editingTemplateProp ?? localEditingTemplate;
+  const setEditingTemplate = onEditingTemplateChange ?? setLocalEditingTemplate;
   const toggleFeature = (f: string) =>
     setSelectedFeatures(prev => (prev.includes(f) ? prev.filter(x => x !== f) : [...prev, f]));
   const [branding, setBranding] = useState(true);
@@ -93,6 +144,13 @@ export function VideoTab({ sharedScript, onScriptChange, langCheck, initialImage
     if (def && typeof def.includeBranding === 'boolean') setBranding(def.includeBranding);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user?.agentProfiles]);
+  const defaultBrandProfile = user?.agentProfiles?.find(p => p.isDefault) || user?.agentProfiles?.[0];
+  const textVariables = listingFieldsToVariables(fields, {
+    user,
+    agentProfile: defaultBrandProfile,
+    website: typeof window !== 'undefined' ? window.location.hostname : '',
+    currency,
+  });
   const [aiTalkingProfile, setAiTalkingProfile] = useState(false);
   // Step 6 renders no video of its own: the avatar clip is produced inside
   // Generate Video (Step 8) — FIRST — then burned into the top-left corner
@@ -588,7 +646,7 @@ export function VideoTab({ sharedScript, onScriptChange, langCheck, initialImage
       // worker composites it top-left and uses its narration INSTEAD of the
       // reel's TTS. The static corner photo is skipped there (the avatar
       // owns that corner); with branding off, only avatar params travel.
-      const brandProfile = user?.agentProfiles?.find(p => p.isDefault) || user?.agentProfiles?.[0];
+      const brandProfile = defaultBrandProfile;
       const contactLine = brandProfile
         ? [brandProfile.fullName, brandProfile.phone, brandProfile.email]
             .filter(Boolean).join(' · ')
@@ -604,6 +662,32 @@ export function VideoTab({ sharedScript, onScriptChange, langCheck, initialImage
         use_avatar_url: aiTalkingProfile && profileImage && !profileImage.startsWith('data:') ? profileImage : undefined,
         avatar_video_url: avatarUrl || undefined,
       } : undefined;
+
+      // Text overlay layers — variables resolved against the current listing;
+      // uploaded fonts carry their signed URL, curated fonts use our self-hosted
+      // TTF/OTF so the browser preview and Pillow burn-in use the same file.
+      const renderTextLayers = buildRenderTextLayers(textLayers, textVariables, {
+        duration: selectedConfig.duration,
+        clipCount: uploadedImages.length || selectedConfig.images,
+        currency,
+        resolveFontUrl: layer => {
+          if (layer.fontId.startsWith('uploaded:')) {
+            const f = fonts.find(x => x.id === layer.fontId.slice('uploaded:'.length));
+            return f?.fileUrl;
+          }
+          const builtin = getFontOption(layer.fontId);
+          if (!builtin) return undefined;
+          const files = builtin.files;
+          const file = layer.italic && layer.fontWeight === 700
+            ? (files.boldItalic || files.italic || files.bold || files.regular)
+            : layer.fontWeight === 700
+              ? (files.bold || files.regular)
+              : layer.italic
+                ? (files.italic || files.regular)
+                : files.regular;
+          return `${window.location.origin}${file}`;
+        },
+      });
 
       // 4) Start the async render job
       if (cancelRequestedRef.current) { wasCancelled = true; throw new Error('Render cancelled'); }
@@ -621,6 +705,7 @@ export function VideoTab({ sharedScript, onScriptChange, langCheck, initialImage
             tier,
             config_index: configIndex,
             orientation,
+            aspect_ratio: aspectRatio,
             images: uploadedImages,
             // 2026-10-21 ENGINE UNIFICATION: every AI tier renders on
             // MiniMax Hailuo-02 standard with the GENTLE Budget prompts —
@@ -642,6 +727,7 @@ export function VideoTab({ sharedScript, onScriptChange, langCheck, initialImage
             review: true,
             music_url: (await freshMusicUrl()) || undefined,
             branding: brandingPayload,
+            ...(renderTextLayers.length ? { text_layers: renderTextLayers } : {}),
           }),
           signal: AbortSignal.timeout(START_TIMEOUT_MS),
         });
@@ -959,9 +1045,17 @@ export function VideoTab({ sharedScript, onScriptChange, langCheck, initialImage
     { id: 'voiceover', label: 'Voiceover' },
     { id: 'avatar', label: 'AI Avatar' },
     { id: 'extras', label: 'Music & Branding' },
+    { id: 'text', label: 'Text Overlay' },
     { id: 'render', label: 'Render' },
   ];
   const [step, setStep] = useState(0);
+  const lastOpenTextSignal = useRef(0);
+  useEffect(() => {
+    if (openTextSignal && openTextSignal !== lastOpenTextSignal.current) {
+      lastOpenTextSignal.current = openTextSignal;
+      setStep(7);
+    }
+  }, [openTextSignal]);
   // Per-photo camera metadata (interior/exterior + camera move) — the render
   // picks the exact per-photo prompt from it, and it gates leaving the Photos
   // step. Kept as {photoUrl: {roomType, move, dayToNight}} so a removed photo's entry is
@@ -1069,9 +1163,9 @@ export function VideoTab({ sharedScript, onScriptChange, langCheck, initialImage
       <div className="flex items-center">
         {WIZARD_STEPS.map((s, i) => (
           <div key={s.id} className={`flex items-center ${i > 0 ? 'flex-1' : ''}`}>
-            {i > 0 && <div className={`h-0.5 flex-1 mx-2 ${i <= step ? 'bg-purple-600' : 'bg-white/10'}`} />}
+            {i > 0 && <div className={`h-0.5 flex-1 mx-1 sm:mx-2 ${i <= step ? 'bg-purple-600' : 'bg-white/10'}`} />}
             <div className="flex flex-col items-center gap-1" aria-current={i === step ? 'step' : undefined}>
-              <span className={`w-7 h-7 sm:w-8 sm:h-8 rounded-full flex items-center justify-center text-xs sm:text-sm font-bold ${
+              <span className={`w-6 h-6 sm:w-8 sm:h-8 rounded-full flex items-center justify-center text-xs sm:text-sm font-bold ${
                 i < step ? 'bg-purple-700 text-white' : i === step ? 'bg-purple-700/30 border border-purple-500 text-white' : 'bg-white/10 text-ink-400'
               }`}>
                 {i < step ? <Check className="w-4 h-4" /> : i + 1}
@@ -1095,7 +1189,7 @@ export function VideoTab({ sharedScript, onScriptChange, langCheck, initialImage
             <button
               type="button"
               onClick={() => {
-                setFields({ address: '', price: '', propertyType: 'House', province: '', bedrooms: '', bathrooms: '', garages: '', erf: '', floor: '', extraFeatures: '' });
+                setFields({ address: '', suburb: '', city: '', price: '', propertyType: 'House', province: '', bedrooms: '', bathrooms: '', garages: '', erf: '', floor: '', extraFeatures: '' });
                 setSelectedFeatures([]);
                 toast.info('Listing details cleared', 'Step 1');
               }}
@@ -1106,6 +1200,18 @@ export function VideoTab({ sharedScript, onScriptChange, langCheck, initialImage
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="md:col-span-2"><label className="label">Address</label><input className="input" value={fields.address} onChange={setField('address')} placeholder="Street, suburb, city" aria-label="Address" /></div>
+            <div>
+              <label className="label">Suburb (optional)</label>
+              <input className="input" value={fields.suburb || ''} onChange={setField('suburb')} placeholder="Sandton" aria-label="Suburb" />
+            </div>
+            <div>
+              <label className="label">City (optional)</label>
+              <input className="input" value={fields.city || ''} onChange={setField('city')} placeholder="Johannesburg" aria-label="City" />
+            </div>
+            <div>
+              <label className="label">Price (R)</label>
+              <input className="input" inputMode="decimal" value={fields.price || ''} onChange={setField('price')} placeholder="2450000" aria-label="Price" />
+            </div>
             <div>
               <label className="label">Property Type</label>
               <select className="input" value={fields.propertyType} onChange={setField('propertyType')} aria-label="Property Type">
@@ -1339,30 +1445,38 @@ export function VideoTab({ sharedScript, onScriptChange, langCheck, initialImage
 
       )}
 
-      {/* Step 3 — Orientation (moved BEFORE Photos 2026-10-15: pick the
+      {/* Step 3 — Aspect ratio (moved BEFORE Photos 2026-10-15: pick the
           frame first — the orientation tip then tells the agent what to
-          watch for when they upload the set) */}
+          watch for when they upload the set). Supports 9:16, 1:1, 4:5, 16:9. */}
       {step === 2 && (
       <div>
         <div className="flex items-center justify-between">
-          <label className="label">Orientation</label>
+          <label className="label">Orientation & aspect ratio</label>
         </div>
-        <div className="flex gap-3">
-          {ORIENTATIONS.map(o => (
-            <button key={o.id} onClick={() => setOrientation(o.id)} className={`flex items-center gap-3 px-6 py-3 rounded-xl transition ${orientation === o.id ? 'bg-purple-700/20 border border-purple-500/30 text-purple-300' : 'bg-white/5 text-ink-300 hover:bg-white/10'}`}>
-              <span className="text-xl">{o.icon}</span>
-              <div className="text-left">
-                <p className="font-medium text-sm">{o.label}</p>
-                <p className="text-xs text-ink-400">{o.ratio}</p>
-              </div>
-            </button>
-          ))}
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          {ASPECT_RATIO_IDS.map(a => {
+            const d = ASPECT_RATIOS[a];
+            const active = aspectRatio === a;
+            const parts = d.label.split(' · ');
+            return (
+              <button key={a} type="button" onClick={() => chooseAspect(a)}
+                className={`flex items-center gap-3 px-4 py-3 rounded-xl transition text-left ${active ? 'bg-purple-700/20 border border-purple-500/30 text-purple-300' : 'bg-white/5 border border-white/10 text-ink-300 hover:bg-white/10'}`}>
+                <span className="text-xl">{a === '16:9' ? '▭' : a === '1:1' ? '▢' : '▯'}</span>
+                <div className="min-w-0">
+                  <p className="font-medium text-sm">{a} · {a === '9:16' ? 'Portrait' : a === '4:5' ? 'Social' : a === '1:1' ? 'Square' : 'Landscape'}</p>
+                  <p className="text-xs text-ink-400 truncate">{parts[1] || d.label}</p>
+                  <p className="text-[11px] text-ink-500">{d.width}×{d.height}</p>
+                </div>
+              </button>
+            );
+          })}
         </div>
         {ORIENTATION_PHOTO_TIP[orientation] && (
           <p className="text-xs text-ink-400 mt-3 leading-relaxed">
             {ORIENTATION_PHOTO_TIP[orientation]}
           </p>
         )}
+        <p className="text-xs text-ink-500 mt-2">Text layers reposition proportionally if you change the aspect ratio.</p>
       </div>
 
       )}
@@ -1651,8 +1765,30 @@ export function VideoTab({ sharedScript, onScriptChange, langCheck, initialImage
         </p>
       )}
 
-      {/* Step 8 — Render / Video Player */}
+      {/* Step 8 — Text Overlay & Templates */}
       {step === 7 && (
+      <TextOverlayEditor
+        layers={textLayers}
+        onChange={setTextLayers}
+        aspectRatio={aspectRatio}
+        onAspectChange={chooseAspect}
+        photoUrl={uploadedImages[0]}
+        values={textVariables}
+        fonts={fonts}
+        onFontsRefresh={onFontsRefresh}
+        brandKit={brandKit}
+        duration={selectedConfig.duration}
+        clipCount={uploadedImages.length || selectedConfig.images}
+        currency={currency}
+        editingTemplate={editingTemplate}
+        onEditingTemplateChange={setEditingTemplate}
+        onOpenTemplates={onOpenTemplates}
+        onTemplateSaved={onTemplateSaved}
+      />
+      )}
+
+      {/* Step 9 — Render / Video Player */}
+      {step === 8 && (
       <div className="space-y-3">
         {/* While clips await review the Generate button steps aside for the
             panel — a second render must not start over a live paused job. */}

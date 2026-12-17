@@ -30,6 +30,13 @@ import { CREDIT_PACK_RAND, IMAGE_EDIT_CREDITS, STAGING_EDIT_CREDITS, DESCRIPTION
 import { TIERS } from '../lib/videoTiers';
 import { useVoiceoverLanguageCheck } from './lib/useVoiceoverLanguageCheck';
 import { takeVideoRender } from './lib/videoPrefill';
+import TemplatesTab from './components/TemplatesTab';
+import { TemplatesAPI } from './lib/templatesApi';
+import {
+  DEFAULT_BRAND_KIT, listingFieldsToVariables, repositionLayersForAspect,
+  type AspectRatio, type BrandKit, type CurrencyCode, type TextLayer,
+  type TextTemplate, type UserFont,
+} from '../lib/textTemplates';
 import { Video, Sofa, Trash2, Share2, LayoutDashboard, List, BarChart3, CreditCard, Building2, Settings, Shield, Star, Check, X, Menu, LogOut, Zap, Crown, Sparkles, Loader2, Clock, AlertCircle, AlertTriangle, RefreshCw, Mail, MapPin, ChevronDown, Camera, Palette, Moon as MoonIcon, Bell, FileText, XCircle, User, Keyboard, HelpCircle, FolderOpen, GraduationCap, PiggyBank, Facebook, Twitter, Youtube, Instagram, Linkedin, MessageCircle, Music2 } from 'lucide-react';
 import CreditAmount, { creditText } from './components/CreditAmount';
 
@@ -1794,7 +1801,7 @@ function DashboardLayout({ children }: { children: React.ReactNode }) {
             </div>
           </div>
         </header>
-        <main id="main-content" className="flex-1 p-4 lg:p-8 pb-28 lg:pb-8 overflow-y-auto">
+        <main id="main-content" className="flex-1 p-4 lg:p-8 pb-28 lg:pb-8">
           <LowCreditNudge />
           {bannerVisible && (
             <div className={`mb-4 rounded-xl border p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 animate-fade-in ${
@@ -2312,9 +2319,12 @@ function SocialMediaPage() {
   );
 }
 
-// ── Video Generator: the 8-step render wizard (see VideoTab) ────────────
+// ── Video Generator: the 9-step render wizard + Templates tab (see VideoTab) ──
 function VideoGeneratorPage() {
   const { user } = useCredit();
+  const toast = useToast();
+  const CURRENCY: CurrencyCode = 'ZAR';
+  const [tab, setTab] = useToolTab(['video', 'templates'], 'video');
   // Shared voiceover script: the wizard's AI Write step generates it, the
   // AI Avatar Video step speaks it.
   const [sharedScript, setSharedScript] = useState('');
@@ -2338,6 +2348,70 @@ function VideoGeneratorPage() {
   // Photos + script handed over from a listing card, a project card or the
   // Property Description page (queued via src/lib/videoPrefill.ts).
   const [prefillImages, setPrefillImages] = useState<string[]>([]);
+  // Page-level draft state shared by the Video Generator wizard and the
+  // Templates tab — applying a template fills the same layers the render uses.
+  const [fields, setFields] = useStudioDraft<Record<string, string>>(studioDraftKey(user?.id, 'video:listing-details'), {
+    address: '', price: '', propertyType: 'House', province: '', bedrooms: '', bathrooms: '', garages: '', erf: '', floor: '', extraFeatures: '', suburb: '', city: '',
+  });
+  const [selectedFeatures, setSelectedFeatures] = useStudioDraft<string[]>(studioDraftKey(user?.id, 'video:listing-features'), []);
+  const [orientation, setOrientation] = useState(aspectRatioInit('16:9'));
+  const [aspectRatio, setAspectRatio] = useStudioDraft<AspectRatio>(studioDraftKey(user?.id, 'video:aspect-ratio'), '16:9');
+  const [textLayers, setTextLayers] = useStudioDraft<TextLayer[]>(studioDraftKey(user?.id, 'video:text-layers'), []);
+  const [editingTemplate, setEditingTemplate] = useState<{ id: string; name: string } | null>(null);
+  const [openTextSignal, setOpenTextSignal] = useState(0);
+  const [templatesRefresh, setTemplatesRefresh] = useState(0);
+  const [fonts, setFonts] = useState<UserFont[]>([]);
+  const [brandKit, setBrandKit] = useState<BrandKit>(DEFAULT_BRAND_KIT);
+
+  const loadFonts = async () => {
+    try { const res = await TemplatesAPI.listFonts(); setFonts(res.fonts || []); } catch { /* optional */ }
+  };
+  const loadBrandKit = async () => {
+    try { const res = await TemplatesAPI.getBrandKit(); if (res.brandKit) setBrandKit(res.brandKit); } catch { /* default */ }
+  };
+  useEffect(() => {
+    void loadFonts();
+    void loadBrandKit();
+    const onKit = () => { void loadBrandKit(); };
+    window.addEventListener('propreel:brand-kit-updated', onKit);
+    return () => window.removeEventListener('propreel:brand-kit-updated', onKit);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user?.id]);
+  useEffect(() => {
+    setOrientation(aspectRatio === '16:9' ? 'LANDSCAPE' : 'PORTRAIT');
+  }, [aspectRatio]);
+
+  const currentAgentProfile = user?.agentProfiles?.find(p => p.isDefault) || user?.agentProfiles?.[0];
+  const variables = listingFieldsToVariables(fields, {
+    user,
+    agentProfile: currentAgentProfile,
+    website: typeof window !== 'undefined' ? window.location.hostname : '',
+    currency: CURRENCY,
+  });
+
+  const handleAspectChange = (a: AspectRatio) => {
+    if (a === aspectRatio) return;
+    if (textLayers.length) setTextLayers(repositionLayersForAspect(textLayers, aspectRatio, a));
+    setAspectRatio(a);
+    setOrientation(a === '16:9' ? 'LANDSCAPE' : 'PORTRAIT');
+  };
+  const openVideoAtTextStep = () => {
+    setTab('video');
+    setOpenTextSignal(n => n + 1);
+  };
+  const handleApplyTemplate = (tpl: TextTemplate) => {
+    setTextLayers(repositionLayersForAspect(tpl.layers, tpl.aspectRatio, aspectRatio));
+    setEditingTemplate(null);
+    openVideoAtTextStep();
+    toast.success('Template applied to the current video', tpl.name);
+  };
+  const handleEditTemplate = (tpl: TextTemplate) => {
+    setTextLayers(repositionLayersForAspect(tpl.layers, tpl.aspectRatio, aspectRatio));
+    setEditingTemplate({ id: tpl.id, name: tpl.name });
+    openVideoAtTextStep();
+    toast.info('Edit the text and styles, then press Save changes', 'Editing template');
+  };
+
   useEffect(() => {
     const pf = takeVideoRender();
     if (!pf) return;
@@ -2348,14 +2422,61 @@ function VideoGeneratorPage() {
   return (
     <div className="space-y-6 animate-fade-in">
       <TrialDeadlineModal />
-      <ToolPageHeader title="AI Video Generator" subtitle="Cinematic, narrated property reel in 8 guided steps — description, tier, orientation, photos, voiceover, avatar, music & branding, render." />
+      <ToolPageHeader title="AI Video Generator" subtitle="Cinematic property reel in 9 guided steps — description, tier, orientation, photos, voiceover, avatar, music & branding, text overlay, render." />
+      <div className="flex flex-wrap gap-2 pb-1">
+        <button type="button" onClick={() => setTab('video')} className={tab === 'video' ? 'tab-pill tab-pill-active' : 'tab-pill'}>
+          <Video className="w-4 h-4" /> Video Generator
+        </button>
+        <button type="button" onClick={() => setTab('templates')} className={tab === 'templates' ? 'tab-pill tab-pill-active' : 'tab-pill'}>
+          <Palette className="w-4 h-4" /> Templates
+        </button>
+      </div>
       <div className="card-dark p-6">
-        <ErrorBoundary label="Video Generator">
-          <VideoTab sharedScript={sharedScript} onScriptChange={setSharedScript} langCheck={langCheck} initialImages={prefillImages} profileImage={sharedProfileImage} profileImageReady={sharedProfileImageReady} onProfileImageChange={setSharedProfileImage} language={sharedLanguage} onLanguageChange={setSharedLanguage} noNarration={noNarration} onNoNarrationChange={setNoNarration} />
-        </ErrorBoundary>
+        <div className={tab === 'video' ? undefined : 'hidden'}>
+          <ErrorBoundary label="Video Generator">
+            <VideoTab
+              sharedScript={sharedScript} onScriptChange={setSharedScript} langCheck={langCheck}
+              initialImages={prefillImages} profileImage={sharedProfileImage} profileImageReady={sharedProfileImageReady}
+              onProfileImageChange={setSharedProfileImage} language={sharedLanguage} onLanguageChange={setSharedLanguage}
+              noNarration={noNarration} onNoNarrationChange={setNoNarration}
+              fields={fields} setFields={setFields}
+              selectedFeatures={selectedFeatures} setSelectedFeatures={setSelectedFeatures}
+              orientation={orientation} setOrientation={setOrientation}
+              aspectRatio={aspectRatio} onAspectChange={handleAspectChange}
+              textLayers={textLayers} setTextLayers={setTextLayers}
+              editingTemplate={editingTemplate} onEditingTemplateChange={setEditingTemplate}
+              openTextSignal={openTextSignal}
+              onOpenTemplates={() => setTab('templates')}
+              onTemplateSaved={() => setTemplatesRefresh(n => n + 1)}
+              fonts={fonts} onFontsRefresh={loadFonts}
+              brandKit={brandKit}
+              currency={CURRENCY}
+            />
+          </ErrorBoundary>
+        </div>
+        <div className={tab === 'templates' ? undefined : 'hidden'}>
+          <ErrorBoundary label="Templates">
+            <TemplatesTab
+              layers={textLayers}
+              aspectRatio={aspectRatio}
+              values={variables}
+              fonts={fonts}
+              brandKit={brandKit}
+              currency={CURRENCY}
+              refreshSignal={templatesRefresh}
+              onApplyTemplate={handleApplyTemplate}
+              onEditTemplate={handleEditTemplate}
+              onOpenVideo={() => setTab('video')}
+            />
+          </ErrorBoundary>
+        </div>
       </div>
     </div>
   );
+}
+
+function aspectRatioInit(a: AspectRatio): string {
+  return a === '16:9' ? 'LANDSCAPE' : 'PORTRAIT';
 }
 
 /** Legacy /studio links (help pages, bookmarks, old notifications) land on
