@@ -219,23 +219,6 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       });
     }
 
-    // Idempotency: the charge.success webhook also credits this reference —
-    // credit exactly once per Paystack reference.
-    const { getItem, putItem, TABLES } = await import('../../lib/db');
-    const markerId = `pay_${reference}`;
-    const already = await getItem<{ id: string; userId: string }>(TABLES.SETTINGS, { id: markerId });
-    if (already) {
-      const user = await getUser(userId);
-      return res.status(200).json({
-        success: true,
-        already_processed: true,
-        reference,
-        credits_added: 0,
-        new_balance: user?.credits || 0,
-      });
-    }
-
-
     // Add credits — eventId (Paystack's unique data.id) makes the ledger row
     // idempotent, mirroring the webhook path.
     //
@@ -250,6 +233,39 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     // a bundle sale from a plain top-up.
     const bundleId = String(result.data.metadata?.bundle_id || '');
     const bundleName = String(result.data.metadata?.bundle_name || '');
+    const metaType = String(result.data.metadata?.type || '');
+    // Purchase details for the callback success screen, so it does not need
+    // topup/bundle query params (Paystack returns to the dashboard callback
+    // URL without them). This branch only credits purchases (top-ups, auto
+    // top-ups and bundles); plan payments return above. A purchase with no
+    // metadata type is an older top-up reference, so treat it as a top-up.
+    const isCreditPurchase =
+      !!bundleId || !metaType || metaType === 'credit_purchase' || metaType === 'agency_pool_purchase' || metaType === 'auto_topup';
+    const purchaseFields = isCreditPurchase
+      ? {
+          purchase_type: bundleId ? 'bundle' : 'topup',
+          credits_granted: creditsGranted,
+          amount_zar: amount,
+          ...(bundleId ? { bundle_id: bundleId } : {}),
+        }
+      : {};
+
+    // Idempotency: the charge.success webhook also credits this reference —
+    // credit exactly once per Paystack reference.
+    const { getItem, putItem, TABLES } = await import('../../lib/db');
+    const markerId = `pay_${reference}`;
+    const already = await getItem<{ id: string; userId: string }>(TABLES.SETTINGS, { id: markerId });
+    if (already) {
+      const user = await getUser(userId);
+      return res.status(200).json({
+        success: true,
+        already_processed: true,
+        reference,
+        credits_added: 0,
+        new_balance: user?.credits || 0,
+        ...purchaseFields,
+      });
+    }
     const creditsExpireAt = creditTtlIso();
     const grantLabel = bundleName
       ? `12-month ${bundleName} bundle: R${amount} (${creditsGranted} credits)`
@@ -280,6 +296,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         reference,
         credits_added: 0,
         new_balance: user?.credits || 0,
+        ...purchaseFields,
       });
     }
 
@@ -334,6 +351,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       reference,
       credits_added: creditsGranted,
       new_balance: user?.credits || 0,
+      ...purchaseFields,
     });
   } catch (error) {
     console.error('Payment verification error:', error);

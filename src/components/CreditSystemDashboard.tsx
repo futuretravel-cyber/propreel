@@ -14,6 +14,7 @@ import { BUNDLES } from '../../lib/bundles';
 import { CREDIT_EXPIRY_RULE, CREDIT_ROLLOVER_RULE, CREDIT_SPEND_RULE } from '../../lib/creditPolicy';
 import { Zap, AlertTriangle, TrendingUp, CreditCard, Gift, Clock, Check, X, Shield, Plus, RefreshCw } from 'lucide-react';
 import CreditAmount from './CreditAmount';
+import TopupCredits from './TopupCredits';
 
 /** The plan's real monthly allowance. This used to be a hardcoded map
  *  (115/600/1300/5000) that had drifted from PLANS (110/520/1150/4300), so
@@ -235,6 +236,10 @@ export default function CreditSystemDashboard() {
           <p className="text-xs text-ink-400 mt-2">Personal + Agency combined</p>
         </div>
       </div>
+
+      {/* Fixed top-up packs — the same block as Billing → Top-ups, shown here
+          just before the Custom top-up slider. */}
+      <TopupCredits />
 
       {/* Custom top-up — replaces the old "Upgrade to Premium" banner. Plans
           are closed to new customers, so credits are bought here instead. */}

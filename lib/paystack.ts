@@ -85,6 +85,9 @@ export async function initializePayment(email: string, amount: number, metadata?
       email,
       amount: amount * 100, // Convert to kobo
       currency: 'ZAR',
+      // Always return to the www callback URL, so the redirect does not rely
+      // on the Paystack dashboard setting or the apex → www redirect.
+      callback_url: 'https://www.propreel.co.za/payment/callback',
       metadata: {
         ...metadata,
         custom_fields: [

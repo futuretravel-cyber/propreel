@@ -8,22 +8,14 @@ import { PLANS, TIERS, CREDIT_PACK_RAND, SIGNUP_BONUS } from '../lib/constants';
 import { BUNDLES } from '../../lib/bundles';
 import { PropReelAPI, CreditReportData, ReferralStats } from '../lib/api';
 import { BackendAPI } from '../lib/backendAPI';
+import { startTopupCheckout } from '../lib/topupCheckout';
 import { track } from '../lib/analytics';
-import { AI_DISCLAIMER_TEXT } from '../lib/aiDisclaimer';
 import { CreditCard, Zap, Download, Search, Gift, Package, TrendingUp, Clock, Check, Star, Info, Sparkles, History, BarChart3, XCircle, Copy, MessageCircle, Facebook, Twitter, Linkedin, Mail, Users, UserCheck } from 'lucide-react';
 import CreditAmount, { creditText } from './CreditAmount';
+import TopupCredits from './TopupCredits';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell } from 'recharts';
 
 // ─── Real data: everything on this page comes from the credits ledger ──────
-
-// Top-up packs (1 ⚡ = R1,00; checkout via Paystack hosted page)
-const bundles = [
-  { credits: 50, price: 50, popular: false },
-  { credits: 100, price: 100, popular: true },
-  { credits: 200, price: 200, popular: false },
-  { credits: 250, price: 250, popular: false },
-  { credits: 500, price: 500, popular: false },
-];
 
 export default function EnhancedBilling() {
   const { user, balance, refresh, giftCredits } = useAuth();
@@ -164,32 +156,9 @@ export default function EnhancedBilling() {
     if (!user) { toast.error('Please sign in first'); return; }
     setPurchasing(true);
     try {
-      let response = await fetch('/api/paystack/initialize', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ user_id: user.id, credits: amount, email: user.email }),
-      });
-      if (response.status === 409) {
-        const err = await response.json().catch(() => ({}));
-        if (err.code !== 'REPEAT_PURCHASE_CONFIRM') throw new Error(err.error || 'Payment could not be initialized');
-        const ok = await confirm(
-          'You started a credit purchase a few minutes ago. If that checkout is still open, finish it instead. Only continue if you want to pay again.',
-          { title: 'Start another payment?', confirmLabel: 'Pay again' },
-        );
-        if (!ok) { setPurchasing(false); return; }
-        response = await fetch('/api/paystack/initialize', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ user_id: user.id, credits: amount, email: user.email, confirm_repeat: true }),
-        });
-      }
-      if (!response.ok) {
-        const err = await response.json().catch(() => ({}));
-        throw new Error(err.error || 'Payment could not be initialized');
-      }
-      const data = await response.json();
-      // Real redirect to Paystack's hosted checkout
-      window.location.href = data.authorization_url;
+      const url = await startTopupCheckout(user, amount, confirm);
+      if (url) window.location.href = url;
+      else setPurchasing(false);
     } catch (e: any) {
       toast.error(e.message || 'Payment failed');
       setPurchasing(false);
@@ -676,32 +645,7 @@ export default function EnhancedBilling() {
       {/* ─── Credit Bundles Tab — real checkout ────────────────────────── */}
       {tab === 'bundles' && (
         <div className="space-y-6">
-          <div className="card-dark p-6">
-            <h3 className="font-semibold text-white mb-2">Top-up credits</h3>
-            <p className="text-ink-400 text-sm mb-4">
-              Top-ups cost {formatZar(CREDIT_PACK_RAND)} per credit. A 12-month bundle below costs less per credit.
-              Checkout is secured by Paystack and credits land the moment payment clears.
-            </p>
-            <div className="mb-6 rounded-xl border border-amber-500/20 bg-amber-500/5 p-3" role="note">
-              <p className="text-xs font-semibold text-amber-300 mb-1">AI-generated content notice</p>
-              <p className="text-xs text-ink-400 leading-relaxed">{AI_DISCLAIMER_TEXT}</p>
-            </div>
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-              {bundles.map(b => (
-                <div key={b.credits} className={`relative rounded-xl p-6 text-center transition ${b.popular ? 'bg-gradient-to-b from-purple-950/80 to-ink-900 border-2 border-purple-500/50' : 'bg-ink-800/50 border border-white/5'}`}>
-                  {b.popular && <div className="absolute -top-3 left-1/2 -translate-x-1/2 badge badge-brand">Most popular</div>}
-                  <p className="text-3xl font-black text-white">{b.credits}</p>
-                  <p className="text-sm text-ink-400">credits</p>
-                  <div className="my-4">
-                    <p className="text-2xl font-bold text-purple-400">{formatZar(b.price * CREDIT_PACK_RAND)}</p>
-                  </div>
-                  <button onClick={() => buyCredits(b.credits)} disabled={purchasing} className={`btn w-full ${b.popular ? 'btn-primary' : 'btn-secondary'}`}>
-                    {purchasing ? 'Redirecting…' : 'Buy Now'}
-                  </button>
-                </div>
-              ))}
-            </div>
-          </div>
+          <TopupCredits showDisclaimer />
 
           {/* 12-month credit bundles — the only thing on sale since 2026-12-14.
               A grandfathered subscription keeps running and is named below. */}

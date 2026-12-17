@@ -26,7 +26,9 @@
  */
 import path from 'path';
 import Module from 'module';
-import { SESSION_COOKIE } from '../lib/auth';
+
+// Keep lib/auth unloaded until after the lib/db stub below is installed.
+const SESSION_COOKIE = '__Host-propreel_session';
 
 const root = path.resolve(__dirname, '..');
 const resolve = (rel: string) => require.resolve(path.join(root, rel));
@@ -42,8 +44,8 @@ function stubModule(rel: string, exports: Record<string, unknown>) {
 
 // ── stub state (mutated per test) ────────────────────────────────────────────
 const TOKEN = 'tok-A-0000000000000000000000000000'; // ≥20 chars: passes the length guard
-const USER_A = { id: 'user-A', email: 'a@test.dev', credits: 5, role: 'AGENT' };
-const USER_B = { id: 'user-B', email: 'b@test.dev', credits: 999, role: 'AGENT' };
+const USER_A = { id: 'user-A', email: 'a@test.dev', credits: 5, role: 'AGENT', signupSite: 'ZA' };
+const USER_B = { id: 'user-B', email: 'b@test.dev', credits: 999, role: 'AGENT', signupSite: 'ZA' };
 
 const calls = { verifyPayment: 0, getUser: 0 };
 let nextPayment: any = null; // what the verifyPayment stub returns

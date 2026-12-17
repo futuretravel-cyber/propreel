@@ -38,6 +38,13 @@ export default function PaymentPage() {
   // Server-confirmed charge from the verify response (used for the old-plan
   // upgrade return link, which carries no price in the URL).
   const [amountPaidZar, setAmountPaidZar] = useState<number | null>(null);
+  // Purchase details returned by /api/paystack/verify, because Paystack's
+  // callback lands on /payment/callback without the original topup/bundle query.
+  const [verifiedPurchase, setVerifiedPurchase] = useState<{
+    type: 'topup' | 'bundle';
+    credits: number;
+    bundleId: string | null;
+  } | null>(null);
   const verifiedRef = useRef(false);
 
   const plan = PLANS.find(p => p.id === planId);
@@ -67,6 +74,13 @@ export default function PaymentPage() {
       setCreditsAdded(typeof data.credits_added === 'number' ? data.credits_added : 0);
       if (typeof data.new_balance === 'number') setNewBalance(data.new_balance);
       if (typeof data.amount_zar === 'number') setAmountPaidZar(data.amount_zar);
+      if (data.purchase_type === 'topup' || data.purchase_type === 'bundle') {
+        setVerifiedPurchase({
+          type: data.purchase_type,
+          credits: typeof data.credits_granted === 'number' ? data.credits_granted : 0,
+          bundleId: data.bundle_id ? String(data.bundle_id) : null,
+        });
+      }
       setSuccess(true);
       await refresh();
     } catch (err: any) {
@@ -120,7 +134,13 @@ export default function PaymentPage() {
 
   if (success) {
     const balance = newBalance ?? user?.credits ?? 0;
-    const paidZar = isBundle || isTopup ? (amountPaidZar ?? chargeZar) : amountPaidZar;
+    const shownBundle = bundle || (verifiedPurchase?.bundleId ? getBundle(verifiedPurchase.bundleId) : undefined);
+    const shownIsBundle = !!shownBundle || verifiedPurchase?.type === 'bundle';
+    const shownIsTopup = !shownIsBundle && (isTopup || verifiedPurchase?.type === 'topup');
+    const shownCreditsAdded = verifiedPurchase?.credits || creditsAdded || 0;
+    const paidZar = shownIsBundle || shownIsTopup
+      ? (amountPaidZar ?? (shownBundle?.zar ?? chargeZar))
+      : amountPaidZar;
     return (
       <div className="min-h-screen bg-ink-950 flex items-center justify-center p-4">
         <div className="card-dark p-8 max-w-md text-center animate-scale-in">
@@ -129,13 +149,13 @@ export default function PaymentPage() {
           </div>
           <h1 className="text-2xl font-bold text-white mb-2">Payment successful</h1>
           <p className="text-ink-400 mb-4">
-            {isBundle
-              ? creditsAdded
-                ? `${creditsAdded} credits added — valid for ${BUNDLE_MONTHS} months. Your balance is now ${balance}.`
+            {shownIsBundle
+              ? shownCreditsAdded
+                ? `${shownCreditsAdded} credits added — valid for ${BUNDLE_MONTHS} months. Your balance is now ${balance}.`
                 : `Your payment went through. Your credits are in your account, valid for ${BUNDLE_MONTHS} months.`
-              : isTopup
-                ? creditsAdded
-                  ? `${creditsAdded} credits added — your balance is now ${balance}.`
+              : shownIsTopup
+                ? shownCreditsAdded
+                  ? `${shownCreditsAdded} credits added — your balance is now ${balance}.`
                   : 'Your payment went through. Your credits are in your account.'
                 : `Your ${planName} plan is now active with ${balance} ⚡ available.`
             }
@@ -143,8 +163,8 @@ export default function PaymentPage() {
           <div className="bg-ink-800/50 rounded-xl p-4 mb-6">
             <p className="text-sm text-ink-400">Amount paid</p>
             <p className="text-2xl font-bold text-white">{paidZar != null ? formatZar(paidZar) : '—'}</p>
-            {isBundle && (
-              <p className="text-xs text-ink-500 mt-1">{bundle!.credits.toLocaleString('en-ZA')} credits · valid for {BUNDLE_MONTHS} months</p>
+            {shownIsBundle && shownBundle && (
+              <p className="text-xs text-ink-500 mt-1">{shownBundle.credits.toLocaleString('en-ZA')} credits · valid for {BUNDLE_MONTHS} months</p>
             )}
           </div>
           <Link to="/dashboard?welcome=1" className="btn btn-primary mt-4 w-full">Go to Dashboard</Link>
