@@ -2439,7 +2439,12 @@ def _resolve_narakeet_voice(voice_id: str | None, language: str | None) -> tuple
         lang = next((l for l, voices in NARAKEET_VOICES.items() if v in voices),
                     DEFAULT_NARAKEET_LANGUAGE)
     if v not in NARAKEET_VOICES[lang]:
-        v = NARAKEET_VOICES[lang][0]
+        # Legacy English clients grouped the old South African English voices
+        # under en-US. Keep the chosen voice when it lives under en-ZA.
+        if lang == "en-US" and v in NARAKEET_VOICES.get("en-ZA", []):
+            lang = "en-ZA"
+        else:
+            v = NARAKEET_VOICES[lang][0]
     return lang, v
 
 
@@ -4715,13 +4720,13 @@ def generate_text_fn(kind: str, fields: dict, images: list | None = None) -> str
             "provided, weave 3-5 of the most relevant ones naturally into the copy (schools, "
             "shopping, cafés, parks) as lifestyle benefits. If photos are attached, describe the "
             "rooms and features you can actually see. Never invent facts that were not provided. "
-            "Prices are in ZAR with the decimal system (e.g. R12 500 000,00). 3 short paragraphs, "
-            "warm and professional tone."
+            "Use the exact price and currency given in the fields; never convert or change the currency. "
+            "3 short paragraphs, warm and professional tone."
         ),
         "social_caption": (
             "You are a social media copywriter for a South African estate agency. Write a punchy "
             "Instagram/WhatsApp/Facebook caption for the property described in the provided fields. "
-            "Use the exact facts provided (beds, baths, price in ZAR with the decimal system, key "
+            "Use the exact facts provided (beds, baths, price and currency as provided, key "
             "features), mention what you can see in any attached photos, use 1-3 emojis, and end "
             "with 4-6 local hashtags (#PropertyForSale #CapeTown style). Never invent facts."
         ),
@@ -4733,8 +4738,8 @@ def generate_text_fn(kind: str, fields: dict, images: list | None = None) -> str
         "social_pack": (
             "You are a social media copywriter for a South African estate agency. Write ONE post "
             "caption for EACH platform listed in platform_brief, for the property described in the "
-            "provided fields. Every caption must use the exact facts provided (beds, baths, price in "
-            "ZAR with the decimal system, key features), mention what you can see in any attached "
+            "provided fields. Every caption must use the exact facts provided (beds, baths, price and "
+            "currency as provided, key features), mention what you can see in any attached "
             "photos, and never invent facts. Each caption MUST respect its platform's character limit "
             "and style rules from platform_brief. Reply with ONLY minified JSON mapping each platform "
             "id to its caption string — no code fences, no commentary, no extra keys: "
@@ -4751,14 +4756,15 @@ def generate_text_fn(kind: str, fields: dict, images: list | None = None) -> str
             "to action to book a viewing. Never invent facts."
         ),
         "language_check": (
-            "You are a strict language detector for South African property voiceover scripts. "
-            "You receive a target language and a script. Reply with ONLY minified JSON and nothing "
-            "else: {\"detected\":\"<code>\",\"ok\":<true|false>}. `detected` is the language the "
-            "SCRIPT is actually written in — one of af-ZA, en-ZA, nso-ZA, st-ZA, tn-ZA, xh-ZA, "
-            "zu-ZA, ssw-ZA, tso-ZA, ven-ZA, nr-ZA (closest match otherwise). `ok` is true only when "
-            "the script is correctly written IN THE TARGET LANGUAGE: code-switched property names, "
-            "suburbs, numbers and contact details are fine, but text written wholesale in another "
-            "language must return false. Never add commentary or code fences."
+            "You are a strict language detector for property voiceover scripts. "
+            "You receive a target language (name and BCP-47 code) and a script. Reply with ONLY "
+            "minified JSON and nothing else: {\"detected\":\"<code>\",\"ok\":<true|false>}. "
+            "`detected` is the BCP-47 code of the language the SCRIPT is actually written in "
+            "(examples: en-ZA, en-US, af-ZA, zu-ZA, fr-FR, pt-BR, ja-JP, ar-XA; use the target "
+            "code when it matches). `ok` is true only when the script is correctly written IN THE "
+            "TARGET LANGUAGE: code-switched property names, suburbs, numbers and contact details "
+            "are fine, but text written wholesale in another language must return false. Never add "
+            "commentary or code fences."
         ),
         "translate": (
             "You are a translator for South African property voiceover scripts. Translate the "
@@ -4857,6 +4863,13 @@ def generate_text_fn(kind: str, fields: dict, images: list | None = None) -> str
                   .replace("{LANGUAGE_RULE}", language_rule)
                   .replace("{WORD_RULE}", word_rule)
                   .replace("{WORD_RULE}", word_rule))
+    currency_rule = str(fields.get("currency") or "").strip()
+    if currency_rule and kind in ("description", "social_caption", "social_pack", "video_script"):
+        system += (
+            f" CURRENCY RULE: Use the exact currency provided in the fields: {currency_rule}. "
+            "Write every price in that currency with its symbol or code and thousands separators. "
+            "Never convert the price to another currency and never swap its currency symbol."
+        )
     facts = "\n".join(f"{k}: {v}" for k, v in fields.items() if v not in (None, "", []))
     if kind in ("language_check", "translate"):
         # Frontend-driven mismatch detection / auto-correction: fields carry
