@@ -257,6 +257,8 @@ export default function TextOverlayEditor({
 
   const cleanLayers = useMemo(() => sanitizeLayers(layers), [layers]);
   const selected = cleanLayers.find(l => l.id === selectedId) || cleanLayers[0] || null;
+  const totalClips = Math.max(1, Math.round(Number(clipCount) || 1));
+  const clipSeconds = Math.max(0.1, (Number(duration) || 1) / totalClips);
   const selectedContrast = selected ? layerContrastWarning(selected, backdrop) : null;
   const missing = useMemo(() => missingVariablesForLayers(cleanLayers, values), [cleanLayers, values]);
   const missingUnique = useMemo(() => {
@@ -898,30 +900,48 @@ export default function TextOverlayEditor({
                     className="w-full accent-purple-500" />
                 </div>
                 <div>
-                  <label className="label" htmlFor="timing-mode">Show this layer</label>
+                  <label className="label" htmlFor="timing-mode">When should this text appear?</label>
                   <select id="timing-mode" className="input" value={selected.timing.mode}
                     onChange={e => {
                       const mode = e.target.value as LayerTimingMode;
-                      if (mode === 'clip') setTiming({ mode, clipIndex: selected.timing.clipIndex || 1, clipCount: selected.timing.clipCount || Math.max(1, clipCount) });
+                      if (mode === 'clip') setTiming({ mode, clipIndex: Math.min(totalClips, Math.max(1, selected.timing.clipIndex || 1)), clipCount: totalClips });
                       else if (mode === 'custom') setTiming({ mode, startTime: selected.timing.startTime ?? 0, endTime: selected.timing.endTime ?? Math.min(5, Math.max(1, duration)) });
                       else setTiming({ mode });
                     }}>
-                    <option value="entire">Entire video</option>
-                    <option value="clip">Apply to clip #N</option>
-                    <option value="custom">Start time and end time</option>
+                    <option value="entire">Whole video (all clips)</option>
+                    <option value="clip">Only one photo clip</option>
+                    <option value="custom">Custom start and end time</option>
                   </select>
+                  <p className="mt-1 text-[11px] text-ink-500">Each photo is one clip. Pick “Only one photo clip” to show this text on one chosen photo only.</p>
                 </div>
-                {selected.timing.mode === 'clip' && (
-                  <div className="grid grid-cols-2 gap-2">
-                    <div>
-                      <label className="label" htmlFor="timing-clip">Clip number</label>
-                      <input id="timing-clip" type="number" min={1} max={Math.max(1, clipCount)} className="input"
-                        value={selected.timing.clipIndex || 1}
-                        onChange={e => setTiming({ clipIndex: Math.max(1, Math.min(Math.max(1, clipCount), Number(e.target.value) || 1)), clipCount: Math.max(1, clipCount) })} />
+                {selected.timing.mode === 'clip' && (() => {
+                  const clipIdx = Math.min(totalClips, Math.max(1, Math.round(Number(selected.timing.clipIndex) || 1)));
+                  const from = (clipIdx - 1) * clipSeconds;
+                  const to = Math.min(duration, clipIdx * clipSeconds);
+                  return (
+                    <div className="space-y-1.5">
+                      <div>
+                        <label className="label" htmlFor="timing-clip">Which clip (photo)?</label>
+                        <select id="timing-clip" className="input" value={clipIdx}
+                          onChange={e => setTiming({ clipIndex: Math.max(1, Math.min(totalClips, Number(e.target.value) || 1)), clipCount: totalClips })}>
+                          {Array.from({ length: totalClips }, (_, i) => {
+                            const idx = i + 1;
+                            const start = i * clipSeconds;
+                            const end = Math.min(duration, idx * clipSeconds);
+                            return (
+                              <option key={idx} value={idx}>
+                                Clip {idx} — Photo {idx} ({start.toFixed(1)}s–{end.toFixed(1)}s)
+                              </option>
+                            );
+                          })}
+                        </select>
+                      </div>
+                      <p className="text-[11px] text-ink-500">
+                        Shows only on clip {clipIdx} (photo {clipIdx}) of {totalClips}: {from.toFixed(1)}s–{to.toFixed(1)}s of {duration}s.
+                      </p>
                     </div>
-                    <div className="flex items-end pb-2 text-[11px] text-ink-500">of {Math.max(1, clipCount)} clip{Math.max(1, clipCount) === 1 ? '' : 's'} · each clip ≈ {(duration / Math.max(1, clipCount)).toFixed(1)}s</div>
-                  </div>
-                )}
+                  );
+                })()}
                 {selected.timing.mode === 'custom' && (
                   <div className="grid grid-cols-2 gap-2">
                     <div>
@@ -938,7 +958,9 @@ export default function TextOverlayEditor({
                     </div>
                   </div>
                 )}
-                <p className="text-[11px] text-ink-500">Video length: {duration}s. Timing and animations are burned in on export.</p>
+                <p className="text-[11px] text-ink-500">
+                  Video length: {duration}s · {totalClips} clip{totalClips === 1 ? '' : 's'} (one per photo, ≈{clipSeconds.toFixed(1)}s each). Timing and animations are burned in on export.
+                </p>
               </Section>
             </>
           ) : (
