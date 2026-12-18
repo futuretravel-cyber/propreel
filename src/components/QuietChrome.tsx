@@ -43,17 +43,14 @@ export function QuietRail({
   title,
   steps,
   current,
-  maxVisited,
   onSelect,
 }: {
   title: string;
   steps: { id: string; label: string }[];
   current: number;
-  maxVisited?: number;
   onSelect: (index: number) => void;
 }) {
   const ref = useRef<HTMLElement | null>(null);
-  const reached = maxVisited ?? steps.length - 1;
 
   useEffect(() => {
     const el = ref.current;
@@ -76,13 +73,12 @@ export function QuietRail({
       <ol className="qs-rail-list">
         {steps.map((s, i) => {
           const active = i === current;
-          const done = i < reached && !active;
+          const done = i < current;
           return (
             <li key={s.id}>
               <button
                 type="button"
                 onClick={() => onSelect(i)}
-                disabled={i > reached}
                 aria-current={active ? 'step' : undefined}
                 className={`qs-rail-item${active ? ' is-active' : ''}${done ? ' is-done' : ''}`}
               >

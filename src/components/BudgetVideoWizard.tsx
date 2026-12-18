@@ -412,6 +412,10 @@ export function BudgetVideoTab() {
 
   const generateReel = async () => {
     if (!budgetTier || !selectedConfig) return;
+    if (uploadedImages.length === 0) {
+      toast.error('Add at least one property photo on the Photos step first', 'Photos needed');
+      return;
+    }
     setGenerating(true);
     reelProgress.start();
     const recordId = `pr_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
@@ -917,7 +921,9 @@ export function BudgetVideoTab() {
               {step === 4 && (<>
                 <h1 className="qs-h1">Ready to render<br />your reel.</h1>
                 <p className="qs-lede">
-                  A {selectedConfig.duration}-second gentle reel from {uploadedImages.length || selectedConfig.images} photo{(uploadedImages.length || selectedConfig.images) === 1 ? '' : 's'} at {selectedConfig.resolution}.
+                  {uploadedImages.length === 0
+                  ? `Upload at least one photo on the Photos step to render a ${selectedConfig.duration}-second gentle reel at ${selectedConfig.resolution}.`
+                  : `A ${selectedConfig.duration}-second gentle reel from ${uploadedImages.length} photo${uploadedImages.length === 1 ? '' : 's'} at ${selectedConfig.resolution}.`}
                 </p>
                 <div className="qs-callout">
                   <b>Before you generate:</b> {orientation === 'PORTRAIT' ? 'Portrait 9:16' : orientation === 'SQUARE' ? 'Square 1:1' : 'Landscape 16:9'} · gentle motion, no voiceover or avatar{selectedMusic ? ' · music included' : ''}{branding ? ' · agent branding included' : ''} · <CreditAmount credits={selectedConfig.credits} />.
@@ -1052,7 +1058,8 @@ export function BudgetVideoTab() {
               type="button"
               className="qs-btn-dark"
               onClick={() => guardAIRender(generateReel)}
-              disabled={generating}
+              disabled={generating || uploadedImages.length === 0}
+              title={uploadedImages.length === 0 ? 'Add at least one photo on the Photos step first' : undefined}
             >
               <span className="spark">✦</span> {generating ? 'Rendering…' : `Generate video · ${selectedConfig.credits} ⚡`}
             </button>

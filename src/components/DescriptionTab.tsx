@@ -23,6 +23,7 @@ import AreaUnitToggle from './AreaUnitToggle';
 import CurrencySelect from './CurrencySelect';
 import { normalizeAreaUnit, convertArea, areaUnitPrompt, type AreaUnit } from '../../lib/areaUnits';
 import { normalizeCurrency, formatMoneyWithCode, currencyPrompt } from '../../lib/currencies';
+import { DEFAULT_COUNTRY } from '../lib/countries';
 import { Video, Image, Check, X, Sparkles, Download, RefreshCw, MapPin, FileText } from 'lucide-react';
 import CreditAmount, { creditText } from './CreditAmount';
 import { jobHeaders } from '../lib/workerAuth';
@@ -36,12 +37,12 @@ export function DescriptionTab() {
   // (server-priced; see generate below). Only refunds and the balance refresh.
   const { user, refundCredits, refresh } = useCredit();
   const [tone, setTone] = useState('Professional');
-  // Multi-language descriptions (audit §8) — any of SA's 11 official
-  // languages, the same set the voiceover already covers.
+  // Multi-language descriptions — uses the same narrator catalogue as the
+  // voiceover step, with en-ZA as the SA default.
   const [language, setLanguage] = useState('en-ZA');
   const [description, setDescription] = useState('');
   const [loading, setLoading] = useState(false);
-  const [fields, setFields] = useState({ address: '', province: '', price: '', currency: 'ZAR', bedrooms: '', bathrooms: '', garages: '', propertyType: 'House', erf: '', floor: '', areaUnit: 'm²' as AreaUnit, extraFeatures: '' });
+  const [fields, setFields] = useState({ address: '', province: DEFAULT_COUNTRY, price: '', currency: 'ZAR', bedrooms: '', bathrooms: '', garages: '', propertyType: 'House', erf: '', floor: '', areaUnit: 'm²' as AreaUnit, extraFeatures: '' });
   const currency = normalizeCurrency(fields.currency);
   const setField = (k: string) => (e: any) => setFields(f => ({ ...f, [k]: e.target.value }));
   const areaUnit = normalizeAreaUnit(fields.areaUnit);

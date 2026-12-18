@@ -8,6 +8,7 @@ import { drainBacklog, enqueueImagesForAI, uploadStatusText, useUploadQueue } fr
 import { guardAIRender } from '../lib/aiDisclaimer';
 import FeatureChips from './FeatureChips';
 import SearchableCountrySelect from './SearchableCountrySelect';
+import { normalizeCountry } from '../lib/countries';
 import AreaUnitToggle from './AreaUnitToggle';
 import CurrencySelect from './CurrencySelect';
 import { normalizeAreaUnit, convertArea, formatArea, type AreaUnit } from '../../lib/areaUnits';
@@ -37,12 +38,12 @@ import { workerHeaders, jobHeaders } from '../lib/workerAuth';
 import { RENDER_ENDPOINT } from '../lib/renderEndpoint';
 import { ShareSheet } from './ui';
 import { Link } from 'react-router-dom';
-import TextOverlayEditor, { type EditingTemplateRef } from './TextOverlayEditor';
+import TextOverlayEditor from './TextOverlayEditor';
 import {
   ASPECT_RATIOS, ASPECT_RATIO_IDS, DEFAULT_BRAND_KIT, PRESET_TEMPLATES, buildRenderTextLayers,
   getFontOption, listingFieldsToVariables, repositionLayersForAspect,
   type AspectRatio, type BrandKit, type CurrencyCode, type TextLayer,
-  type TextTemplate, type UserFont,
+  type UserFont,
 } from '../../lib/textTemplates';
 
 type Setter<T> = (v: T | ((prev: T) => T)) => void;
@@ -122,16 +123,13 @@ interface VideoTabSharedProps {
   onAspectChange?: (a: AspectRatio) => void;
   textLayers?: TextLayer[];
   setTextLayers?: Setter<TextLayer[]>;
-  editingTemplate?: EditingTemplateRef | null;
-  onEditingTemplateChange?: (t: EditingTemplateRef | null) => void;
-  onTemplateSaved?: (t: TextTemplate) => void;
   fonts?: UserFont[];
   onFontsRefresh?: () => Promise<void> | void;
   brandKit?: BrandKit;
   currency?: CurrencyCode;
 }
 
-export function VideoTab({ sharedScript, onScriptChange, langCheck, initialImages = [], profileImage, onProfileImageChange, language, onLanguageChange, noNarration, onNoNarrationChange, fields: fieldsProp, setFields: setFieldsProp, selectedFeatures: selectedFeaturesProp, setSelectedFeatures: setSelectedFeaturesProp, orientation: orientationProp, setOrientation: setOrientationProp, aspectRatio: aspectRatioProp, onAspectChange, textLayers: textLayersProp, setTextLayers: setTextLayersProp, editingTemplate: editingTemplateProp = null, onEditingTemplateChange, onTemplateSaved, fonts = [], onFontsRefresh, brandKit = DEFAULT_BRAND_KIT, currency = 'ZAR' }: { sharedScript: string; onScriptChange: (s: string) => void; langCheck: VoiceoverLanguageCheck; initialImages?: string[]; profileImage: string | null; onProfileImageChange: (img: string | null) => void; language: string; onLanguageChange: (l: string) => void; noNarration: boolean; onNoNarrationChange: (v: boolean) => void } & VideoTabSharedProps) {
+export function VideoTab({ sharedScript, onScriptChange, langCheck, initialImages = [], profileImage, onProfileImageChange, language, onLanguageChange, noNarration, onNoNarrationChange, fields: fieldsProp, setFields: setFieldsProp, selectedFeatures: selectedFeaturesProp, setSelectedFeatures: setSelectedFeaturesProp, orientation: orientationProp, setOrientation: setOrientationProp, aspectRatio: aspectRatioProp, onAspectChange, textLayers: textLayersProp, setTextLayers: setTextLayersProp, fonts = [], onFontsRefresh, brandKit = DEFAULT_BRAND_KIT, currency = 'ZAR' }: { sharedScript: string; onScriptChange: (s: string) => void; langCheck: VoiceoverLanguageCheck; initialImages?: string[]; profileImage: string | null; onProfileImageChange: (img: string | null) => void; language: string; onLanguageChange: (l: string) => void; noNarration: boolean; onNoNarrationChange: (v: boolean) => void } & VideoTabSharedProps) {
   const { user, refundCredits, refresh } = useCredit();
   const toast = useToast();
   const confirm = useConfirm();
@@ -203,6 +201,7 @@ export function VideoTab({ sharedScript, onScriptChange, langCheck, initialImage
   const setField = (k: string) => (e: any) => setFields(f => ({ ...f, [k]: e.target.value }));
   const areaUnit = normalizeAreaUnit(fields.areaUnit);
   const listingCurrency = normalizeCurrency(fields.currency);
+  const listingCountry = normalizeCountry(fields.province);
   const changeAreaUnit = (next: AreaUnit) => setFields(f => {
     const from = normalizeAreaUnit(f.areaUnit);
     if (from === next) return { ...f, areaUnit: next };
@@ -214,9 +213,6 @@ export function VideoTab({ sharedScript, onScriptChange, langCheck, initialImage
   const [localTextLayers, setLocalTextLayers] = useStudioDraft<TextLayer[]>(studioDraftKey(user?.id, 'video:text-layers'), []);
   const textLayers = textLayersProp ?? localTextLayers;
   const setTextLayers = setTextLayersProp ?? setLocalTextLayers;
-  const [localEditingTemplate, setLocalEditingTemplate] = useState<EditingTemplateRef | null>(null);
-  const editingTemplate = editingTemplateProp ?? localEditingTemplate;
-  const setEditingTemplate = onEditingTemplateChange ?? setLocalEditingTemplate;
   const toggleFeature = (f: string) =>
     setSelectedFeatures(prev => (prev.includes(f) ? prev.filter(x => x !== f) : [...prev, f]));
   const [branding, setBranding] = useState(true);
@@ -377,7 +373,7 @@ export function VideoTab({ sharedScript, onScriptChange, langCheck, initialImage
     if ((fields.address || '').trim()) facts.push(`Address: ${fields.address.trim()}`);
     if ((fields.price || '').trim()) facts.push(`Price: ${formatMoneyWithCode(fields.price, listingCurrency)}`);
     if ((fields.propertyType || '').trim()) facts.push(`Property type: ${fields.propertyType}`);
-    if ((fields.province || '').trim()) facts.push(`Country: ${fields.province}`);
+    facts.push(`Country: ${listingCountry}`);
     if ((fields.bedrooms || '').trim()) facts.push(`Bedrooms: ${fields.bedrooms}`);
     if ((fields.bathrooms || '').trim()) facts.push(`Bathrooms: ${fields.bathrooms}`);
     if ((fields.garages || '').trim()) facts.push(`Garages: ${fields.garages}`);
@@ -1217,6 +1213,14 @@ export function VideoTab({ sharedScript, onScriptChange, langCheck, initialImage
   };
   const requestGenerate = () => {
     if (generating) return;
+    if (uploadedImages.length === 0) {
+      toast.error('Add at least one property photo before rendering', 'Photos needed');
+      return;
+    }
+    if (qPhotosMissingMeta > 0) {
+      toast.error(`Tag every photo with a room type and a camera move — ${qPhotosMissingMeta} still untagged`, 'Tag your photos');
+      return;
+    }
     const withAvatar = !!(aiTalkingProfile && avatarAddonCredits != null);
     confirm(
       `${tierConfig.label} · ${selectedConfig.duration}s${withAvatar ? ' with AI Avatar' : ''} costs ${creditText(totalCredits)}${withAvatar ? ` (tier ${creditText(selectedConfig.credits)} + avatar ${creditText(avatarAddonCredits)})` : narrationAddonCredits ? ` (tier ${creditText(selectedConfig.credits)} + narration ${creditText(narrationAddonCredits)})` : ''}.\n\nYou have ${creditText(qBalance)}. A failed render is refunded automatically.\n\nGenerate now?`,
@@ -1409,7 +1413,7 @@ export function VideoTab({ sharedScript, onScriptChange, langCheck, initialImage
                     <label className="qs-label" htmlFor="qs-country">Country</label>
                     <SearchableCountrySelect
                       id="qs-country"
-                      value={fields.province || ''}
+                      value={listingCountry}
                       onChange={v => setFields(f => ({ ...f, province: v }))}
                       placeholder="Select country…"
                       ariaLabel="Country"
@@ -1964,9 +1968,6 @@ export function VideoTab({ sharedScript, onScriptChange, langCheck, initialImage
                       brandKit={brandKit}
                       duration={selectedConfig.duration}
                       clipCount={uploadedImages.length || selectedConfig.images}
-                      editingTemplate={editingTemplate}
-                      onEditingTemplateChange={setEditingTemplate}
-                      onTemplateSaved={onTemplateSaved}
                     />
                   </div>
                 )}

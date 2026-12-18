@@ -1261,6 +1261,10 @@
   .quiet-studio .qs-dock-inner .qs-btn-dark { flex: 1; padding: 11px 12px; font-size: 12px; }
   .quiet-studio .qs-template-grid { grid-template-columns: 1fr 1fr; }
 }
+@media (min-width: 640px) {
+  /* Keep the bottom dock clear of the fixed Ask PropReel button. */
+  .quiet-studio .qs-dock { padding-right: 190px; }
+}
 @media (max-width: 420px) {
   .quiet-page .qs-topbar { padding: 0 12px; gap: 6px; }
   .quiet-page .qs-brand { font-size: 15px; gap: 8px; min-width: 0; }

@@ -34,7 +34,7 @@ export const ORIENTATION_PHOTO_TIP: Record<string, string> = {
 import { NARRATOR_LANGUAGES, type VoiceLanguage } from './narratorLanguages';
 export type { StudioVoice, VoiceLanguage } from './narratorLanguages';
 export {
-  DEFAULT_VOICE_LANGUAGE, DEFAULT_VOICE_ID, voicesForLanguage,
+  DEFAULT_VOICE_LANGUAGE, voicesForLanguage,
   normalizeLanguageId, resolveNarratorSelection,
 } from './narratorLanguages';
 
@@ -116,20 +116,9 @@ export const TONES = [
 // Import new image prompts
 import { getPresetsByCategory } from './imagePrompts';
 
-// SA listing form options — live here (not in PropertyListings) so App.tsx's
-// own listing form doesn't pull the 47 KB PropertyListings module into the
-// main bundle.
-export const PROVINCES = [
-  'Western Cape', 'Eastern Cape', 'Northern Cape', 'Free State', 'Gauteng',
-  'KwaZulu-Natal', 'Limpopo', 'Mpumalanga', 'North West',
-];
-// Country/region picker for listing and description forms.
-export const REGIONS = [
-  'United States', 'Canada', 'United Kingdom', 'Ireland', 'Australia', 'New Zealand',
-  'United Arab Emirates', 'Saudi Arabia', 'Qatar', 'Singapore', 'Hong Kong', 'Japan',
-  'Germany', 'France', 'Netherlands', 'Spain', 'Italy', 'Portugal', 'Switzerland',
-  'South Africa', 'Nigeria', 'Kenya', 'Ghana', 'India', 'Brazil', 'Mexico', 'Other',
-];
+// Listing and description form property types — live here so App.tsx's own
+// listing form doesn't pull the 47 KB PropertyListings module into the main
+// bundle.
 export const PROPERTY_TYPES = ['House', 'Apartment', 'Townhouse', 'Vacant Land', 'Farm', 'Commercial', 'Industrial'];
 
 // Legacy exports for backward compatibility - now using comprehensive prompt library

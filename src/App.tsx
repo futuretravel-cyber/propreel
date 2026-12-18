@@ -26,6 +26,7 @@ import PhoneInput from './components/PhoneInput';
 import { normalizeSaPhone, saLocalDisplay } from './lib/phone';
 import { AI_DISCLAIMER_TEXT } from './lib/aiDisclaimer';
 import { useStudioDraft, studioDraftKey } from './lib/studioDrafts';
+import { DEFAULT_COUNTRY } from './lib/countries';
 import { formatZar, formatDate, zarComma, zarCommaCompact } from './lib/utils';
 import { useApprovedReviews } from './lib/useReviews';
 import { useActivity } from './lib/useActivity';
@@ -2285,13 +2286,12 @@ function VideoGeneratorPage() {
   const [sharedProfileImage, setSharedProfileImage] = useStudioDraft<string | null>(studioDraftKey(user?.id, 'studio:profile-image'), null);
   const [prefillImages, setPrefillImages] = useState<string[]>([]);
   const [fields, setFields] = useStudioDraft<Record<string, string>>(studioDraftKey(user?.id, 'video:listing-details'), {
-    address: '', price: '', currency: 'ZAR', propertyType: 'House', province: '', bedrooms: '', bathrooms: '', garages: '', erf: '', floor: '', areaUnit: 'm²', extraFeatures: '', suburb: '', city: '',
+    address: '', price: '', currency: 'ZAR', propertyType: 'House', province: DEFAULT_COUNTRY, bedrooms: '', bathrooms: '', garages: '', erf: '', floor: '', areaUnit: 'm²', extraFeatures: '', suburb: '', city: '',
   });
   const [selectedFeatures, setSelectedFeatures] = useStudioDraft<string[]>(studioDraftKey(user?.id, 'video:listing-features'), []);
   const [orientation, setOrientation] = useState(aspectRatioInit('16:9'));
   const [aspectRatio, setAspectRatio] = useStudioDraft<AspectRatio>(studioDraftKey(user?.id, 'video:aspect-ratio'), '16:9');
   const [textLayers, setTextLayers] = useStudioDraft<TextLayer[]>(studioDraftKey(user?.id, 'video:text-layers'), []);
-  const [editingTemplate, setEditingTemplate] = useState<{ id: string; name: string } | null>(null);
   const [fonts, setFonts] = useState<UserFont[]>([]);
   const [brandKit, setBrandKit] = useState<BrandKit>(DEFAULT_BRAND_KIT);
 
@@ -2339,7 +2339,6 @@ function VideoGeneratorPage() {
       orientation={orientation} setOrientation={setOrientation}
       aspectRatio={aspectRatio} onAspectChange={handleAspectChange}
       textLayers={textLayers} setTextLayers={setTextLayers}
-      editingTemplate={editingTemplate} onEditingTemplateChange={setEditingTemplate}
       fonts={fonts} onFontsRefresh={loadFonts}
       brandKit={brandKit}
       currency={CURRENCY}

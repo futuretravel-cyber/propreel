@@ -56,7 +56,7 @@ export default function OnboardingTutorial({ onComplete }: { onComplete?: () => 
     {
       id: 'studio',
       title: 'Where Content Is Made',
-      description: 'Three AI tool tabs cover everything: Photo Editor, Property Description and the AI Video Generator.',
+      description: 'Your Studio has Quiet Studio for property videos, Photo Editor for images and Budget Video for quick reels. Property Descriptions and Social posts live in the dashboard.',
       icon: LayoutGrid,
       action: '/photo-editor',
     },
@@ -77,7 +77,7 @@ export default function OnboardingTutorial({ onComplete }: { onComplete?: () => 
     {
       id: 'video',
       title: 'Create Your Property Video',
-      description: 'An 8-step wizard: description, tier, photos, orientation, voiceover, optional AI Avatar, music & branding, then render.',
+      description: 'Quiet Studio is a 10-step flow: listing details, tier & length, orientation, photos, voiceover, optional AI Avatar, music, branding, text overlay, then review and render.',
       icon: Video,
       action: '/quiet-studio',
     },

@@ -204,3 +204,17 @@ export const COUNTRIES: Country[] = [
   { code: 'ZM', name: 'Zambia' },
   { code: 'ZW', name: 'Zimbabwe' },
 ];
+
+export const DEFAULT_COUNTRY = 'South Africa';
+
+/** Keep a valid country name or code, and fall back to South Africa. */
+export function normalizeCountry(value: unknown): string {
+  const raw = String(value ?? '').trim().toLowerCase();
+  if (!raw) return DEFAULT_COUNTRY;
+  const hit = COUNTRIES.find(c =>
+    c.name.toLowerCase() === raw ||
+    c.code.toLowerCase() === raw ||
+    (c.aliases || []).some(a => a.toLowerCase() === raw)
+  );
+  return hit?.name || DEFAULT_COUNTRY;
+}

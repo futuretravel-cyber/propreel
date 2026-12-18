@@ -36,7 +36,7 @@ export const FAQS: FaqItem[] = [
   {
     category: 'Getting started',
     q: 'How do I create my first video?',
-    a: 'Open the Video Generator and follow the eight steps: add your listing details, pick a tier (Essential is the cheapest way to try it), choose orientation, upload photos, write or generate a voiceover, optionally add an AI Avatar, choose music and branding, then Generate. You can step back and forth without losing anything — drafts are saved automatically.',
+    a: 'Open Quiet Studio (Video Generator) and follow the ten steps: add your listing details, pick a tier and length, choose orientation, upload photos, write or generate a voiceover, optionally add an AI Avatar, choose music, add your branding, set the text overlay, then review and render. You can step back and forth without losing anything — drafts are saved automatically.',
   },
   {
     category: 'Getting started',

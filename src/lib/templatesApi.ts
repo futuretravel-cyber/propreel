@@ -1,15 +1,8 @@
 /**
- * Client API for Text Overlay & Templates, custom fonts and Brand Kit.
+ * Client API for custom fonts and Brand Kit.
  * All routes ride the existing /api/users function via ?action=…
  */
-import type {
-  AspectRatio,
-  BrandKit,
-  TemplateCategory,
-  TextLayer,
-  TextTemplate,
-  UserFont,
-} from '../../lib/textTemplates';
+import type { BrandKit, UserFont } from '../../lib/textTemplates';
 import { MAX_FONT_BYTES } from '../../lib/textTemplates';
 
 const API_BASE = import.meta.env.VITE_API_URL || '';
@@ -47,14 +40,6 @@ async function call<T>(action: string, opts: { method?: 'GET' | 'POST'; body?: a
   return data as T;
 }
 
-export interface TemplateListResponse {
-  templates: TextTemplate[];
-  presets: TextTemplate[];
-  isPaid: boolean;
-  limit: number | null;
-  used: number;
-}
-
 const FONT_MIME: Record<string, string> = {
   ttf: 'font/ttf',
   otf: 'font/otf',
@@ -62,29 +47,6 @@ const FONT_MIME: Record<string, string> = {
 };
 
 export const TemplatesAPI = {
-  listTemplates: () => call<TemplateListResponse>('templates'),
-
-  saveTemplate: (payload: {
-    id?: string;
-    name: string;
-    category: TemplateCategory;
-    aspectRatio: AspectRatio;
-    layers: TextLayer[];
-    isDefault?: boolean;
-  }) => call<{ success: boolean; template: TextTemplate }>('template_save', { body: payload }),
-
-  duplicateTemplate: (payload: { id?: string; presetId?: string; name?: string }) =>
-    call<{ success: boolean; template: TextTemplate }>('template_duplicate', { body: payload }),
-
-  renameTemplate: (id: string, name: string) =>
-    call<{ success: boolean; id: string; name: string }>('template_rename', { body: { id, name } }),
-
-  setDefaultTemplate: (id: string) =>
-    call<{ success: boolean; id: string }>('template_default', { body: { id } }),
-
-  deleteTemplate: (id: string) =>
-    call<{ success: boolean; id: string }>('template_delete', { body: { id } }),
-
   listFonts: () => call<{ fonts: UserFont[] }>('fonts'),
 
   uploadFont: async (file: File, familyName: string): Promise<UserFont> => {
@@ -108,8 +70,6 @@ export const TemplatesAPI = {
     });
     return reg.font;
   },
-
-  deleteFont: (id: string) => call<{ success: boolean; id: string }>('font_delete', { body: { id } }),
 
   getBrandKit: () => call<{ brandKit: BrandKit }>('brand_kit'),
   saveBrandKit: (brandKit: BrandKit) =>

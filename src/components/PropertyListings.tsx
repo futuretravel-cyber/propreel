@@ -24,11 +24,12 @@ import AreaUnitToggle from './AreaUnitToggle';
 import CurrencySelect from './CurrencySelect';
 import { normalizeAreaUnit, convertArea, areaUnitPrompt, type AreaUnit } from '../../lib/areaUnits';
 import { normalizeCurrency, formatMoney, formatMoneyWithCode, currencyPrompt } from '../../lib/currencies';
+import { DEFAULT_COUNTRY, normalizeCountry } from '../lib/countries';
 import { useToast } from '../context/ToastContext';
 import { useConfirm } from '../context/ConfirmContext';
 import { PropReelAPI, useUploadWait, type Project } from '../lib/api';
 import { formatZar, downloadText, downloadRemoteFile } from '../lib/utils';
-import { TONES, RETENTION_NOTICE, REGIONS, PROPERTY_TYPES } from '../lib/constants';
+import { TONES, RETENTION_NOTICE, PROPERTY_TYPES } from '../lib/constants';
 import FeatureChips from './FeatureChips';
 import SearchableCountrySelect from './SearchableCountrySelect';
 import CurrencyInput from './CurrencyInput';
@@ -41,7 +42,7 @@ import { jobHeaders } from '../lib/workerAuth';
 import { DESCRIPTION_CREDITS as DESCRIPTION_RENDER_COST } from '../../lib/renderPricing'; // server-priced (mint is the charge)
 const NEW_LISTING_COST = 2; // ⚡ charged server-side when a listing is saved
 
-export { REGIONS, PROPERTY_TYPES };
+export { PROPERTY_TYPES };
 
 const TONE_BLURBS: Record<string, string> = {
   Professional: 'Clear, factual and authoritative. Ideal for corporate buyers.',
@@ -243,7 +244,7 @@ interface DraftDetails {
 }
 
 const emptyDraft: DraftDetails = {
-  street: '', suburb: '', city: '', province: '', propertyType: 'House',
+  street: '', suburb: '', city: '', province: DEFAULT_COUNTRY, propertyType: 'House',
   beds: '3', baths: '2', garages: '1', erf: '', floor: '', areaUnit: 'm²', price: '', currency: 'ZAR', features: [],
 };
 
@@ -260,7 +261,7 @@ export function ListingWizard({ onClose, onSaved, initial }: { onClose: () => vo
     street: initial.address || '',
     suburb: initial.suburb || '',
     city: initial.city || '',
-    province: initial.province || '',
+    province: normalizeCountry(initial.province),
     propertyType: initial.propertyType || 'House',
     beds: initial.bedrooms != null ? String(initial.bedrooms) : '',
     baths: initial.bathrooms != null ? String(initial.bathrooms) : '',

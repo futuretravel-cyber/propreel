@@ -275,7 +275,7 @@ export function extractVariables(text: string): string[] {
   return out;
 }
 
-/** Format a price in the selected world currency (defaults to USD). */
+/** Format a price in the selected world currency (defaults to ZAR). */
 export function formatPrice(value: unknown, currency: CurrencyCode = 'ZAR'): string {
   return formatMoney(value, normalizeCurrency(currency));
 }

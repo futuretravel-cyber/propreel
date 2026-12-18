@@ -1,23 +1,21 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowDown, ArrowUp, AlignCenter, AlignLeft, AlignRight, AlertTriangle, Bold, Check, Clock,
-  Copy, Eye, Italic, Loader2, Palette, Play, Plus, Save, Trash2, Type, Upload,
+  Copy, Eye, Italic, Loader2, Palette, Play, Plus, Trash2, Type, Upload,
 } from 'lucide-react';
 import { useToast } from '../context/ToastContext';
 import TextCanvasPreview from './TextCanvasPreview';
-import { TemplatesAPI, TemplateApiError } from '../lib/templatesApi';
+import { TemplatesAPI } from '../lib/templatesApi';
 import {
-  ANIMATIONS, ASPECT_RATIOS, ASPECT_RATIO_IDS, DEFAULT_BRAND_KIT, FONT_OPTIONS,
-  MAX_TEMPLATE_LAYERS, POSITION_PRESETS, TEMPLATE_CATEGORIES, TEXT_OVERLAY_COLOR_PALETTES, VARIABLES,
+  ANIMATIONS, ASPECT_RATIO_IDS, DEFAULT_BRAND_KIT, FONT_OPTIONS,
+  MAX_TEMPLATE_LAYERS, POSITION_PRESETS, TEXT_OVERLAY_COLOR_PALETTES, VARIABLES,
   createDefaultLayer, layerContrastWarning,
   missingVariablesForLayers, repositionLayersForAspect, resolveLayerText,
   sanitizeLayers, type AspectRatio, type BrandKit,
-  type LayerAlignment, type LayerAnimation, type LayerTimingMode, type TemplateCategory,
-  type TextLayer, type TextTemplate, type UserFont, type VariableValues,
+  type LayerAlignment, type LayerAnimation, type LayerTimingMode,
+  type TextLayer, type UserFont, type VariableValues,
   hexColor, hexToRgb, rgbToHex,
 } from '../../lib/textTemplates';
-
-export interface EditingTemplateRef { id: string; name: string }
 
 const PALETTE_TARGETS = [
   { id: 'text', label: 'Text' },
@@ -45,9 +43,6 @@ interface TextOverlayEditorProps {
   brandKit?: BrandKit;
   duration?: number;
   clipCount?: number;
-  editingTemplate?: EditingTemplateRef | null;
-  onEditingTemplateChange?: (t: EditingTemplateRef | null) => void;
-  onTemplateSaved?: (t: TextTemplate) => void;
 }
 
 function usePhotoBackdrop(photoUrl?: string): string {
@@ -84,98 +79,6 @@ function fontName(fontId: string, uploaded: UserFont[], fallback?: string): stri
     if (f) return f.familyName;
   }
   return fallback || 'Uploaded Font';
-}
-
-export function SaveTemplateModal({
-  initialName = '',
-  aspectRatio,
-  editingId,
-  categoryDefault = 'Just Listed',
-  saving: externalSaving,
-  error: externalError,
-  onClose,
-  onSave,
-}: {
-  initialName?: string;
-  aspectRatio: AspectRatio;
-  editingId?: string;
-  categoryDefault?: TemplateCategory;
-  saving?: boolean;
-  error?: string | null;
-  onClose: () => void;
-  onSave: (payload: { name: string; category: TemplateCategory; isDefault: boolean; saveAsNew: boolean }) => Promise<void> | void;
-}) {
-  const [name, setName] = useState(initialName);
-  const [category, setCategory] = useState<TemplateCategory>(categoryDefault);
-  const [isDefault, setIsDefault] = useState(false);
-  const [saveAsNew, setSaveAsNew] = useState(false);
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const busy = saving || !!externalSaving;
-  const shownError = error || externalError;
-
-  const submit = async () => {
-    if (!name.trim()) { setError('Enter a template name'); return; }
-    setSaving(true);
-    setError(null);
-    try {
-      await onSave({ name: name.trim(), category, isDefault, saveAsNew });
-    } catch (e: any) {
-      setError(e?.message || 'Could not save the template');
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70" onClick={onClose}>
-      <div className="bg-white text-ink-900 rounded-2xl shadow-2xl w-full max-w-md p-5 sm:p-6" onClick={e => e.stopPropagation()}>
-        <h3 className="text-lg font-bold">{editingId && !saveAsNew ? 'Update template' : 'Save as template'}</h3>
-        <p className="text-sm text-ink-600 mt-1">Saves your text layers, styles, positions, animations and timing. Photos are never saved.</p>
-        <div className="mt-4 space-y-3">
-          <div>
-            <label className="label-light" htmlFor="tpl-name">Template name</label>
-            <input id="tpl-name" className="input-light" autoFocus value={name} maxLength={80}
-              onChange={e => setName(e.target.value)} placeholder="e.g. Just Listed — Price Hero"
-              onKeyDown={e => { if (e.key === 'Enter') void submit(); }} />
-          </div>
-          <div>
-            <label className="label-light" htmlFor="tpl-cat">Category (optional)</label>
-            <select id="tpl-cat" className="input-light" value={category} onChange={e => setCategory(e.target.value as TemplateCategory)}>
-              {TEMPLATE_CATEGORIES.map(c => <option key={c} value={c}>{c}</option>)}
-            </select>
-          </div>
-          <div className="text-xs text-ink-600 bg-ink-50 rounded-lg px-3 py-2">
-            Aspect ratio: <strong>{aspectRatio}</strong> ({ASPECT_RATIOS[aspectRatio].width}×{ASPECT_RATIOS[aspectRatio].height})
-          </div>
-          {!editingId && (
-            <label className="flex items-center gap-2 text-sm text-ink-700">
-              <input type="checkbox" checked={isDefault} onChange={e => setIsDefault(e.target.checked)} />
-              Set as default template
-            </label>
-          )}
-          {editingId && (
-            <label className="flex items-center gap-2 text-sm text-ink-700">
-              <input type="checkbox" checked={saveAsNew} onChange={e => setSaveAsNew(e.target.checked)} />
-              Save as a new template instead of updating this one
-            </label>
-          )}
-          {shownError && (
-            <div className="flex items-start gap-2 rounded-lg border border-red-300 bg-red-50 p-3 text-xs text-red-700" role="alert">
-              <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" /> {shownError}
-            </div>
-          )}
-        </div>
-        <div className="mt-5 flex gap-2">
-          <button type="button" onClick={onClose} className="btn btn-quiet flex-1" disabled={busy}>Cancel</button>
-          <button type="button" onClick={() => void submit()} className="btn btn-primary flex-1" disabled={busy}>
-            {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
-            {editingId && !saveAsNew ? 'Update template' : 'Save template'}
-          </button>
-        </div>
-      </div>
-    </div>
-  );
 }
 
 function Section({ title, children, icon }: { title: string; children: React.ReactNode; icon?: React.ReactNode }) {
@@ -227,9 +130,6 @@ export default function TextOverlayEditor({
   brandKit = DEFAULT_BRAND_KIT,
   duration = 30,
   clipCount = 1,
-  editingTemplate = null,
-  onEditingTemplateChange,
-  onTemplateSaved,
 }: TextOverlayEditorProps) {
   const toast = useToast();
   const [selectedId, setSelectedId] = useState<string>(layers[0]?.id || '');
@@ -237,9 +137,6 @@ export default function TextOverlayEditor({
   const [paletteTarget, setPaletteTarget] = useState<PaletteTarget>('text');
   const [animKey, setAnimKey] = useState<number | undefined>(undefined);
   const [uploadingFont, setUploadingFont] = useState(false);
-  const [saveOpen, setSaveOpen] = useState(false);
-  const [saveError, setSaveError] = useState<string | null>(null);
-  const [saving, setSaving] = useState(false);
   const [undoStack, setUndoStack] = useState<TextLayer[][]>([]);
   const [redoStack, setRedoStack] = useState<TextLayer[][]>([]);
   const lastOwnJson = useRef<string>('');
@@ -393,32 +290,6 @@ export default function TextOverlayEditor({
     }
   };
 
-  const saveTemplate = async ({ name, category, isDefault, saveAsNew }: { name: string; category: TemplateCategory; isDefault: boolean; saveAsNew: boolean }) => {
-    if (cleanLayers.length === 0) throw new Error('Add at least one text layer before saving');
-    setSaving(true);
-    setSaveError(null);
-    try {
-      const res = await TemplatesAPI.saveTemplate({
-        ...(editingTemplate && !saveAsNew ? { id: editingTemplate.id } : {}),
-        name,
-        category,
-        aspectRatio,
-        layers: cleanLayers,
-        isDefault,
-      });
-      toast.success(editingTemplate && !saveAsNew ? 'Template updated' : 'Template saved', name);
-      onTemplateSaved?.(res.template);
-      if (editingTemplate && !saveAsNew) onEditingTemplateChange?.({ id: res.template.id, name: res.template.name });
-      setSaveOpen(false);
-    } catch (e: any) {
-      const msg = e instanceof TemplateApiError ? e.message : (e?.message || 'Could not save the template');
-      setSaveError(msg);
-      throw new Error(msg);
-    } finally {
-      setSaving(false);
-    }
-  };
-
   const insertVariable = (key: string) => {
     if (!selected) return;
     const cur = selected.text;
@@ -486,24 +357,9 @@ export default function TextOverlayEditor({
 
   return (
     <div className="space-y-4" onKeyDown={onKeyDown}>
-      {editingTemplate && (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-purple-500/30 bg-purple-950/30 px-3 py-2 text-xs text-purple-200">
-          <span>Editing template: <strong>{editingTemplate.name}</strong></span>
-          <button type="button" className="underline hover:text-white" onClick={() => onEditingTemplateChange?.(null)}>Stop editing</button>
-        </div>
-      )}
-
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <h3 className="text-white font-bold flex items-center gap-2"><Type className="w-4 h-4 text-purple-400" /> Text Overlay</h3>
-          <p className="text-xs text-ink-400 mt-0.5">Add styled text to your video. Drag it on the preview to position it.</p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <button type="button" onClick={() => setSaveOpen(true)} disabled={cleanLayers.length === 0}
-            className="btn btn-primary min-h-[38px] px-3 text-xs">
-            <Save className="w-3.5 h-3.5" /> {editingTemplate ? 'Save changes' : 'Save as Template'}
-          </button>
-        </div>
+      <div>
+        <h3 className="text-white font-bold flex items-center gap-2"><Type className="w-4 h-4 text-purple-400" /> Text Overlay</h3>
+        <p className="text-xs text-ink-400 mt-0.5">Add styled text to your video. Drag it on the preview to position it.</p>
       </div>
 
       <div className="grid grid-cols-1 xl:grid-cols-2 gap-5">
@@ -564,7 +420,7 @@ export default function TextOverlayEditor({
             {cleanLayers.length === 0 && (
               <div className="rounded-lg border border-dashed border-white/10 px-3 py-4 text-center">
                 <p className="text-sm text-ink-300">No text layers yet</p>
-                <p className="text-xs text-ink-500 mt-1">Add text, or apply a template from the Templates tab.</p>
+                <p className="text-xs text-ink-500 mt-1">Add a text layer to get started.</p>
               </div>
             )}
             <div className="space-y-1.5">
@@ -959,17 +815,6 @@ export default function TextOverlayEditor({
         </div>
       </div>
 
-      {saveOpen && (
-        <SaveTemplateModal
-          initialName={editingTemplate?.name || ''}
-          aspectRatio={aspectRatio}
-          editingId={editingTemplate?.id}
-          saving={saving}
-          error={saveError}
-          onClose={() => { setSaveOpen(false); setSaveError(null); }}
-          onSave={saveTemplate}
-        />
-      )}
     </div>
   );
 }
