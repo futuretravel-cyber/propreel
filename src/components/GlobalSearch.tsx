@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { Search, X, Video, Image, FileText, CreditCard, Settings, ArrowRight, Clock, Star, TrendingUp, Mic } from 'lucide-react';
 import { PropReelAPI, Project } from '../lib/api';
 import { useAuth } from '../context/AuthContext';
-import { formatZar } from '../lib/utils';
+import { formatMoney } from '../../lib/currencies';
 
 /**
  * The header button and ⌘K both ask the one mounted <GlobalSearch/> to open.
@@ -90,9 +90,9 @@ export default function GlobalSearch() {
           id: project.id,
           type: 'project',
           title: project.title,
-          subtitle: (isTalkingHead ? 'AI Avatar Video • ' : '') + [project.suburb, project.city].filter(Boolean).join(', ') + (project.price ? ` • ${formatZar(project.price)}` : ''),
+          subtitle: (isTalkingHead ? 'AI Avatar Video • ' : '') + [project.suburb, project.city].filter(Boolean).join(', ') + (project.price ? ` • ${formatMoney(project.price, project.currency)}` : ''),
           icon: isTalkingHead ? Mic : Video,
-          url: isTalkingHead ? '/dashboard/video' : '/dashboard/listings',
+          url: isTalkingHead ? '/quiet-studio' : '/dashboard/listings',
           category: 'Projects'
         });
       }
@@ -100,14 +100,14 @@ export default function GlobalSearch() {
 
     // Quick actions
     const actions = [
-      { id: 'new-project', title: 'Create New Project', icon: Video, url: '/dashboard/video', category: 'Actions' },
-      { id: 'edit-photo', title: 'Edit Photo with AI', icon: Image, url: '/dashboard/photo-editor', category: 'Actions' },
-      { id: 'staging', title: 'Virtual Staging', icon: Image, url: '/dashboard/photo-editor?tab=staging', category: 'Actions' },
-      { id: 'generate-video', title: 'Generate Video', icon: Video, url: '/dashboard/video', category: 'Actions' },
-      { id: 'avatar-video', title: 'AI Avatar Video', icon: Mic, url: '/dashboard/video', category: 'Actions' },
+      { id: 'new-project', title: 'Create New Project', icon: Video, url: '/quiet-studio', category: 'Actions' },
+      { id: 'edit-photo', title: 'Edit Photo with AI', icon: Image, url: '/photo-editor', category: 'Actions' },
+      { id: 'staging', title: 'Virtual Staging', icon: Image, url: '/photo-editor?tab=staging', category: 'Actions' },
+      { id: 'generate-video', title: 'Generate Video', icon: Video, url: '/quiet-studio', category: 'Actions' },
+      { id: 'avatar-video', title: 'AI Avatar Video', icon: Mic, url: '/quiet-studio', category: 'Actions' },
       { id: 'description', title: 'AI Property Description', icon: FileText, url: '/dashboard/description', category: 'Actions' },
       { id: 'social', title: 'AI Social Media Post', icon: FileText, url: '/dashboard/social', category: 'Actions' },
-      { id: 'budget-video', title: 'Budget AI Video', icon: Video, url: '/dashboard/budget-video', category: 'Actions' },
+      { id: 'budget-video', title: 'Budget AI Video', icon: Video, url: '/budget-video', category: 'Actions' },
       { id: 'buy-credits', title: 'Buy credits', icon: CreditCard, url: '/dashboard/credits', category: 'Actions' },
       { id: 'listings', title: 'Property Listings', icon: FileText, url: '/dashboard/listings', category: 'Pages' },
       { id: 'projects', title: 'My Projects', icon: Video, url: '/dashboard/projects', category: 'Pages' },

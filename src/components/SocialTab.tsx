@@ -7,10 +7,11 @@ import { drainBacklog, enqueueImagesForAI, uploadStatusText, useUploadQueue } fr
 import { guardAIRender } from '../lib/aiDisclaimer';
 import FeatureChips from './FeatureChips';
 import CurrencyInput from './CurrencyInput';
+import CurrencySelect from './CurrencySelect';
+import { normalizeCurrency, formatMoneyWithCode, currencyPrompt } from '../../lib/currencies';
 import { useStudioDraft, studioDraftKey } from '../lib/studioDrafts';
 import { useRepairDraftPhotos } from '../lib/repairDraftPhotos';
 import { useReorderable } from '../lib/reorder';
-import { formatZar } from '../lib/utils';
 import { SOCIAL_POST_CREDITS as SOCIAL_POST_COST, SOCIAL_PACK_CREDITS as SOCIAL_PACK_COST } from '../../lib/renderPricing';
 import CostHeader from './CostHeader';
 import { creditListZar } from '../lib/utils';
@@ -37,9 +38,10 @@ export function SocialTab() {
   // "Beds / Baths" input rendered `${bedrooms} bed` as its value, so every
   // keystroke got " bed" appended — the field appeared to auto-fill with Beds.
   const [socialFields, setSocialFields] = useState({
-    suburb: '', propertyType: 'House', price: '', bedrooms: '', bathrooms: '', garages: '', features: '',
+    suburb: '', propertyType: 'House', price: '', currency: 'ZAR', bedrooms: '', bathrooms: '', garages: '', features: '',
   });
   const setSf = (k: string) => (e: any) => setSocialFields(f => ({ ...f, [k]: e.target.value }));
+  const currency = normalizeCurrency(socialFields.currency);
   const [selectedFeatures, setSelectedFeatures] = useState<string[]>([]);
   const toggleFeature = (f: string) =>
     setSelectedFeatures(prev => (prev.includes(f) ? prev.filter(x => x !== f) : [...prev, f]));
@@ -83,12 +85,7 @@ export function SocialTab() {
       toast.error(`Not enough credits — a post costs ${creditText(cost)}. Top up on the Credits page.`, 'Insufficient credits');
       return;
     }
-    // ZAR with the decimal system: "12500000" → "R 12 500 000,00"
-    const rawPrice = socialFields.price.trim();
-    const priceZar = !rawPrice ? ''
-      : /^\d[\d\s,]*$/.test(rawPrice) && Number(rawPrice.replace(/[^\d]/g, '')) > 0
-        ? formatZar(Number(rawPrice.replace(/[^\d]/g, '')))
-        : rawPrice;
+    const priceFormatted = socialFields.price.trim() ? formatMoneyWithCode(socialFields.price, currency) : '';
 
     setLoading(true);
     let charged = false;
@@ -102,14 +99,15 @@ export function SocialTab() {
           platform,
           suburb: socialFields.suburb,
           property_type: socialFields.propertyType,
-          price: priceZar,
+          price: priceFormatted,
+          currency: currencyPrompt(currency),
+          currency_code: currency,
           bedrooms: socialFields.bedrooms,
           bathrooms: socialFields.bathrooms,
           garages: socialFields.garages,
           key_features: selectedFeatures.join(', '),
           features: socialFields.features,
           attached_photos: images.length ? `${images.length} photo(s) attached — mention what you see in them` : '',
-          currency: 'ZAR (South African Rand) — write prices with the decimal system, e.g. R12 500 000,00',
         },
         images,
         authHeaders
@@ -126,12 +124,14 @@ export function SocialTab() {
           kind: 'SOCIAL',
           status: 'READY',
           description: captionText,
+          currency,
           tags: [SOCIAL_PLATFORMS.find(p => p.id === platform)?.label || platform],
           thumbnailUrl: images[0] || null,
         } as any);
         savedToProjects = true;
       } catch { /* non-fatal */ }
       toast.success(savedToProjects ? 'Post generated — saved to My Projects' : 'Post generated', `AI · ${creditText(cost)}`);
+
     } catch (e: any) {
       if (charged) await refundCredits('social_post').catch(() => {});
       toast.error(e.message ? `${e.message} — your credits were refunded` : 'Caption generation failed — your credits were refunded');
@@ -151,11 +151,7 @@ export function SocialTab() {
       toast.error(`Not enough credits — the full pack costs ${creditText(SOCIAL_PACK_COST)}. Top up on the Credits page.`, 'Insufficient credits');
       return;
     }
-    const rawPrice = socialFields.price.trim();
-    const priceZar = !rawPrice ? ''
-      : /^\d[\d\s,]*$/.test(rawPrice) && Number(rawPrice.replace(/[^\d]/g, '')) > 0
-        ? formatZar(Number(rawPrice.replace(/[^\d]/g, '')))
-        : rawPrice;
+    const priceFormatted = socialFields.price.trim() ? formatMoneyWithCode(socialFields.price, currency) : '';
     const platformBrief = SOCIAL_PLATFORMS
       .map(p => `${p.id} (${p.label}, max ${p.charLimit} chars): ${p.rules}`)
       .join('\n');
@@ -172,14 +168,15 @@ export function SocialTab() {
           platform_brief: platformBrief,
           suburb: socialFields.suburb,
           property_type: socialFields.propertyType,
-          price: priceZar,
+          price: priceFormatted,
+          currency: currencyPrompt(currency),
+          currency_code: currency,
           bedrooms: socialFields.bedrooms,
           bathrooms: socialFields.bathrooms,
           garages: socialFields.garages,
           key_features: selectedFeatures.join(', '),
           features: socialFields.features,
           attached_photos: images.length ? `${images.length} photo(s) attached — mention what you see in them` : '',
-          currency: 'ZAR (South African Rand) — write prices with the decimal system, e.g. R12 500 000,00',
         },
         images,
         authHeaders
@@ -207,6 +204,7 @@ export function SocialTab() {
           kind: 'SOCIAL',
           status: 'READY',
           description: Object.entries(next).map(([id, text]) => `## ${SOCIAL_PLATFORMS.find(p => p.id === id)?.label || id}\n${text}`).join('\n\n'),
+          currency,
           tags: ['Social pack', ...SOCIAL_PLATFORMS.map(p => p.label)],
           thumbnailUrl: images[0] || null,
         } as any);
@@ -249,12 +247,11 @@ export function SocialTab() {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <h2 className="text-lg font-bold text-white flex items-center gap-2"><Share2 className="w-5 h-5 text-purple-400" /> Social Media Post Generator</h2>
-        <span className="badge badge-brand" title="Charged when you generate; refunded automatically if it fails">{creditText(SOCIAL_POST_COST)} per post · {creditText(SOCIAL_PACK_COST)} for all 7 · AI</span>
+        <span className="badge badge-brand" title="Charged when you generate; refunded automatically if it fails"><CreditAmount credits={SOCIAL_POST_COST} /> per post · <CreditAmount credits={SOCIAL_PACK_COST} /> for all 7 · AI</span>
       </div>
 
       <CostHeader
         costCredits={SOCIAL_POST_COST}
-        costLabel="Single post"
         chargedWhen={`Charged when you generate · refunded automatically if it fails · full pack: ${creditText(SOCIAL_PACK_COST)} for all 7`}
         randValue={creditListZar(SOCIAL_POST_COST)}
       />
@@ -279,7 +276,11 @@ export function SocialTab() {
       {section === 'details' && (
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           <div><label className="label">Suburb / City</label><input className="input" value={socialFields.suburb} onChange={setSf('suburb')} placeholder="Constantia, Cape Town" /></div>
-          <div><label className="label">Price (ZAR)</label><CurrencyInput className="input" value={socialFields.price} onChange={v => setSocialFields(f => ({ ...f, price: v }))} placeholder="12,500,000" aria-label="Price in rand" /></div>
+          <div><label className="label">Price ({currency})</label><CurrencyInput className="input" value={socialFields.price} onChange={v => setSocialFields(f => ({ ...f, price: v }))} placeholder="12,500,000" aria-label={`Price in ${currency}`} /></div>
+          <div>
+            <label className="label" htmlFor="social-currency">Currency</label>
+            <CurrencySelect id="social-currency" light value={currency} onChange={code => setSocialFields(f => ({ ...f, currency: code }))} />
+          </div>
           <div>
             <label className="label">Property Type</label>
             <select className="input" value={socialFields.propertyType} onChange={setSf('propertyType')}>
@@ -453,7 +454,7 @@ export function SocialTab() {
           {!formComplete && (
             <p className="text-xs text-ink-500">Add a suburb / city in Property Details to enable generation.</p>
           )}
-          <p className="text-xs text-ink-500">The full pack writes a tailored caption for every platform at once — {creditText(SOCIAL_PACK_COST)} instead of {creditText(SOCIAL_PLATFORMS.length * SOCIAL_POST_COST)} one at a time.</p>
+          <p className="text-xs text-ink-500">The full pack writes a tailored caption for every platform at once — <CreditAmount credits={SOCIAL_PACK_COST} /> instead of <CreditAmount credits={SOCIAL_PLATFORMS.length * SOCIAL_POST_COST} /> one at a time.</p>
         </div>
       )}
       {/* Full pack results — every platform's caption, copyable one by one

@@ -1,0 +1,349 @@
+/* Quiet Studio light palette for the dashboard (/dashboard/* and /admin).
+   Active only while <html> has .qs-dash-light (added/removed by the dashboard
+   layout and the two standalone account pages), so public pages keep their
+   own colours.
+
+   Tailwind v4 utilities read their colours from CSS variables, so remapping
+   --color-ink-* / --color-purple-* / status colours under the scoped root
+   re-themes every dashboard component at once. The rules below add the
+   Quiet Studio surfaces, component classes and white-alpha fixes. */
+
+html.qs-dash-light {
+  --qs-paper: #f4f3ee;
+  --qs-paper-2: #fbfaf6;
+  --qs-card: #ffffff;
+  --qs-ink: #151513;
+  --qs-muted: #77756c;
+  --qs-faint: #8b897d;
+  --qs-line: #dcdad2;
+  --qs-line-2: #e7e5dd;
+  --qs-accent: #800080;
+  --qs-accent-600: #9333ea;
+  --qs-accent-soft: #f3e8ff;
+  --qs-accent-line: #c084fc;
+
+  /* Dark ink scale → warm light scale */
+  --color-ink-950: #f4f3ee;
+  --color-ink-900: #ffffff;
+  --color-ink-800: #e7e5dd;
+  --color-ink-700: #dcdad2;
+  --color-ink-600: #b9b6aa;
+  --color-ink-500: #77756c;
+  --color-ink-400: #6b6961;
+  --color-ink-300: #45443e;
+  --color-ink-200: #2c2c27;
+  --color-ink-100: #1c1c19;
+  --color-ink-50: #151513;
+
+  /* Purple accents → brand purple with pale tinted surfaces */
+  --color-purple-200: #6b21a8;
+  --color-purple-300: #800080;
+  --color-purple-400: #9333ea;
+  --color-purple-500: #a855f7;
+  --color-purple-600: #9333ea;
+  --color-purple-700: #800080;
+  --color-purple-800: #6b006b;
+  --color-purple-900: #581c87;
+  --color-purple-950: #f3e8ff;
+
+  /* Status colours: darker text, pale tinted surfaces */
+  --color-red-200: #7f1d1d;
+  --color-red-300: #991b1b;
+  --color-red-400: #b91c1c;
+  --color-red-500: #dc2626;
+  --color-red-600: #dc2626;
+  --color-red-900: #fee2e2;
+  --color-red-950: #fdecec;
+  --color-amber-200: #78350f;
+  --color-amber-300: #92400e;
+  --color-amber-400: #b45309;
+  --color-amber-500: #d97706;
+  --color-amber-600: #d97706;
+  --color-amber-900: #fef3c7;
+  --color-amber-950: #fff7e6;
+  --color-yellow-200: #854d0e;
+  --color-yellow-300: #a16207;
+  --color-yellow-400: #ca8a04;
+  --color-yellow-500: #eab308;
+  --color-yellow-600: #ca8a04;
+  --color-yellow-900: #fef9c3;
+  --color-yellow-950: #fefce8;
+  --color-green-200: #166534;
+  --color-green-300: #166534;
+  --color-green-400: #15803d;
+  --color-green-500: #16a34a;
+  --color-green-600: #16a34a;
+  --color-green-900: #dcfce7;
+  --color-green-950: #ecfdf3;
+  --color-emerald-200: #065f46;
+  --color-emerald-300: #047857;
+  --color-emerald-400: #059669;
+  --color-emerald-500: #10b981;
+  --color-emerald-600: #059669;
+  --color-emerald-900: #d1fae5;
+  --color-emerald-950: #ecfdf5;
+  --color-blue-200: #1e3a8a;
+  --color-blue-300: #1e40af;
+  --color-blue-400: #2563eb;
+  --color-blue-500: #3b82f6;
+  --color-blue-600: #2563eb;
+  --color-blue-900: #dbeafe;
+  --color-blue-950: #eff6ff;
+  --color-sky-200: #075985;
+  --color-sky-300: #0369a1;
+  --color-sky-400: #0284c7;
+  --color-sky-500: #0ea5e9;
+  --color-sky-600: #0284c7;
+  --color-sky-900: #e0f2fe;
+  --color-sky-950: #f0f9ff;
+  --color-cyan-200: #155e75;
+  --color-cyan-300: #0e7490;
+  --color-cyan-400: #0891b2;
+  --color-cyan-900: #cffafe;
+  --color-cyan-950: #ecfeff;
+  --color-pink-300: #be185d;
+  --color-pink-400: #db2777;
+  --color-pink-500: #ec4899;
+  --color-pink-600: #db2777;
+  --color-pink-900: #fce7f3;
+  --color-pink-950: #fdf2f8;
+  --color-fuchsia-300: #a21caf;
+  --color-fuchsia-400: #c026d3;
+  --color-fuchsia-900: #fae8ff;
+  --color-fuchsia-950: #fdf4ff;
+  --color-indigo-300: #3730a3;
+  --color-indigo-400: #4f46e5;
+  --color-indigo-500: #6366f1;
+  --color-indigo-600: #4f46e5;
+  --color-indigo-900: #e0e7ff;
+  --color-indigo-950: #eef2ff;
+  --color-violet-300: #5b21b6;
+  --color-violet-400: #7c3aed;
+  --color-violet-500: #8b5cf6;
+  --color-violet-600: #7c3aed;
+  --color-violet-900: #ede9fe;
+  --color-violet-950: #f5f3ff;
+  --color-orange-300: #9a3412;
+  --color-orange-400: #ea580c;
+  --color-orange-500: #f97316;
+  --color-orange-600: #ea580c;
+  --color-orange-900: #ffedd5;
+  --color-orange-950: #fff7ed;
+  --color-rose-300: #9f1239;
+  --color-rose-400: #e11d48;
+  --color-rose-500: #f43f5e;
+  --color-rose-600: #e11d48;
+  --color-rose-900: #ffe4e6;
+  --color-rose-950: #fff1f2;
+
+  color-scheme: light;
+  scrollbar-color: #c9c6bb #ece9e0;
+}
+html.qs-dash-light,
+html.qs-dash-light body {
+  background: var(--qs-paper);
+  color: var(--qs-ink);
+}
+html.qs-dash-light ::selection { background-color: rgba(147, 51, 234, 0.22); color: var(--qs-ink); }
+html.qs-dash-light ::-webkit-scrollbar-track { background: #ece9e0; }
+html.qs-dash-light ::-webkit-scrollbar-thumb { background: #c9c6bb; }
+html.qs-dash-light ::-webkit-scrollbar-thumb:hover { background: #b9b6aa; }
+
+/* ── Ink text that shares a variable with light backgrounds ─────────────── */
+html.qs-dash-light .text-ink-950,
+html.qs-dash-light .text-ink-900,
+html.qs-dash-light .text-ink-800 { color: var(--qs-ink); }
+html.qs-dash-light .text-ink-700 { color: #24241f; }
+html.qs-dash-light .text-ink-600 { color: #45443e; }
+html.qs-dash-light .text-brand-400\/90 { color: var(--qs-accent); }
+html.qs-dash-light .hover\:text-ink-900:hover,
+html.qs-dash-light .hover\:text-ink-800:hover,
+html.qs-dash-light .hover\:text-ink-700:hover { color: var(--qs-ink); }
+html.qs-dash-light [class~="bg-ink-50"] { background-color: #fbfaf6; }
+html.qs-dash-light [class~="hover:bg-ink-50"]:hover { background-color: #f3f1ea; }
+html.qs-dash-light [class~="bg-ink-100"] { background-color: #f3f1ea; }
+html.qs-dash-light [class~="bg-ink-200"] { background-color: #e9e7de; }
+
+/* ── White text and white-alpha utilities ───────────────────────────────── */
+html.qs-dash-light .text-white { color: var(--qs-ink); }
+html.qs-dash-light .text-white\/90 { color: rgba(21, 21, 19, 0.86); }
+html.qs-dash-light .text-white\/70 { color: rgba(21, 21, 19, 0.68); }
+html.qs-dash-light .text-white\/50 { color: rgba(21, 21, 19, 0.52); }
+html.qs-dash-light [class*="hover:text-white"]:hover { color: var(--qs-ink); }
+
+/* Keep white text where it sits on a solid accent or photo overlay. */
+html.qs-dash-light .btn-primary,
+html.qs-dash-light .btn-primary .text-white,
+html.qs-dash-light .tab-pill-active,
+html.qs-dash-light .tab-pill-active .text-white,
+html.qs-dash-light .qs-btn-dark,
+html.qs-dash-light [class~="bg-purple-500"],
+html.qs-dash-light [class~="bg-purple-600"],
+html.qs-dash-light [class~="bg-purple-700"],
+html.qs-dash-light [class~="bg-purple-800"],
+html.qs-dash-light [class~="bg-purple-900"],
+html.qs-dash-light [class~="bg-brand-500"],
+html.qs-dash-light [class~="bg-brand-600"],
+html.qs-dash-light [class~="bg-brand-700"],
+html.qs-dash-light [class~="bg-red-500"],
+html.qs-dash-light [class~="bg-red-600"],
+html.qs-dash-light [class~="bg-green-500"],
+html.qs-dash-light [class~="bg-green-600"],
+html.qs-dash-light [class~="bg-emerald-500"],
+html.qs-dash-light [class~="bg-emerald-600"],
+html.qs-dash-light [class~="bg-blue-500"],
+html.qs-dash-light [class~="bg-blue-600"],
+html.qs-dash-light [class~="bg-sky-500"],
+html.qs-dash-light [class~="bg-amber-500"],
+html.qs-dash-light [class~="bg-amber-600"],
+html.qs-dash-light [class~="bg-yellow-500"],
+html.qs-dash-light [class~="bg-pink-500"],
+html.qs-dash-light [class~="bg-indigo-500"],
+html.qs-dash-light [class~="bg-violet-500"],
+html.qs-dash-light [class~="bg-orange-500"],
+html.qs-dash-light [class~="bg-rose-500"],
+html.qs-dash-light [class~="from-purple-500"],
+html.qs-dash-light [class~="from-purple-600"],
+html.qs-dash-light [class~="from-purple-700"],
+html.qs-dash-light [class~="from-purple-800"],
+html.qs-dash-light [class~="from-brand-500"],
+html.qs-dash-light [class~="from-brand-600"],
+html.qs-dash-light [class~="from-brand-700"],
+html.qs-dash-light [class~="from-red-500"],
+html.qs-dash-light [class~="from-amber-500"],
+html.qs-dash-light [class~="from-indigo-500"],
+html.qs-dash-light [class~="from-pink-500"],
+html.qs-dash-light [class~="bg-black/70"],
+html.qs-dash-light [class~="bg-black/60"],
+html.qs-dash-light [class~="bg-black/75"],
+html.qs-dash-light [class~="bg-black/80"],
+html.qs-dash-light [class~="bg-black/90"] { color: #fff; }
+
+/* White-alpha surfaces become soft ink washes on the light paper. */
+html.qs-dash-light [class~="bg-white/5"],
+html.qs-dash-light [class~="bg-white/[0.02]"],
+html.qs-dash-light [class~="bg-white/[0.03]"],
+html.qs-dash-light [class~="bg-white/[0.025]"],
+html.qs-dash-light [class~="bg-white/[0.04]"] { background-color: rgba(21, 21, 19, 0.04); }
+html.qs-dash-light [class~="bg-white/10"],
+html.qs-dash-light [class~="bg-white/[0.05]"],
+html.qs-dash-light [class~="bg-white/[0.06]"],
+html.qs-dash-light [class~="bg-white/[0.07]"] { background-color: rgba(21, 21, 19, 0.07); }
+html.qs-dash-light [class~="bg-white/20"] { background-color: rgba(21, 21, 19, 0.12); }
+html.qs-dash-light [class~="hover:bg-white/5"]:hover,
+html.qs-dash-light [class~="hover:bg-white/[0.02]"]:hover,
+html.qs-dash-light [class~="hover:bg-white/[0.05]"]:hover,
+html.qs-dash-light [class~="hover:bg-white/[0.06]"]:hover { background-color: rgba(21, 21, 19, 0.06); }
+html.qs-dash-light [class~="hover:bg-white/10"]:hover { background-color: rgba(21, 21, 19, 0.09); }
+html.qs-dash-light [class~="hover:bg-white/90"]:hover { background-color: var(--qs-paper); }
+
+/* White borders become the Quiet Studio lines. */
+html.qs-dash-light [class~="border-white/5"],
+html.qs-dash-light [class~="border-white/[0.06]"],
+html.qs-dash-light [class~="divide-white/5"] > :not(:last-child) { border-color: var(--qs-line-2); }
+html.qs-dash-light [class~="border-white/10"],
+html.qs-dash-light [class~="border-white"] { border-color: var(--qs-line); }
+html.qs-dash-light [class~="border-white/15"],
+html.qs-dash-light [class~="border-white/20"],
+html.qs-dash-light [class~="border-white/30"],
+html.qs-dash-light [class~="border-white/65"] { border-color: #cfccc0; }
+html.qs-dash-light [class~="border-white/25"] { border-color: #b9b6aa; }
+html.qs-dash-light [class~="hover:border-white/15"]:hover,
+html.qs-dash-light [class~="hover:border-white/25"]:hover { border-color: #b9b6aa; }
+
+/* ── Shared component classes (index.css) ───────────────────────────────── */
+html.qs-dash-light .card-dark {
+  border: 1px solid #e2e0d8;
+  background: var(--qs-card);
+  box-shadow: 0 12px 30px rgba(22, 22, 18, 0.05);
+}
+html.qs-dash-light .glass,
+html.qs-dash-light .glass-strong {
+  border: 1px solid #e2e0d8;
+  background: var(--qs-card);
+  backdrop-filter: none;
+}
+html.qs-dash-light .btn { border-radius: 12px; }
+html.qs-dash-light .btn-primary {
+  background: var(--brand-gradient);
+  color: #fff;
+  box-shadow: 0 8px 24px -10px rgba(128, 0, 128, 0.45);
+}
+html.qs-dash-light .btn-primary:hover:not(:disabled) {
+  box-shadow: 0 12px 30px -10px rgba(128, 0, 128, 0.55);
+}
+html.qs-dash-light .btn-secondary {
+  border: 1px solid #d5d3ca;
+  background: var(--qs-paper-2);
+  color: var(--qs-ink);
+}
+html.qs-dash-light .btn-secondary:hover:not(:disabled) {
+  border-color: var(--qs-ink);
+  background: #fff;
+}
+html.qs-dash-light .btn-ghost { color: #45443e; }
+html.qs-dash-light .btn-ghost:hover:not(:disabled) {
+  background: rgba(21, 21, 19, 0.06);
+  color: var(--qs-ink);
+}
+html.qs-dash-light .btn-quiet {
+  border-color: var(--qs-line);
+  background: #fff;
+  color: #45443e;
+}
+html.qs-dash-light .input,
+html.qs-dash-light .input-light,
+html.qs-dash-light .select,
+html.qs-dash-light .textarea {
+  border: 1px solid #d5d3ca;
+  background-color: var(--qs-paper-2);
+  color: var(--qs-ink);
+}
+html.qs-dash-light .input::placeholder,
+html.qs-dash-light .input-light::placeholder,
+html.qs-dash-light .textarea::placeholder { color: var(--qs-faint); }
+html.qs-dash-light .input:focus,
+html.qs-dash-light .input-light:focus,
+html.qs-dash-light .select:focus,
+html.qs-dash-light .textarea:focus {
+  border-color: var(--qs-accent-600);
+  background-color: #fff;
+  box-shadow: 0 0 0 3px rgba(147, 51, 234, 0.12);
+}
+html.qs-dash-light .label,
+html.qs-dash-light .label-light { color: #5c5b53; }
+html.qs-dash-light .badge-brand {
+  background: var(--qs-accent-soft);
+  color: var(--qs-accent);
+  box-shadow: inset 0 0 0 1px var(--qs-accent-line);
+}
+html.qs-dash-light .badge-success {
+  background: #dcfce7;
+  color: #15803d;
+  box-shadow: inset 0 0 0 1px rgba(22, 163, 74, 0.3);
+}
+html.qs-dash-light .badge-warning {
+  background: #fef3c7;
+  color: #92400e;
+  box-shadow: inset 0 0 0 1px rgba(217, 119, 6, 0.3);
+}
+html.qs-dash-light .badge-danger {
+  background: #fee2e2;
+  color: #b91c1c;
+  box-shadow: inset 0 0 0 1px rgba(220, 38, 38, 0.3);
+}
+html.qs-dash-light .badge-muted {
+  background: rgba(21, 21, 19, 0.06);
+  color: #6b6961;
+  box-shadow: inset 0 0 0 1px rgba(21, 21, 19, 0.1);
+}
+html.qs-dash-light .tab-pill { color: #6b6961; }
+html.qs-dash-light .tab-pill:hover {
+  background: rgba(21, 21, 19, 0.05);
+  color: var(--qs-ink);
+}
+html.qs-dash-light .tab-pill-active,
+html.qs-dash-light .tab-pill-active:hover {
+  background: var(--brand-gradient);
+  color: #fff;
+}

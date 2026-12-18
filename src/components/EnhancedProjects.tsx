@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { useConfirm } from '../context/ConfirmContext';
-import { formatZar, formatRelative, downloadRemoteFile, displayProjectTitle } from '../lib/utils';
+import { formatRelative, downloadRemoteFile, displayProjectTitle } from '../lib/utils';
 import { PropReelAPI, Project } from '../lib/api';
 import {
   Search, Grid, List as ListIcon, FolderOpen, FolderPlus, Pencil, Trash2,
@@ -12,7 +12,8 @@ import {
 import { RETENTION_NOTICE } from '../lib/constants';
 import ErrorBoundary from './ErrorBoundary';
 import { VideoLightbox } from './PropertyListings';
-import { queueVideoRender } from '../lib/videoPrefill';
+import { queueVideoRender, listingFieldsFromProject } from '../lib/videoPrefill';
+import { formatMoney } from '../../lib/currencies';
 
 interface Folder {
   id: string;
@@ -77,7 +78,7 @@ export default function EnhancedProjects() {
         () => toast.success('Caption copied to clipboard'),
         () => toast.error('Could not copy the caption'),
       );
-    } else navigate('/dashboard/video');
+    } else navigate('/quiet-studio');
   };
 
   // ── Real data: load projects + folders from backend ────────────────────
@@ -262,7 +263,7 @@ export default function EnhancedProjects() {
         <div className="flex items-center gap-2">
           <button onClick={reload} className="btn btn-secondary text-sm" title="Reload projects"><RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} /></button>
           <button onClick={() => setShowTemplates(!showTemplates)} className="btn btn-secondary text-sm"><FileText className="w-4 h-4" /> Templates</button>
-          <button onClick={() => navigate('/dashboard/video')} className="btn btn-primary text-sm"><Plus className="w-4 h-4" /> New Project</button>
+          <button onClick={() => navigate('/quiet-studio')} className="btn btn-primary text-sm"><Plus className="w-4 h-4" /> New Project</button>
         </div>
       </div>
 
@@ -437,7 +438,7 @@ export default function EnhancedProjects() {
               <FolderOpen className="w-10 h-10 text-ink-500 mx-auto mb-3" />
               <p className="text-white font-medium">No projects yet</p>
               <p className="text-ink-400 text-sm mt-1 mb-4">Photo edits, virtual staging, furniture removal, twilight renders, social posts, video reels and AI Avatar Video clips all land here.</p>
-              <button onClick={() => navigate('/dashboard/video')} className="btn btn-primary text-sm"><Plus className="w-4 h-4" /> Create in Video Generator</button>
+              <button onClick={() => navigate('/quiet-studio')} className="btn btn-primary text-sm"><Plus className="w-4 h-4" /> Create in Video Generator</button>
             </div>
           )}
 
@@ -495,7 +496,7 @@ export default function EnhancedProjects() {
                         </div>
                       )}
                       <div className="flex items-center justify-between mt-3">
-                        <p className="text-purple-400 font-semibold text-sm">{p.price ? formatZar(p.price) : 'Price not set'}</p>
+                        <p className="text-purple-400 font-semibold text-sm">{p.price ? formatMoney(p.price, p.currency) : 'Price not set'}</p>
                         <p className="text-ink-500 text-xs">{formatRelative(p.createdAt)}</p>
                       </div>
                     </div>
@@ -520,7 +521,7 @@ export default function EnhancedProjects() {
                       )}
                       {(p.kind === 'REEL' || !p.kind || p.kind === 'AVATAR') && (!p.videoUrl || p.status !== 'READY') && (
                         <button
-                          onClick={() => { queueVideoRender({ images: p.photos || [], script: p.description || '', title: p.title }); navigate('/dashboard/video'); }}
+                          onClick={() => { queueVideoRender({ images: p.photos || [], script: p.description || '', title: p.title, listingFields: listingFieldsFromProject(p) }); navigate('/quiet-studio'); }}
                           className="flex-1 btn btn-ghost text-xs py-1.5 text-purple-300 hover:text-purple-200"
                           title="Auto-format this project's photos into a video render, using its description as the voiceover"
                         >
@@ -592,7 +593,7 @@ export default function EnhancedProjects() {
                           </div>
                         </div>
                       </td>
-                      <td className="px-4 py-3 text-sm text-white">{p.price ? formatZar(p.price) : '—'}</td>
+                      <td className="px-4 py-3 text-sm text-white">{p.price ? formatMoney(p.price, p.currency) : '—'}</td>
                       <td className="px-4 py-3"><span className={`badge ${p.status === 'READY' ? 'badge-success' : p.status === 'PROCESSING' ? 'badge-warning' : p.status === 'FAILED' ? 'badge-danger' : 'badge-muted'}`}>{p.status}</span></td>
                       <td className="px-4 py-3 text-sm text-ink-400">{p.folder || '—'}</td>
                       <td className="px-4 py-3 text-xs text-ink-500">{formatRelative(p.createdAt)}</td>

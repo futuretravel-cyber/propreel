@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { PropReelAPI } from './api';
+import { SA_LANGUAGES } from './constants';
 import { BackendAPI } from './backendAPI';
 import { useCredit } from '../context/AuthContext';
 import { TRANSLATE_CREDITS } from '../../lib/renderPricing';
@@ -163,6 +164,8 @@ function wordDistance(a: string, b: string): number {
 const SETTLE_MS = 2500;
 
 function labelOf(lang: string): string {
+  const exact = SA_LANGUAGES.find(l => l.id === lang);
+  if (exact) return exact.label;
   const code = lang.split('-')[0].toLowerCase();
   const table: Record<string, string> = {
     en: 'English', af: 'Afrikaans', zu: 'isiZulu', xh: 'isiXhosa',
@@ -175,7 +178,8 @@ function labelOf(lang: string): string {
     th: 'Thai', vi: 'Vietnamese', he: 'Hebrew', el: 'Greek', cs: 'Czech',
     ro: 'Romanian', hu: 'Hungarian', uk: 'Ukrainian', tl: 'Filipino',
   };
-  return table[code] || code.toUpperCase();
+  if (table[code]) return table[code];
+  return SA_LANGUAGES.find(l => l.id.split('-')[0].toLowerCase() === code)?.label || code.toUpperCase();
 }
 
 /**

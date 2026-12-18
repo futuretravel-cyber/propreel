@@ -63,6 +63,8 @@ export interface Project {
   soldAt?: string;
   erfSize?: number;
   floorSize?: number;
+  areaUnit?: 'm²' | 'sq ft';
+  currency?: string;
   createdAt: string;
   updatedAt: string;
 }

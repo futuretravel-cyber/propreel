@@ -2,7 +2,9 @@ import { useNavigate } from 'react-router-dom';
 import { useState, useEffect, useRef } from 'react';
 import { useCredit } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
-import { TONES, PROVINCES, PROPERTY_TYPES, SA_LANGUAGES } from '../lib/constants';
+import { TONES, PROPERTY_TYPES, SA_LANGUAGES } from '../lib/constants';
+import SearchableLanguageSelect from './SearchableLanguageSelect';
+import SearchableCountrySelect from './SearchableCountrySelect';
 import { PropReelAPI, useUploadWait } from '../lib/api';
 import { drainBacklog, enqueueImagesForAI, uploadStatusText, useUploadQueue } from '../lib/uploadQueue';
 import { guardAIRender } from '../lib/aiDisclaimer';
@@ -12,11 +14,15 @@ import { geocodeAddress, findNearbyAmenities } from '../lib/propertyListing';
 import { useStudioDraft, studioDraftKey } from '../lib/studioDrafts';
 import { useRepairDraftPhotos } from '../lib/repairDraftPhotos';
 import { useReorderable } from '../lib/reorder';
-import { formatZar, downloadText } from '../lib/utils';
+import { downloadText } from '../lib/utils';
 import { DESCRIPTION_CREDITS as DESCRIPTION_RENDER_COST } from '../../lib/renderPricing';
 import CostHeader from './CostHeader';
 import { creditListZar } from '../lib/utils';
 import { queueVideoRender } from '../lib/videoPrefill';
+import AreaUnitToggle from './AreaUnitToggle';
+import CurrencySelect from './CurrencySelect';
+import { normalizeAreaUnit, convertArea, areaUnitPrompt, type AreaUnit } from '../../lib/areaUnits';
+import { normalizeCurrency, formatMoneyWithCode, currencyPrompt } from '../../lib/currencies';
 import { Video, Image, Check, X, Sparkles, Download, RefreshCw, MapPin, FileText } from 'lucide-react';
 import CreditAmount, { creditText } from './CreditAmount';
 import { jobHeaders } from '../lib/workerAuth';
@@ -35,8 +41,15 @@ export function DescriptionTab() {
   const [language, setLanguage] = useState('en-ZA');
   const [description, setDescription] = useState('');
   const [loading, setLoading] = useState(false);
-  const [fields, setFields] = useState({ address: '', province: 'Western Cape', price: '', bedrooms: '', bathrooms: '', garages: '', propertyType: 'House', erf: '', floor: '', extraFeatures: '' });
+  const [fields, setFields] = useState({ address: '', province: '', price: '', currency: 'ZAR', bedrooms: '', bathrooms: '', garages: '', propertyType: 'House', erf: '', floor: '', areaUnit: 'm²' as AreaUnit, extraFeatures: '' });
+  const currency = normalizeCurrency(fields.currency);
   const setField = (k: string) => (e: any) => setFields(f => ({ ...f, [k]: e.target.value }));
+  const areaUnit = normalizeAreaUnit(fields.areaUnit);
+  const changeAreaUnit = (next: AreaUnit) => setFields(f => {
+    const from = normalizeAreaUnit(f.areaUnit);
+    if (from === next) return { ...f, areaUnit: next };
+    return { ...f, areaUnit: next, erf: convertArea(f.erf, from, next), floor: convertArea(f.floor, from, next) };
+  });
   const [selectedFeatures, setSelectedFeatures] = useState<string[]>([]);
   const toggleFeature = (f: string) =>
     setSelectedFeatures(prev => (prev.includes(f) ? prev.filter(x => x !== f) : [...prev, f]));
@@ -131,12 +144,7 @@ export function DescriptionTab() {
       toast.error(`Not enough credits — a description costs ${creditText(cost)}. Top up on the Credits page.`, 'Insufficient credits');
       return;
     }
-    // ZAR with the decimal system: "12500000" → "R 12 500 000,00"
-    const rawPrice = fields.price.trim();
-    const priceZar = !rawPrice ? ''
-      : /^\d[\d\s,]*$/.test(rawPrice) && Number(rawPrice.replace(/[^\d]/g, '')) > 0
-        ? formatZar(Number(rawPrice.replace(/[^\d]/g, '')))
-        : rawPrice;
+    const priceFormatted = fields.price.trim() ? formatMoneyWithCode(fields.price, currency) : '';
 
     setLoading(true);
     let charged = false;
@@ -154,20 +162,22 @@ export function DescriptionTab() {
           language,
           language_label: SA_LANGUAGES.find(l => l.id === language)?.label || 'English',
           address: fields.address,
-          price: priceZar,
+          price: priceFormatted,
+          currency: currencyPrompt(currency),
+          currency_code: currency,
           bedrooms: fields.bedrooms,
           bathrooms: fields.bathrooms,
           garages: fields.garages,
           propertyType: fields.propertyType,
           province: fields.province,
-          erf_size_m2: fields.erf,
-          floor_size_m2: fields.floor,
+          area_unit: areaUnitPrompt(areaUnit),
+          erf_size: fields.erf ? `${fields.erf} ${areaUnit}` : '',
+          floor_size: fields.floor ? `${fields.floor} ${areaUnit}` : '',
           key_features: selectedFeatures.join(', '),
           extra_features: fields.extraFeatures,
           location: geo ? `${geo.display} (latitude ${geo.lat.toFixed(5)}, longitude ${geo.lon.toFixed(5)})` : '',
           location_confirmed: confirmed ? 'Yes — the agent confirmed the exact pin on Google Maps' : 'No',
           nearby_amenities: amenities.join('; '),
-          currency: 'ZAR (South African Rand) — always write prices with the decimal system, e.g. R12 500 000,00',
         },
         images,
         authHeaders
@@ -190,10 +200,10 @@ export function DescriptionTab() {
       fields.bedrooms && `${fields.bedrooms} bed`,
       fields.bathrooms && `${fields.bathrooms} bath`,
       fields.garages && `${fields.garages} garage`,
-      fields.erf && `Erf ${fields.erf} m²`,
-      fields.floor && `${fields.floor} m² under roof`,
+      fields.erf && `Erf ${fields.erf} ${areaUnit}`,
+      fields.floor && `${fields.floor} ${areaUnit} under roof`,
     ].filter(Boolean).join(' | ');
-    const price = fields.price ? `Asking R${fields.price}` : '';
+    const price = fields.price ? `Asking ${formatMoneyWithCode(fields.price, currency)}` : '';
     return [
       heading,
       [price, specs].filter(Boolean).join(' · '),
@@ -207,13 +217,13 @@ export function DescriptionTab() {
   const privatePropertyText = () => {
     const rows = [
       fields.propertyType && `Property type: ${fields.propertyType}`,
-      fields.province && `Province: ${fields.province}`,
-      fields.price && `Price: R${fields.price}`,
+      fields.province && `Country: ${fields.province}`,
+      fields.price && `Price: ${formatMoneyWithCode(fields.price, currency)}`,
       fields.bedrooms && `Bedrooms: ${fields.bedrooms}`,
       fields.bathrooms && `Bathrooms: ${fields.bathrooms}`,
       fields.garages && `Garages: ${fields.garages}`,
-      fields.erf && `Erf size: ${fields.erf} m²`,
-      fields.floor && `Floor size: ${fields.floor} m²`,
+      fields.erf && `Erf size: ${fields.erf} ${areaUnit}`,
+      fields.floor && `Floor size: ${fields.floor} ${areaUnit}`,
     ].filter(Boolean).join('\n');
     const features = selectedFeatures.length
       ? `\n\nKEY FEATURES\n${selectedFeatures.map(f => `• ${f}`).join('\n')}`
@@ -285,7 +295,11 @@ export function DescriptionTab() {
       )}
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <div><label className="label">Price (ZAR)</label><CurrencyInput className="input" value={fields.price} onChange={v => setFields(f => ({ ...f, price: v }))} placeholder="12,500,000" aria-label="Price in rand" /></div>
+        <div><label className="label">Price ({currency})</label><CurrencyInput className="input" value={fields.price} onChange={v => setFields(f => ({ ...f, price: v }))} placeholder="12,500,000" aria-label={`Price in ${currency}`} /></div>
+        <div>
+          <label className="label" htmlFor="description-currency">Currency</label>
+          <CurrencySelect id="description-currency" light value={currency} onChange={code => setFields(f => ({ ...f, currency: code }))} />
+        </div>
         <div>
           <label className="label">Property Type</label>
           <select className="input" value={fields.propertyType} onChange={setField('propertyType')} aria-label="Property Type">
@@ -293,17 +307,25 @@ export function DescriptionTab() {
           </select>
         </div>
         <div>
-          <label className="label">Province</label>
-          <select className="input" value={fields.province} onChange={setField('province')} aria-label="Province">
-            <option value="">Select province…</option>
-            {PROVINCES.map(p => <option key={p} value={p}>{p}</option>)}
-          </select>
+          <label className="label" htmlFor="description-country">Country</label>
+          <SearchableCountrySelect
+            id="description-country"
+            value={fields.province || ''}
+            onChange={v => setFields(f => ({ ...f, province: v }))}
+            placeholder="Select country…"
+            ariaLabel="Country"
+            light
+          />
         </div>
         <div><label className="label">Bedrooms</label><input className="input" type="number" value={fields.bedrooms} onChange={setField('bedrooms')} placeholder="5" /></div>
         <div><label className="label">Bathrooms</label><input className="input" type="number" value={fields.bathrooms} onChange={setField('bathrooms')} placeholder="4" /></div>
         <div><label className="label">Garages</label><input className="input" type="number" value={fields.garages} onChange={setField('garages')} placeholder="3" /></div>
-        <div><label className="label">Erf Size (m²)</label><input className="input" type="number" value={fields.erf} onChange={setField('erf')} placeholder="600" /></div>
-        <div><label className="label">Floor Size (m²)</label><input className="input" type="number" value={fields.floor} onChange={setField('floor')} placeholder="280" /></div>
+        <div className="md:col-span-2 flex items-center justify-between gap-3 pt-1">
+          <span className="label mb-0">Property Size</span>
+          <AreaUnitToggle value={areaUnit} onChange={changeAreaUnit} light />
+        </div>
+        <div><label className="label">Erf Size ({areaUnit})</label><input className="input" type="number" value={fields.erf} onChange={setField('erf')} placeholder={areaUnit === 'm²' ? '600' : '6,458'} /></div>
+        <div><label className="label">Floor Size ({areaUnit})</label><input className="input" type="number" value={fields.floor} onChange={setField('floor')} placeholder={areaUnit === 'm²' ? '280' : '3,014'} /></div>
       </div>
 
       <div>
@@ -374,17 +396,12 @@ export function DescriptionTab() {
 
       <div>
         <label className="label">Language</label>
-        <div className="flex flex-wrap gap-2">
-          {SA_LANGUAGES.map(l => (
-            <button
-              key={l.id}
-              onClick={() => setLanguage(l.id)}
-              className={`px-4 py-2 rounded-xl text-sm font-medium transition ${language === l.id ? 'bg-purple-700 text-white' : 'bg-white/5 text-ink-300 hover:bg-white/10'}`}
-            >
-              {l.label}
-            </button>
-          ))}
-        </div>
+        <SearchableLanguageSelect
+          languages={SA_LANGUAGES}
+          value={language}
+          onChange={setLanguage}
+          light
+        />
         {language !== 'en-ZA' && (
           <p className="text-xs text-ink-500 mt-2">
             The description will be written in {SA_LANGUAGES.find(l => l.id === language)?.label} — property names, suburbs and prices stay exactly as you typed them.
@@ -394,7 +411,6 @@ export function DescriptionTab() {
 
       <CostHeader
         costCredits={DESCRIPTION_RENDER_COST}
-        costLabel="Description render"
         chargedWhen="Charged when you generate · refunded automatically if it fails"
         randValue={creditListZar(DESCRIPTION_RENDER_COST)}
       />
@@ -409,7 +425,27 @@ export function DescriptionTab() {
           <textarea className="input min-h-[200px]" value={description} onChange={e => setDescription(e.target.value)} />
           <div className="flex flex-wrap gap-3">
             <button
-              onClick={() => { queueVideoRender({ images, script: description }); navigate('/dashboard/video'); }}
+              onClick={() => {
+                queueVideoRender({
+                  images,
+                  script: description,
+                  listingFields: {
+                    address: fields.address,
+                    price: fields.price,
+                    currency,
+                    propertyType: fields.propertyType,
+                    province: fields.province,
+                    bedrooms: fields.bedrooms,
+                    bathrooms: fields.bathrooms,
+                    garages: fields.garages,
+                    erf: fields.erf,
+                    floor: fields.floor,
+                    areaUnit,
+                    extraFeatures: [selectedFeatures.join(', '), fields.extraFeatures].filter(Boolean).join(', '),
+                  },
+                });
+                navigate('/quiet-studio');
+              }}
               className="btn btn-primary"
               title="Auto-format these photos into a video render with this description as the voiceover"
             >

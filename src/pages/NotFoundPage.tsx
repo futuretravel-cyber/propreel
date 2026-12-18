@@ -5,7 +5,7 @@ import { Home, Search, ArrowLeft } from 'lucide-react';
 const popularPages = [
   { to: '/', label: 'Home' },
   { to: '/pricing', label: 'Pricing' },
-  { to: '/dashboard/video', label: 'Video Generator' },
+  { to: '/quiet-studio', label: 'Video Generator' },
   { to: '/dashboard', label: 'Dashboard' },
   { to: '/reviews', label: 'Reviews' },
   { to: '/contact', label: 'Contact' },

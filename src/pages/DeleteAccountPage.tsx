@@ -4,8 +4,10 @@ import { ArrowLeft, AlertTriangle, Trash2, XCircle, Download } from 'lucide-reac
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { PropReelAPI } from '../lib/api';
+import { useQuietDashboardTheme } from '../lib/useQuietDashboardTheme';
 
 export default function DeleteAccountPage() {
+  useQuietDashboardTheme();
   const { user, logout } = useAuth();
   const navigate = useNavigate();
   const toast = useToast();

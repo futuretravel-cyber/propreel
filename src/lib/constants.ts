@@ -31,124 +31,18 @@ export const ORIENTATION_PHOTO_TIP: Record<string, string> = {
   PORTRAIT: 'Best photos: portrait shots in 9:16, about 1080×1920 or larger. Landscape photos get heavily cropped at the sides here — a 4:3 shot loses only a little, 16:9 loses most of the frame.',
 };
 
-export interface StudioVoice {
-  id: string;
-  label: string;
-}
-
-export interface VoiceLanguage {
-  /** BCP-47 code sent to the worker (Narakeet languageCode) */
-  id: string;
-  label: string;
-  /** Narakeet voice ids that natively speak this language */
-  voices: StudioVoice[];
-}
+import { NARRATOR_LANGUAGES, type VoiceLanguage } from './narratorLanguages';
+export type { StudioVoice, VoiceLanguage } from './narratorLanguages';
+export {
+  DEFAULT_VOICE_LANGUAGE, DEFAULT_VOICE_ID, voicesForLanguage,
+  normalizeLanguageId, resolveNarratorSelection,
+} from './narratorLanguages';
 
 /**
- * The 11 official South African languages for voiceover narration.
- * Both the Video Generator's Narrator Voice and the AI Avatar Video use
- * this list — the selected voice must natively speak the selected language,
- * so voices are grouped per language (Narakeet native voices; the worker
- * re-validates the pair because stale clients post legacy voice names).
+ * Full Narakeet narrator catalogue (105 languages, 394 voices).
+ * Voice ids match the worker NARAKEET_VOICES.
  */
-export const SA_LANGUAGES: VoiceLanguage[] = [
-  {
-    id: 'af-ZA',
-    label: 'Afrikaans',
-    voices: [
-      { id: 'rolanda', label: 'Rolanda — Female' },
-      { id: 'jochem', label: 'Jochem — Male' },
-      { id: 'joost', label: 'Joost — Male' },
-      { id: 'laurika', label: 'Laurika — Female' },
-    ],
-  },
-  {
-    id: 'en-ZA',
-    label: 'English',
-    // Ten English voices: South African, UK and USA accents. The ids match
-    // the worker's NARAKEET_VOICES['en-ZA'] list — a voice missing there is
-    // silently swapped for aletta, so both lists must change together.
-    voices: [
-      { id: 'aletta', label: 'Allette — SA' },
-      { id: 'charlize', label: 'Charlize — SA' },
-      { id: 'piet', label: 'Piet — SA' },
-      { id: 'riaan', label: 'Riaan — SA' },
-      { id: 'amy', label: 'Amy — UK' },
-      { id: 'spencer', label: 'Spencer — UK' },
-      { id: 'linda', label: 'Linda — USA' },
-      { id: 'sarah', label: 'Sara — USA' },
-      { id: 'raymond', label: 'Raymond — USA' },
-      { id: 'tom', label: 'Tom — USA' },
-    ],
-  },
-  {
-    id: 'nso-ZA',
-    label: 'Sepedi (Northern Sotho)',
-    voices: [
-      { id: 'mpho', label: 'Mpho — Female' },
-      { id: 'mogau', label: 'Mogau — Male' },
-    ],
-  },
-  {
-    id: 'st-ZA',
-    label: 'Sesotho (Southern Sotho)',
-    voices: [{ id: 'palesa', label: 'Palesa — Female' }],
-  },
-  {
-    id: 'tn-ZA',
-    label: 'Setswana',
-    voices: [{ id: 'bokang', label: 'Bokang — Female' }],
-  },
-  {
-    id: 'xh-ZA',
-    label: 'isiXhosa',
-    voices: [
-      { id: 'thabo', label: 'Thabo — Male' },
-      { id: 'lindiwe', label: 'Lindiwe — Female' },
-    ],
-  },
-  {
-    id: 'zu-ZA',
-    label: 'isiZulu',
-    voices: [
-      { id: 'nandi', label: 'Nandi — Female' },
-      { id: 'menzi', label: 'Menzi — Male' },
-      { id: 'zanele', label: 'Zanele — Female' },
-      { id: 'themba', label: 'Themba — Male' },
-    ],
-  },
-  {
-    id: 'ssw-ZA',
-    label: 'siSwati',
-    voices: [{ id: 'nomcebo', label: 'Nomcebo — Female' }],
-  },
-  {
-    id: 'tso-ZA',
-    label: 'Xitsonga',
-    voices: [{ id: 'basetsana', label: 'Basetsana — Female' }],
-  },
-  {
-    id: 'ven-ZA',
-    label: 'Tshivenda',
-    voices: [{ id: 'mulalo', label: 'Mulalo — Male' }],
-  },
-  {
-    id: 'nr-ZA',
-    label: 'isiNdebele (Southern Ndebele)',
-    voices: [{ id: 'dumisani', label: 'Dumisani — Male' }],
-  },
-];
-
-export const DEFAULT_VOICE_LANGUAGE = 'en-ZA';
-
-/** Voices valid for a language — unknown ids fall back to English. */
-export function voicesForLanguage(languageId: string): StudioVoice[] {
-  return (
-    SA_LANGUAGES.find(l => l.id === languageId)?.voices ??
-    SA_LANGUAGES.find(l => l.id === DEFAULT_VOICE_LANGUAGE)?.voices ??
-    []
-  );
-}
+export const SA_LANGUAGES: VoiceLanguage[] = NARRATOR_LANGUAGES;
 
 /**
  * Platform caption limits.
@@ -228,6 +122,13 @@ import { getPresetsByCategory } from './imagePrompts';
 export const PROVINCES = [
   'Western Cape', 'Eastern Cape', 'Northern Cape', 'Free State', 'Gauteng',
   'KwaZulu-Natal', 'Limpopo', 'Mpumalanga', 'North West',
+];
+// Country/region picker for listing and description forms.
+export const REGIONS = [
+  'United States', 'Canada', 'United Kingdom', 'Ireland', 'Australia', 'New Zealand',
+  'United Arab Emirates', 'Saudi Arabia', 'Qatar', 'Singapore', 'Hong Kong', 'Japan',
+  'Germany', 'France', 'Netherlands', 'Spain', 'Italy', 'Portugal', 'Switzerland',
+  'South Africa', 'Nigeria', 'Kenya', 'Ghana', 'India', 'Brazil', 'Mexico', 'Other',
 ];
 export const PROPERTY_TYPES = ['House', 'Apartment', 'Townhouse', 'Vacant Land', 'Farm', 'Commercial', 'Industrial'];
 

@@ -141,10 +141,10 @@ export default function EnhancedAnalytics() {
                   <stop offset="95%" stopColor="#800080" stopOpacity={0} />
                 </linearGradient>
               </defs>
-              <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" />
-              <XAxis dataKey="day" stroke="#7f8aab" fontSize={11} />
-              <YAxis stroke="#7f8aab" fontSize={12} allowDecimals={false} />
-              <Tooltip contentStyle={{ background: '#1e2338', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '12px', color: '#fff' }} />
+              <CartesianGrid strokeDasharray="3 3" stroke="rgba(21,21,19,0.06)" />
+              <XAxis dataKey="day" stroke="#77756c" fontSize={11} />
+              <YAxis stroke="#77756c" fontSize={12} allowDecimals={false} />
+              <Tooltip contentStyle={{ background: '#ffffff', border: '1px solid rgba(21,21,19,0.14)', borderRadius: '12px', color: '#151513' }} />
               <Area type="monotone" dataKey="credits" stroke="#800080" strokeWidth={2} fill="url(#aGrad)" />
             </AreaChart>
           </ResponsiveContainer>
@@ -164,7 +164,7 @@ export default function EnhancedAnalytics() {
                   <Pie data={tierBreakdown} cx="50%" cy="50%" innerRadius={50} outerRadius={80} dataKey="credits" paddingAngle={3}>
                     {tierBreakdown.map((e, i) => <Cell key={i} fill={e.color} />)}
                   </Pie>
-                  <Tooltip contentStyle={{ background: '#1e2338', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '12px', color: '#fff' }} />
+                  <Tooltip contentStyle={{ background: '#ffffff', border: '1px solid rgba(21,21,19,0.14)', borderRadius: '12px', color: '#151513' }} />
                 </PieChart>
               </ResponsiveContainer>
               <div className="grid grid-cols-2 gap-2 mt-2">
@@ -192,7 +192,7 @@ export default function EnhancedAnalytics() {
                   <Pie data={featurePie} cx="50%" cy="50%" innerRadius={50} outerRadius={80} dataKey="value" paddingAngle={3}>
                     {featurePie.map((e, i) => <Cell key={i} fill={e.color} />)}
                   </Pie>
-                  <Tooltip contentStyle={{ background: '#1e2338', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '12px', color: '#fff' }} />
+                  <Tooltip contentStyle={{ background: '#ffffff', border: '1px solid rgba(21,21,19,0.14)', borderRadius: '12px', color: '#151513' }} />
                 </PieChart>
               </ResponsiveContainer>
               <div className="grid grid-cols-2 gap-2 mt-2">

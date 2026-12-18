@@ -9,10 +9,8 @@ import { useStudioDraft, studioDraftKey, dataUrlToFile } from '../lib/studioDraf
 import { useUploadWait } from '../lib/api';
 import { guardAIRender } from '../lib/aiDisclaimer';
 import { downloadRemoteFile } from '../lib/utils';
-import { RETENTION_DAYS } from '../lib/constants';
-import { IMAGE_EDIT_CREDITS, STAGING_EDIT_CREDITS, CREDIT_PACK_RAND, isStagingPreset } from '../../lib/renderPricing';
-import CostHeader from './CostHeader';
-import { creditListZar } from '../lib/utils';
+import { RETENTION_DAYS, CREDIT_PACK_RAND } from '../lib/constants';
+import { IMAGE_EDIT_CREDITS, STAGING_EDIT_CREDITS, isStagingPreset } from '../../lib/renderPricing';
 
 interface BatchItem {
   file: File;
@@ -157,7 +155,7 @@ export default function ImageWorkbench({ presetId, draftSlot, strength, guidance
   };
 
   return (
-    <div className="space-y-4">
+    <div className="qs-workbench space-y-4">
       {!preview ? (
         <>
           {/* The input lives OUTSIDE the clickable zone: nesting it inside
@@ -171,7 +169,7 @@ export default function ImageWorkbench({ presetId, draftSlot, strength, guidance
             onChange={e => { pick(e.target.files?.[0] || null); e.target.value = ''; }}
           />
           <div
-            className={`border-2 border-dashed rounded-xl p-8 text-center transition cursor-pointer ${dragging ? 'border-purple-500 bg-purple-500/10' : 'border-white/10 hover:border-purple-500/30'}`}
+            className={`qs-dropzone${dragging ? ' is-over' : ''}`}
             onClick={() => inputRef.current?.click()}
             onDragOver={e => { e.preventDefault(); e.stopPropagation(); setDragging(true); }}
             onDragLeave={() => setDragging(false)}
@@ -192,7 +190,7 @@ export default function ImageWorkbench({ presetId, draftSlot, strength, guidance
           </div>
         </>
       ) : (
-        <div className="grid grid-cols-2 gap-3">
+        <div className="qs-compare-grid">
           <div>
             <p className="text-xs text-ink-400 mb-1.5 font-medium">Before</p>
             <div className="relative">
@@ -230,7 +228,7 @@ export default function ImageWorkbench({ presetId, draftSlot, strength, guidance
       )}
 
       {error && (
-        <div className="bg-red-950/40 border border-red-500/30 rounded-lg p-3 text-sm text-red-300 flex items-start justify-between gap-2">
+        <div className="qs-callout warn flex items-start justify-between gap-2 text-sm">
           <span>{error}</span>
           <button onClick={() => setError(null)} aria-label="Dismiss error" className="text-red-400 hover:text-red-300 min-h-[24px] min-w-[24px]">×</button>
         </div>
@@ -238,12 +236,10 @@ export default function ImageWorkbench({ presetId, draftSlot, strength, guidance
 
       {preview && (
         <div className="space-y-3">
-          <CostHeader
-            costCredits={unitCost}
-            costLabel={isStagingPreset(presetId) ? 'Virtual staging render' : 'Image edit render'}
-            chargedWhen={`Charged when the render starts · refunded automatically if it fails · one credit = R${CREDIT_PACK_RAND.toFixed(2).replace('.', ',')}`}
-            randValue={creditListZar(unitCost)}
-          />
+          <div className="qs-callout">
+            <b>{unitCost} ⚡ {isStagingPreset(presetId) ? 'virtual staging render' : 'image edit render'}.</b>{' '}
+            Charged when the render starts and refunded automatically if it fails. One credit = R${CREDIT_PACK_RAND.toFixed(2).replace('.', ',')}.
+          </div>
 
           <div className="flex gap-3">
             {/* Paid action: disclose cost + balance before spending, the

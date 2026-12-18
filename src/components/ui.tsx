@@ -76,14 +76,10 @@ export function CopyButton({ text, label = 'Copy', copiedLabel = 'Copied!', clas
 // panel. (They used to live in App.tsx; the tool modules need them too.)
 const ShareSheetBase = lazy(() => import('./ShareSheet'));
 const ImageWorkbenchBase = lazy(() => import('./ImageWorkbench'));
-const AITalkingProfileBase = lazy(() => import('./AITalkingProfile'));
 
 export function ShareSheet(props: ComponentProps<typeof ShareSheetBase>) {
   return <Suspense fallback={null}><ShareSheetBase {...props} /></Suspense>;
 }
 export function ImageWorkbench(props: ComponentProps<typeof ImageWorkbenchBase>) {
   return <Suspense fallback={null}><ImageWorkbenchBase {...props} /></Suspense>;
-}
-export function AITalkingProfile(props: ComponentProps<typeof AITalkingProfileBase>) {
-  return <Suspense fallback={null}><AITalkingProfileBase {...props} /></Suspense>;
 }

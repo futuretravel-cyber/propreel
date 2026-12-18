@@ -23,17 +23,17 @@ const ALL = 'All services';
  *
  * Each card links straight to the matching service tool on the dashboard,
  * so a user who watches a tutorial and thinks "okay, show me that" never
- * has to hunt for /dashboard/photo-editor or /dashboard/social.
+ * has to hunt for /photo-editor or /dashboard/social.
  */
 const TOOL_ROUTES: Record<string, string> = {
-  'Photo Editor': '/dashboard/photo-editor',
-  'Virtual Staging': '/dashboard/photo-editor?tab=staging',
-  'Furniture Removal': '/dashboard/photo-editor?tab=removal',
-  'Twilight': '/dashboard/photo-editor?tab=twilight',
-  'AI Avatar Video': '/dashboard/video',
+  'Photo Editor': '/photo-editor',
+  'Virtual Staging': '/photo-editor?tab=staging',
+  'Furniture Removal': '/photo-editor?tab=removal',
+  'Twilight': '/photo-editor?tab=twilight',
+  'AI Avatar Video': '/quiet-studio',
   'Property Description': '/dashboard/description',
   'Social Media': '/dashboard/social',
-  'AI Writer': '/dashboard/video',
+  'AI Writer': '/quiet-studio',
   'Billing & ⚡ Credits': '/dashboard/credits',
 };
 
@@ -117,10 +117,10 @@ export default function DashboardTutorials() {
           {filtered.map(v => {
             const toolHref = TOOL_ROUTES[v.category] ?? '/dashboard';
             const toolLabel = {
-              '/dashboard/photo-editor': 'Photo Editor',
+              '/photo-editor': 'Photo Editor',
               '/dashboard/description': 'Property Description',
               '/dashboard/social': 'Social Media',
-              '/dashboard/video': 'Video Generator',
+              '/quiet-studio': 'Video Generator',
               '/dashboard/credits': 'Credits',
             }[toolHref] ?? 'the tool';
             return (

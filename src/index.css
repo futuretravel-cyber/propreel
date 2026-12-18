@@ -1,4 +1,6 @@
 @import "tailwindcss";
+@import "./quiet-studio.css";
+@import "./dashboard-light.css";
 
 @custom-variant dark (&:where(.dark, .dark *));
 

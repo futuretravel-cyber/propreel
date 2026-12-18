@@ -2,11 +2,16 @@ import { useState, useEffect, useRef } from 'react';
 import { useCredit } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { useConfirm } from '../context/ConfirmContext';
-import { TIERS, ORIENTATIONS, SA_LANGUAGES, voicesForLanguage, RETENTION_DAYS, PROVINCES, PROPERTY_TYPES, ORIENTATION_PHOTO_TIP } from '../lib/constants';
+import { TIERS, SA_LANGUAGES, voicesForLanguage, normalizeLanguageId, resolveNarratorSelection, RETENTION_DAYS, PROPERTY_TYPES, ORIENTATION_PHOTO_TIP } from '../lib/constants';
 import { PropReelAPI, useUploadWait } from '../lib/api';
 import { drainBacklog, enqueueImagesForAI, uploadStatusText, useUploadQueue } from '../lib/uploadQueue';
 import { guardAIRender } from '../lib/aiDisclaimer';
 import FeatureChips from './FeatureChips';
+import SearchableCountrySelect from './SearchableCountrySelect';
+import AreaUnitToggle from './AreaUnitToggle';
+import CurrencySelect from './CurrencySelect';
+import { normalizeAreaUnit, convertArea, formatArea, type AreaUnit } from '../../lib/areaUnits';
+import { normalizeCurrency, formatMoneyWithCode, currencyPrompt } from '../../lib/currencies';
 import { useStudioDraft, studioDraftKey, dataUrlToFile } from '../lib/studioDrafts';
 import { useRepairDraftPhotos } from '../lib/repairDraftPhotos';
 import { useReorderable } from '../lib/reorder';
@@ -21,27 +26,90 @@ import { flashheadCreditsForText, narrationSecondsForText, FLASHHEAD_MAX_SECONDS
 import { pollRenderJob, pollRerender, type RenderClip } from '../lib/renderPoll';
 import ClipReviewPanel from './ClipReviewPanel';
 import { useVoicePreview } from '../lib/useVoicePreview';
-import VoicePicker from './VoicePicker';
-import NarratorModeToggle from './NarratorModeToggle';
+import SearchableLanguageSelect from './SearchableLanguageSelect';
 import { type VoiceoverLanguageCheck } from '../lib/useVoiceoverLanguageCheck';
 import LanguageMismatchBanner from './LanguageMismatchBanner';
 import RenderProgressBar from './RenderProgressBar';
-import { Video, Image, Share2, Play, Square, Check, X, Sparkles, AlertTriangle, RefreshCw, VolumeX, Mic, Music } from 'lucide-react';
-import CreditAmount, { creditText } from './CreditAmount';
+import { Share2, X } from 'lucide-react';
+import { creditText } from './CreditAmount';
 import { track } from '../lib/analytics';
 import { workerHeaders, jobHeaders } from '../lib/workerAuth';
 import { RENDER_ENDPOINT } from '../lib/renderEndpoint';
-import { ShareSheet, AITalkingProfile } from './ui';
+import { ShareSheet } from './ui';
 import { Link } from 'react-router-dom';
 import TextOverlayEditor, { type EditingTemplateRef } from './TextOverlayEditor';
 import {
-  ASPECT_RATIOS, ASPECT_RATIO_IDS, DEFAULT_BRAND_KIT, buildRenderTextLayers,
+  ASPECT_RATIOS, ASPECT_RATIO_IDS, DEFAULT_BRAND_KIT, PRESET_TEMPLATES, buildRenderTextLayers,
   getFontOption, listingFieldsToVariables, repositionLayersForAspect,
   type AspectRatio, type BrandKit, type CurrencyCode, type TextLayer,
   type TextTemplate, type UserFont,
 } from '../../lib/textTemplates';
 
 type Setter<T> = (v: T | ((prev: T) => T)) => void;
+
+// ── Quiet Studio (designs/quiet-studio-flow.html) ──────────────────────────
+const QUIET_STEPS = [
+  { id: 'details', label: 'Listing details' },
+  { id: 'tier', label: 'Tier & length' },
+  { id: 'orientation', label: 'Orientation' },
+  { id: 'photos', label: 'Photos' },
+  { id: 'voiceover', label: 'Voiceover' },
+  { id: 'avatar', label: 'AI avatar' },
+  { id: 'music', label: 'Music' },
+  { id: 'branding', label: 'Branding' },
+  { id: 'text', label: 'Text overlay' },
+  { id: 'render', label: 'Review & render' },
+];
+const QUIET_NEXT_LABEL = [
+  'Continue to tier', 'Continue to orientation', 'Continue to photos', 'Continue to voiceover',
+  'Continue to avatar', 'Continue to music', 'Continue to branding', 'Continue to text overlay',
+  'Continue to review',
+];
+
+type QuietOverlay = {
+  template: 'just' | 'price' | 'open' | 'minimal';
+  showPrice: boolean;
+  showSpecs: boolean;
+  showLocation: boolean;
+  showBrand: boolean;
+  accent: 'lime' | 'white' | 'warm';
+};
+const QUIET_OVERLAY_PRESETS: Record<QuietOverlay['template'], { label: string; desc: string; presetId: string }> = {
+  just: { label: 'Just listed', desc: 'Kicker, price, specs, location & brand', presetId: 'preset_just_listed_price_hero' },
+  price: { label: 'Price + specs', desc: 'Big price with the key facts', presetId: 'preset_square_feature_stack' },
+  open: { label: 'Open house', desc: 'Open-house badge and viewing line', presetId: 'preset_open_house_bold' },
+  minimal: { label: 'Minimal', desc: 'Price and location only', presetId: 'preset_modern_minimal' },
+};
+const QUIET_ACCENTS: Record<QuietOverlay['accent'], string> = { lime: '#d6ff4b', white: '#ffffff', warm: '#ffd3b0' };
+const QUIET_ASPECT_COPY: Record<AspectRatio, { title: string; desc: string }> = {
+  '9:16': { title: '9:16 · Portrait', desc: 'Reels, TikTok, Stories' },
+  '4:5': { title: '4:5 · Social', desc: 'Instagram feed, Facebook' },
+  '1:1': { title: '1:1 · Square', desc: 'Grid posts, carousels' },
+  '16:9': { title: '16:9 · Landscape', desc: 'YouTube, website, email' },
+};
+
+/** Build real burn-in text layers for the Quiet Studio overlay step from a
+ *  built-in preset, filtered by the on-screen toggles and tinted by accent. */
+function buildQuietOverlayLayers(o: QuietOverlay, aspect: AspectRatio): TextLayer[] {
+  const meta = QUIET_OVERLAY_PRESETS[o.template] || QUIET_OVERLAY_PRESETS.just;
+  const tpl = PRESET_TEMPLATES.find(t => t.id === meta.presetId);
+  if (!tpl) return [];
+  const layers = tpl.layers.filter(l => {
+    const t = l.text;
+    if (/\{\{\s*price\s*\}\}/i.test(t)) return o.showPrice;
+    if (/\{\{\s*(beds|baths|garages)\s*\}\}/i.test(t)) return o.showSpecs;
+    if (/\{\{\s*(address|suburb|city)\s*\}\}/i.test(t)) return o.showLocation;
+    if (/\{\{\s*(agent_|agency_)/i.test(t)) return o.showBrand;
+    return true;
+  }).filter(l => !(o.template === 'minimal' && /\{\{\s*(beds|baths|garages)\s*\}\}/i.test(l.text)));
+  const accent = QUIET_ACCENTS[o.accent] || QUIET_ACCENTS.lime;
+  return repositionLayersForAspect(layers.map(l => {
+    const next: TextLayer = { ...l };
+    if (/\{\{\s*price\s*\}\}/i.test(l.text)) next.color = accent;
+    if (!/\{\{/.test(l.text) && l.background?.enabled) next.background = { ...l.background, color: accent };
+    return next;
+  }), tpl.aspectRatio, aspect);
+}
 
 interface VideoTabSharedProps {
   fields?: Record<string, string>;
@@ -56,8 +124,6 @@ interface VideoTabSharedProps {
   setTextLayers?: Setter<TextLayer[]>;
   editingTemplate?: EditingTemplateRef | null;
   onEditingTemplateChange?: (t: EditingTemplateRef | null) => void;
-  openTextSignal?: number;
-  onOpenTemplates?: () => void;
   onTemplateSaved?: (t: TextTemplate) => void;
   fonts?: UserFont[];
   onFontsRefresh?: () => Promise<void> | void;
@@ -65,7 +131,7 @@ interface VideoTabSharedProps {
   currency?: CurrencyCode;
 }
 
-export function VideoTab({ sharedScript, onScriptChange, langCheck, initialImages = [], profileImage, profileImageReady = true, onProfileImageChange, language, onLanguageChange, noNarration, onNoNarrationChange, fields: fieldsProp, setFields: setFieldsProp, selectedFeatures: selectedFeaturesProp, setSelectedFeatures: setSelectedFeaturesProp, orientation: orientationProp, setOrientation: setOrientationProp, aspectRatio: aspectRatioProp, onAspectChange, textLayers: textLayersProp, setTextLayers: setTextLayersProp, editingTemplate: editingTemplateProp = null, onEditingTemplateChange, openTextSignal = 0, onOpenTemplates, onTemplateSaved, fonts = [], onFontsRefresh, brandKit = DEFAULT_BRAND_KIT, currency = 'ZAR' }: { sharedScript: string; onScriptChange: (s: string) => void; langCheck: VoiceoverLanguageCheck; initialImages?: string[]; profileImage: string | null; profileImageReady?: boolean; onProfileImageChange: (img: string | null) => void; language: string; onLanguageChange: (l: string) => void; noNarration: boolean; onNoNarrationChange: (v: boolean) => void } & VideoTabSharedProps) {
+export function VideoTab({ sharedScript, onScriptChange, langCheck, initialImages = [], profileImage, onProfileImageChange, language, onLanguageChange, noNarration, onNoNarrationChange, fields: fieldsProp, setFields: setFieldsProp, selectedFeatures: selectedFeaturesProp, setSelectedFeatures: setSelectedFeaturesProp, orientation: orientationProp, setOrientation: setOrientationProp, aspectRatio: aspectRatioProp, onAspectChange, textLayers: textLayersProp, setTextLayers: setTextLayersProp, editingTemplate: editingTemplateProp = null, onEditingTemplateChange, onTemplateSaved, fonts = [], onFontsRefresh, brandKit = DEFAULT_BRAND_KIT, currency = 'ZAR' }: { sharedScript: string; onScriptChange: (s: string) => void; langCheck: VoiceoverLanguageCheck; initialImages?: string[]; profileImage: string | null; onProfileImageChange: (img: string | null) => void; language: string; onLanguageChange: (l: string) => void; noNarration: boolean; onNoNarrationChange: (v: boolean) => void } & VideoTabSharedProps) {
   const { user, refundCredits, refresh } = useCredit();
   const toast = useToast();
   const confirm = useConfirm();
@@ -96,15 +162,24 @@ export function VideoTab({ sharedScript, onScriptChange, langCheck, initialImage
     if (textLayers.length) setTextLayers(repositionLayersForAspect(textLayers, aspectRatio, a));
   };
   // Narrator voices are grouped per language — keep the pick valid when the
-  // language changes (the worker also re-validates the pair server-side).
-  const languageVoices = voicesForLanguage(language);
-  const [voice, setVoice] = useState('aletta');
+  // language changes, and repair a stale draft's legacy pair (unknown language
+  // or an old en-US + South African English voice).
+  const activeLanguage = normalizeLanguageId(language);
+  const languageVoices = voicesForLanguage(activeLanguage);
+  const [voice, setVoice] = useState(() => resolveNarratorSelection(language, 'aletta').voice);
   useEffect(() => {
-    if (!languageVoices.some(v => v.id === voice)) setVoice(languageVoices[0]?.id ?? 'aletta');
+    const next = resolveNarratorSelection(language, voice);
+    if (next.language !== language) onLanguageChange(next.language);
+    if (next.voice !== voice) setVoice(next.voice);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [language]);
+  }, [language, voice]);
+  const changeLanguage = (lang: string) => {
+    const nextLang = normalizeLanguageId(lang);
+    onLanguageChange(nextLang);
+    setVoice(resolveNarratorSelection(nextLang, null).voice);
+  };
   // Short sample of the selected narrator voice, spoken in the selected language
-  const voicePreview = useVoicePreview(`${language}:${voice}`);
+  const voicePreview = useVoicePreview(`${activeLanguage}:${voice}`);
   // Agents can keep the script (AI Write + the avatar tab both need it) but
   // render THIS reel silent — the worker skips synthesis entirely when
   // voiceover_text is empty, so no TTS cost and no freeze-extension. The
@@ -121,11 +196,18 @@ export function VideoTab({ sharedScript, onScriptChange, langCheck, initialImage
   // without the agent retyping them. (The free-text Property Description
   // slot was removed — the Listing details form IS the description source.)
   const [localFields, setLocalFields] = useStudioDraft<Record<string, string>>(studioDraftKey(user?.id, 'video:listing-details'), {
-    address: '', suburb: '', city: '', price: '', propertyType: 'House', province: '', bedrooms: '', bathrooms: '', garages: '', erf: '', floor: '', extraFeatures: '',
+    address: '', suburb: '', city: '', price: '', currency: 'ZAR', propertyType: 'House', province: '', bedrooms: '', bathrooms: '', garages: '', erf: '', floor: '', areaUnit: 'm²', extraFeatures: '',
   });
   const fields = fieldsProp ?? localFields;
   const setFields = setFieldsProp ?? setLocalFields;
   const setField = (k: string) => (e: any) => setFields(f => ({ ...f, [k]: e.target.value }));
+  const areaUnit = normalizeAreaUnit(fields.areaUnit);
+  const listingCurrency = normalizeCurrency(fields.currency);
+  const changeAreaUnit = (next: AreaUnit) => setFields(f => {
+    const from = normalizeAreaUnit(f.areaUnit);
+    if (from === next) return { ...f, areaUnit: next };
+    return { ...f, areaUnit: next, erf: convertArea(f.erf, from, next), floor: convertArea(f.floor, from, next) };
+  });
   const [localSelectedFeatures, setLocalSelectedFeatures] = useStudioDraft<string[]>(studioDraftKey(user?.id, 'video:listing-features'), []);
   const selectedFeatures = selectedFeaturesProp ?? localSelectedFeatures;
   const setSelectedFeatures = setSelectedFeaturesProp ?? setLocalSelectedFeatures;
@@ -152,8 +234,8 @@ export function VideoTab({ sharedScript, onScriptChange, langCheck, initialImage
     currency,
   });
   const [aiTalkingProfile, setAiTalkingProfile] = useState(false);
-  // Step 6 renders no video of its own: the avatar clip is produced inside
-  // Generate Video (Step 8) — FIRST — then burned into the top-left corner
+  // The avatar step renders no video of its own: the clip is produced inside
+  // Review & render (Step 10) — FIRST — then burned into the top-left corner
   // by the worker, whose narration also replaces the reel's voiceover.
   const flashHead = useFlashHead();
   // Finished avatar clip for this wizard session. Reused on retry so the
@@ -161,9 +243,7 @@ export function VideoTab({ sharedScript, onScriptChange, langCheck, initialImage
   // it was rendered from (script / voice / language / photo) changes.
   const [avatarVideoUrl, setAvatarVideoUrl] = useState<string | null>(null);
   const [renderPhase, setRenderPhase] = useState<'avatar' | 'video'>('video');
-  useEffect(() => { setAvatarVideoUrl(null); }, [script, voice, language, profileImage]);
-  // profileImage is Studio-level state so the Talking Head tab inherits it
-  const setProfileImage = onProfileImageChange;
+  useEffect(() => { setAvatarVideoUrl(null); }, [script, voice, activeLanguage, profileImage]);
   const [selectedMusic, setSelectedMusic] = useState<string | null>(null);
   const [musicTracks, setMusicTracks] = useState<Array<{ id: string; name: string; genre: string; url: string }>>([]);
   const [generating, setGenerating] = useState(false);
@@ -295,13 +375,14 @@ export function VideoTab({ sharedScript, onScriptChange, langCheck, initialImage
   const listingSummary = (() => {
     const facts: string[] = [];
     if ((fields.address || '').trim()) facts.push(`Address: ${fields.address.trim()}`);
+    if ((fields.price || '').trim()) facts.push(`Price: ${formatMoneyWithCode(fields.price, listingCurrency)}`);
     if ((fields.propertyType || '').trim()) facts.push(`Property type: ${fields.propertyType}`);
-    if ((fields.province || '').trim()) facts.push(`Province: ${fields.province}`);
+    if ((fields.province || '').trim()) facts.push(`Country: ${fields.province}`);
     if ((fields.bedrooms || '').trim()) facts.push(`Bedrooms: ${fields.bedrooms}`);
     if ((fields.bathrooms || '').trim()) facts.push(`Bathrooms: ${fields.bathrooms}`);
     if ((fields.garages || '').trim()) facts.push(`Garages: ${fields.garages}`);
-    if ((fields.erf || '').trim()) facts.push(`Erf size: ${fields.erf} m²`);
-    if ((fields.floor || '').trim()) facts.push(`Floor size: ${fields.floor} m²`);
+    if ((fields.erf || '').trim()) facts.push(`Erf size: ${formatArea(fields.erf, areaUnit)}`);
+    if ((fields.floor || '').trim()) facts.push(`Floor size: ${formatArea(fields.floor, areaUnit)}`);
     if (selectedFeatures.length) facts.push(`Key features: ${selectedFeatures.join(', ')}`);
     if ((fields.extraFeatures || '').trim()) facts.push(`Extra features: ${fields.extraFeatures.trim()}`);
     return facts.join(' · ');
@@ -356,8 +437,6 @@ export function VideoTab({ sharedScript, onScriptChange, langCheck, initialImage
     }
   };
 
-  const [musicPreviewError, setMusicPreviewError] = useState<string | null>(null);
-  const musicRetryRef = useRef(false);
 
   const loadMusicTracks = async () => {
     try {
@@ -382,22 +461,6 @@ export function VideoTab({ sharedScript, onScriptChange, langCheck, initialImage
     void loadMusicTracks();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-
-  // `step` is declared further down the component, so this effect carries no
-  // dependency array — referencing it there would hit the temporal dead zone.
-  // A ref keeps it to exactly one re-sign per arrival on the music step.
-  const onMusicStepRef = useRef(false);
-  useEffect(() => {
-    if (step !== 6) {
-      onMusicStepRef.current = false;
-      return;
-    }
-    if (onMusicStepRef.current) return;
-    onMusicStepRef.current = true;
-    musicRetryRef.current = false;
-    setMusicPreviewError(null);
-    void loadMusicTracks();
-  });
 
   /** Freshest signature for the selected track, resolved at submit time. */
   const freshMusicUrl = async (): Promise<string | null> => {
@@ -455,8 +518,10 @@ export function VideoTab({ sharedScript, onScriptChange, langCheck, initialImage
         tier,
         duration_seconds: selectedConfig.duration,
         target_words: targetWords,
-        language,
-        language_label: SA_LANGUAGES.find(l => l.id === language)?.label ?? 'English',
+        language: activeLanguage,
+        language_label: SA_LANGUAGES.find(l => l.id === activeLanguage)?.label ?? 'English',
+        currency: currencyPrompt(listingCurrency),
+        currency_code: listingCurrency,
         // Grounding: the Property Description (this tab's slot first, then
         // the Description tab's shared copy) when one exists, plus a
         // photos-are-alongside signal; vision images also ride along so the
@@ -589,7 +654,7 @@ export function VideoTab({ sharedScript, onScriptChange, langCheck, initialImage
         const avatarOpts: Parameters<typeof flashHead.generate>[0] = {
           voiceoverText: script,
           voice,
-          language,
+          language: activeLanguage,
         };
         if (profileImage?.startsWith('data:')) {
           try {
@@ -718,7 +783,7 @@ export function VideoTab({ sharedScript, onScriptChange, langCheck, initialImage
             image_prompts: buildBudgetCameraPayload(uploadedImages, photoMeta),
             voiceover_text: avatarUrl ? '' : (noNarration ? '' : script),
             voice_id: voice,
-            language,
+            language: activeLanguage,
             include_agent_branding: branding,
             audio: false,
             // PER-CLIP REVIEW (Option 2): AI tiers pause at `clips_ready`
@@ -762,7 +827,7 @@ export function VideoTab({ sharedScript, onScriptChange, langCheck, initialImage
         if (outcome.kind === 'cancelled') { wasCancelled = true; throw new Error('Render cancelled'); }
         if (outcome.kind === 'review') {
           // PER-CLIP REVIEW GATE (Option 2): every clip exists, the reel is
-          // NOT assembled. Park the wizard on Step 8 with the review panel —
+          // NOT assembled. Park the wizard on Step 10 with the review panel —
           // the render charge stands (generation really happened), so return
           // BEFORE the catch path: no refund, no FAILED row.
           setClipReview({ recordId: result.record_id, clips: outcome.clips, projectId: projectId ?? undefined });
@@ -1031,31 +1096,17 @@ export function VideoTab({ sharedScript, onScriptChange, langCheck, initialImage
   const narrationAddonCredits = !aiTalkingProfile && !noNarration && script.trim() ? NARRATION_CREDITS : 0;
   const totalCredits = selectedConfig.credits + (avatarAddonCredits ?? 0) + narrationAddonCredits;
 
-  // ── 8-step wizard (same numbered-step UX as New Listing) ─────────────
-  // Steps 1–4 are the core setup; 5–8 are optional add-ons the agent can
-  // skip past. All form state lives in this component, so stepping back and
-  // forth never loses an edit. The voiceover is chosen ONLY on Step 5;
-  // Step 6 picks the AI Avatar picture + toggle; Step 8 renders the avatar
-  // FIRST, then the video with the avatar burned into the top-left corner.
-  const WIZARD_STEPS = [
-    { id: 'description', label: 'Listing details' },
-    { id: 'tier', label: 'Tier & Config' },
-    { id: 'orientation', label: 'Orientation' },
-    { id: 'photos', label: 'Photos' },
-    { id: 'voiceover', label: 'Voiceover' },
-    { id: 'avatar', label: 'AI Avatar' },
-    { id: 'extras', label: 'Music & Branding' },
-    { id: 'text', label: 'Text Overlay' },
-    { id: 'render', label: 'Render' },
-  ];
-  const [step, setStep] = useState(0);
-  const lastOpenTextSignal = useRef(0);
-  useEffect(() => {
-    if (openTextSignal && openTextSignal !== lastOpenTextSignal.current) {
-      lastOpenTextSignal.current = openTextSignal;
-      setStep(7);
-    }
-  }, [openTextSignal]);
+  // Quiet Studio state — its own 10-step flow (see QUIET_STEPS).
+  const [qStep, setQStep] = useState(0);
+  const [qMaxVisited, setQMaxVisited] = useState(0);
+  const [qPreviewOpen, setQPreviewOpen] = useState(false);
+  const [qShowEditor, setQShowEditor] = useState(false);
+  const [qOverlay, setQOverlay] = useState<QuietOverlay>({ template: 'just', showPrice: true, showSpecs: true, showLocation: true, showBrand: true, accent: 'lime' });
+  const [qMusicPlaying, setQMusicPlaying] = useState<string | null>(null);
+  const qMusicAudioRef = useRef<HTMLAudioElement | null>(null);
+  const qAvatarInputRef = useRef<HTMLInputElement>(null);
+  const qOverlayInitRef = useRef(false);
+  const qRailRef = useRef<HTMLElement | null>(null);
   // Per-photo camera metadata (interior/exterior + camera move) — the render
   // picks the exact per-photo prompt from it, and it gates leaving the Photos
   // step. Kept as {photoUrl: {roomType, move, dayToNight}} so a removed photo's entry is
@@ -1087,9 +1138,6 @@ export function VideoTab({ sharedScript, onScriptChange, langCheck, initialImage
   //   the two per-photo controls are hidden and the gate is skipped for it.
   //   The other 3 AI tiers (Social / Cinematic / Premium) keep both.
   const needsPhotoMeta = tier !== 'ESSENTIAL';
-  const photosMissingMeta = step === 3 && needsPhotoMeta
-    ? uploadedImages.filter(u => { const m = photoMeta[u]; return !m || !m.roomType || !m.move; }).length
-    : 0;
   // "Next" stays locked while the script-language verdict is in flight —
   // advancing during "Checking the script language…" could push a mismatch
   // straight past the banner and into a paid render. The one-click
@@ -1107,10 +1155,51 @@ export function VideoTab({ sharedScript, onScriptChange, langCheck, initialImage
   // written, so a mismatched Voiceover Language + Voiceover Script produces
   // mangled narration that destroys the video.
   const langMismatch = langCheck.status === 'mismatch';
-  const photosBlocked = step === 3 && (uploadedImages.length === 0 || photosMissingMeta > 0);
-  const canNext = !langBusy && !langMismatch && !photosBlocked;
-  const nextStep = () => {
-    if (step >= WIZARD_STEPS.length - 1 || langBusy || photosBlocked) return;
+  // Quiet Studio — real-data helpers shared by its 10 screens.
+  const qVoice = languageVoices.find(v => v.id === voice) || languageVoices[0];
+  const qVoiceName = qVoice ? qVoice.label.split('—')[0].trim() : '';
+  const qLangLabel = SA_LANGUAGES.find(l => l.id === activeLanguage)?.label ?? activeLanguage;
+  const qTrack = musicTracks.find(t => t.url === selectedMusic) || null;
+  const qPhotosMissingMeta = needsPhotoMeta
+    ? uploadedImages.filter(u => { const m = photoMeta[u]; return !m || !m.roomType || !m.move; }).length
+    : 0;
+  const qBalance = user?.credits ?? 0;
+  const qAfter = qBalance - totalCredits;
+  const qPriceText = (fields.price || '').trim()
+    ? (textVariables.price || formatMoneyWithCode(fields.price, listingCurrency))
+    : 'Price on request';
+  const qSpecsText = [
+    fields.bedrooms ? `${fields.bedrooms} Bed${Number(fields.bedrooms) === 1 ? '' : 's'}` : '',
+    fields.bathrooms ? `${fields.bathrooms} Bath${Number(fields.bathrooms) === 1 ? '' : 's'}` : '',
+    fields.garages ? `${fields.garages} Garage${Number(fields.garages) === 1 ? '' : 's'}` : '',
+  ].filter(Boolean).join(' · ');
+  const qLocationText = [fields.suburb || textVariables.suburb, fields.city || textVariables.city].filter(Boolean).join(', ') || fields.address || 'Prime location';
+  const qShortAddress = (fields.address || '').split(',')[0].trim() || 'New property';
+  const qBrandAgent = defaultBrandProfile?.fullName || user?.fullName || 'Your name';
+  const qBrandAgency = user?.agencyName || defaultBrandProfile?.profileName || '';
+  const qBrandContact = [defaultBrandProfile?.phone, defaultBrandProfile?.email].filter(Boolean).join(' · ');
+  const qAvatarPhoto = profileImage || defaultBrandProfile?.photoUrl || user?.avatarUrl || null;
+  const qRatio = aspectRatio === '9:16' ? 9 / 16 : aspectRatio === '4:5' ? 4 / 5 : aspectRatio === '1:1' ? 1 : 16 / 9;
+  const qReelStyle = (h: number) => (qRatio < 1
+    ? { height: `${h}px`, aspectRatio: String(qRatio) }
+    : { width: '100%', maxWidth: `${Math.round(h * qRatio)}px`, aspectRatio: String(qRatio) });
+  const qOverlayKicker = qOverlay.template === 'open' ? 'Open house' : qOverlay.template === 'just' ? 'Just listed' : '';
+  const qOverlayLabel = QUIET_OVERLAY_PRESETS[qOverlay.template]?.label || 'Just listed';
+  const qExtrasSummary = [aiTalkingProfile ? 'Avatar' : '', selectedMusic ? 'Music' : '', branding ? 'Branded' : ''].filter(Boolean).join(' · ') || 'Clean';
+
+  const goQ = (n: number) => {
+    const next = Math.max(0, Math.min(QUIET_STEPS.length - 1, n));
+    if (next > qMaxVisited && next > qStep + 1) return;
+    setQStep(next);
+    setQMaxVisited(m => Math.max(m, next));
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+  const nextQ = () => {
+    if (langBusy) return;
+    if (qStep === 3) {
+      if (uploadedImages.length === 0) { toast.error('Add at least one property photo to continue', 'Photos needed'); return; }
+      if (qPhotosMissingMeta > 0) { toast.error(`Tag every photo with a room type and a camera move — ${qPhotosMissingMeta} still untagged`, 'Tag your photos'); return; }
+    }
     if (langMismatch) {
       void confirm(
         `Your Voiceover Language (${langCheck.languageLabel}) and your voiceover script (${langCheck.detectedLabel ?? 'another language'}) don\u2019t match, so you can\u2019t move on to the next step yet.\n\n` +
@@ -1118,865 +1207,973 @@ export function VideoTab({ sharedScript, onScriptChange, langCheck, initialImage
         `Choose "Translate to ${langCheck.languageLabel}" to rewrite the script, or "Keep as is" to accept the risk.`,
         { title: 'Voiceover Language does not match the script', confirmLabel: `Translate to ${langCheck.languageLabel} (${langCheck.translateCostLabel})`, cancelLabel: 'Keep as is' }
       ).then((choice) => {
-        // Explicit choice only: the buttons resolve the gate directly —
-        // Escape/backdrop closes without choosing (undefined) and leaves
-        // the gate shut.
         if (choice === true) void langCheck.translate();
         else if (choice === false) langCheck.dismiss();
       });
       return;
     }
-    setStep(step + 1);
+    if (qStep >= QUIET_STEPS.length - 1) { requestGenerate(); return; }
+    goQ(qStep + 1);
   };
-  const prevStep = () => setStep(s => Math.max(0, s - 1));
-  // Listing details → Voiceover Script: arriving at the Voiceover step
-  // pre-fills it from the Step-1 Listing details (listingSummary), so the
-  // agent starts from the real facts (then edits or AI-Writes over it)
-  // instead of a blank textarea. Fires on ARRIVAL only — a script the agent
-  // clears while staying on the step is never resurrected.
-  // 2026-10-29: also REFRESHES a box that still holds the previous
-  // auto-prefill byte-for-byte (the agent went back and edited Step 1 — the
-  // old details used to sit there unchanged, so the new ones never appeared).
-  // Text the agent actually wrote (typed, AI-Written, or seeded by the
-  // Create Reel hand-off) is never overwritten — only an untouched prefill is.
-  const lastWizardStepRef = useRef(step);
-  const prefilledScriptRef = useRef<string | null>(null);
+  const requestGenerate = () => {
+    if (generating) return;
+    const withAvatar = !!(aiTalkingProfile && avatarAddonCredits != null);
+    confirm(
+      `${tierConfig.label} · ${selectedConfig.duration}s${withAvatar ? ' with AI Avatar' : ''} costs ${creditText(totalCredits)}${withAvatar ? ` (tier ${creditText(selectedConfig.credits)} + avatar ${creditText(avatarAddonCredits)})` : narrationAddonCredits ? ` (tier ${creditText(selectedConfig.credits)} + narration ${creditText(narrationAddonCredits)})` : ''}.\n\nYou have ${creditText(qBalance)}. A failed render is refunded automatically.\n\nGenerate now?`,
+      { title: 'Generate video?', confirmLabel: 'Generate' },
+    ).then((ok) => {
+      if (ok) void guardAIRender(generateReel);
+    });
+  };
+  const applyQuietOverlay = (patch: Partial<QuietOverlay>) => {
+    const next = { ...qOverlay, ...patch };
+    setQOverlay(next);
+    setTextLayers(buildQuietOverlayLayers(next, aspectRatio));
+  };
+  const stopQuietMusic = () => {
+    if (qMusicAudioRef.current) { qMusicAudioRef.current.pause(); qMusicAudioRef.current = null; }
+    setQMusicPlaying(null);
+  };
+  const playQuietSample = (url: string) => {
+    if (qMusicPlaying === url) { stopQuietMusic(); return; }
+    stopQuietMusic();
+    const a = new Audio(url);
+    qMusicAudioRef.current = a;
+    setQMusicPlaying(url);
+    a.onended = () => setQMusicPlaying(null);
+    a.onerror = () => { setQMusicPlaying(null); toast.error('This track could not be played. Try again in a moment.'); };
+    void a.play().catch(() => setQMusicPlaying(null));
+  };
+  const onQuietAvatarFile = (file: File | null) => {
+    if (!file) return;
+    if (!file.type.startsWith('image/')) { toast.error('Pick an image file for the avatar'); return; }
+    const reader = new FileReader();
+    reader.onload = () => { onProfileImageChange(reader.result as string); toast.success('Avatar photo updated'); };
+    reader.onerror = () => toast.error('Could not read that photo');
+    reader.readAsDataURL(file);
+  };
+  // Quiet Studio starts with the "Just listed" overlay applied (matches the
+  // live preview). Existing drafts with their own text layers are kept.
   useEffect(() => {
-    if (step === 4 && lastWizardStepRef.current !== 4 && listingSummary) {
-      const untouchedPrefill = prefilledScriptRef.current !== null && script === prefilledScriptRef.current;
-      if (!script.trim() || untouchedPrefill) {
-        setScript(listingSummary);
-        prefilledScriptRef.current = listingSummary;
-      }
+    if (qOverlayInitRef.current) return;
+    qOverlayInitRef.current = true;
+    if (textLayers.length === 0) {
+      const layers = buildQuietOverlayLayers(qOverlay, aspectRatio);
+      if (layers.length) setTextLayers(layers);
     }
-    lastWizardStepRef.current = step;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [step]);
-  // Step 3 now latches as "Photos chosen at orientation time" — see the
-  // ORIENTATION_PHOTO_TIP render in the orientation block for why.
+  }, []);
+  useEffect(() => {
+    if (qStep === 6) void loadMusicTracks();
+    else stopQuietMusic();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [qStep]);
+  useEffect(() => () => stopQuietMusic(), []);
+  // Narrow screens turn the step rail into a horizontal strip — keep the
+  // active step in view as the user moves through the studio.
+  useEffect(() => {
+    const el = qRailRef.current;
+    if (!el || el.scrollWidth <= el.clientWidth) return;
+    const active = el.querySelector<HTMLElement>('[aria-current="step"]');
+    if (!active) return;
+    const r = el.getBoundingClientRect();
+    const a = active.getBoundingClientRect();
+    const left = el.scrollLeft + (a.left - r.left) - (r.width - a.width) / 2;
+    el.scrollTo({ left: Math.max(0, left), behavior: 'smooth' });
+  }, [qStep]);
 
-  return (
-    <div className="space-y-6">
-      <h2 className="text-lg font-bold text-white flex items-center gap-2"><Video className="w-5 h-5 text-purple-400" /> AI Video Generator</h2>
+  const shareSheet = shareOpen && lastRenderUrl ? (
+    <ShareSheet
+      videoUrl={lastRenderUrl}
+      caption={script.slice(0, 120)}
+      hashtags={['PropertyForSale', 'SouthAfrica', 'RealEstate']}
+      onClose={() => setShareOpen(false)}
+    />
+  ) : null;
 
-      {/* Wizard steps — same numbered layout as the New Listing flow */}
-      <div className="flex items-center">
-        {WIZARD_STEPS.map((s, i) => (
-          <div key={s.id} className={`flex items-center ${i > 0 ? 'flex-1' : ''}`}>
-            {i > 0 && <div className={`h-0.5 flex-1 mx-1 sm:mx-2 ${i <= step ? 'bg-purple-600' : 'bg-white/10'}`} />}
-            <div className="flex flex-col items-center gap-1" aria-current={i === step ? 'step' : undefined}>
-              <span className={`w-6 h-6 sm:w-8 sm:h-8 rounded-full flex items-center justify-center text-xs sm:text-sm font-bold ${
-                i < step ? 'bg-purple-700 text-white' : i === step ? 'bg-purple-700/30 border border-purple-500 text-white' : 'bg-white/10 text-ink-400'
-              }`}>
-                {i < step ? <Check className="w-4 h-4" /> : i + 1}
-              </span>
-              <span className={`text-[11px] hidden sm:block ${i === step ? 'text-white' : 'text-ink-500'}`}>{s.label}</span>
+  // Quiet Studio — full-page warm light workspace modelled on
+  // designs/quiet-studio-flow.html: own 10-step rail, live preview side panel
+  // and a bottom dock. Forward moves go through Next and its gates.
+  const qReel = (h: number) => (
+      <div className="qs-reel" style={qReelStyle(h)}>
+        {uploadedImages[0]
+          ? <img src={userFacingPhoto(uploadedImages[0])} alt="" className="qs-reel-art" />
+          : <div className="qs-reel-art qs-reel-placeholder" />}
+        <div className={`qs-reel-overlay accent-${qOverlay.accent}`}>
+          <div className="qs-ov-top">
+            <div className="qs-ov-badges">
+              {qOverlayKicker && <span className="qs-ov-kicker">{qOverlayKicker}</span>}
+              {selectedMusic && <span className="qs-ov-music" title="Music on">♫</span>}
             </div>
+            {aiTalkingProfile && qAvatarPhoto && <img className="qs-ov-avatar" src={qAvatarPhoto} alt="" />}
           </div>
-        ))}
-      </div>
-
-      {/* Step 1 — Listing details (auto-added to AI Write) */}
-      {step === 0 && (
-      <div>
-        {/* Structured listing facts — auto-folded into the AI Write
-            grounding (generateScript appends listingSummary), so the
-            voiceover speaks the real price/beds/features. Same field set
-            as the Property Description page. */}
-        <div className="space-y-4">
-          <div className="flex items-center justify-between gap-3">
-            <p className="text-xs text-purple-300">Listing details — auto-added to AI Write in the Voiceover Script step</p>
-            <button
-              type="button"
-              onClick={() => {
-                setFields({ address: '', suburb: '', city: '', price: '', propertyType: 'House', province: '', bedrooms: '', bathrooms: '', garages: '', erf: '', floor: '', extraFeatures: '' });
-                setSelectedFeatures([]);
-                toast.info('Listing details cleared', 'Step 1');
-              }}
-              className="text-xs text-ink-400 hover:text-red-400 shrink-0"
-            >
-              Clear
-            </button>
-          </div>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div className="md:col-span-2"><label className="label">Address</label><input className="input" value={fields.address} onChange={setField('address')} placeholder="Street, suburb, city" aria-label="Address" /></div>
-            <div>
-              <label className="label">Suburb (optional)</label>
-              <input className="input" value={fields.suburb || ''} onChange={setField('suburb')} placeholder="Sandton" aria-label="Suburb" />
-            </div>
-            <div>
-              <label className="label">City (optional)</label>
-              <input className="input" value={fields.city || ''} onChange={setField('city')} placeholder="Johannesburg" aria-label="City" />
-            </div>
-            <div>
-              <label className="label">Price (R)</label>
-              <input className="input" inputMode="decimal" value={fields.price || ''} onChange={setField('price')} placeholder="2450000" aria-label="Price" />
-            </div>
-            <div>
-              <label className="label">Property Type</label>
-              <select className="input" value={fields.propertyType} onChange={setField('propertyType')} aria-label="Property Type">
-                {PROPERTY_TYPES.map(t => <option key={t} value={t}>{t}</option>)}
-              </select>
-            </div>
-            <div>
-              <label className="label">Province</label>
-              <select className="input" value={fields.province} onChange={setField('province')} aria-label="Province">
-                <option value="">Select province…</option>
-                {PROVINCES.map(p => <option key={p} value={p}>{p}</option>)}
-              </select>
-            </div>
-            <div><label className="label">Bedrooms</label><input className="input" type="number" value={fields.bedrooms} onChange={setField('bedrooms')} placeholder="5" /></div>
-            <div><label className="label">Bathrooms</label><input className="input" type="number" value={fields.bathrooms} onChange={setField('bathrooms')} placeholder="4" /></div>
-            <div><label className="label">Garages</label><input className="input" type="number" value={fields.garages} onChange={setField('garages')} placeholder="3" /></div>
-            <div><label className="label">Erf Size (m²)</label><input className="input" type="number" value={fields.erf} onChange={setField('erf')} placeholder="600" /></div>
-            <div><label className="label">Floor Size (m²)</label><input className="input" type="number" value={fields.floor} onChange={setField('floor')} placeholder="280" /></div>
-          </div>
-          <div>
-            <div className="flex items-center justify-between mb-2">
-              <label className="label mb-0">Key Features <span className="text-ink-500 font-normal">({selectedFeatures.length} selected)</span></label>
-              {selectedFeatures.length > 0 && (
-                <button onClick={() => setSelectedFeatures([])} className="text-xs text-ink-400 hover:text-red-400">Clear</button>
-              )}
-            </div>
-            <FeatureChips selected={selectedFeatures} onToggle={toggleFeature} />
-          </div>
-          <div>
-            <label className="label">Extra features (optional)</label>
-            <input className="input" value={fields.extraFeatures} onChange={setField('extraFeatures')} placeholder="gas stove, walk-in pantry, skyline views" />
+          <div className="qs-ov-bottom">
+            {qOverlay.showPrice && <div className="qs-ov-price">{qPriceText}</div>}
+            {qOverlay.showSpecs && qSpecsText && <div className="qs-ov-specs">{qSpecsText}</div>}
+            {qOverlay.showLocation && <div className="qs-ov-location">{qLocationText}</div>}
+            {branding && (
+              <div className="qs-ov-brand">
+                <span className="qs-ov-brand-mark">{(qBrandAgent || 'A')[0].toUpperCase()}</span>
+                <span className="qs-ov-brand-copy"><b>{qBrandAgent}</b><span>{qBrandAgency || qBrandContact || 'Agent branding'}</span></span>
+              </div>
+            )}
           </div>
         </div>
       </div>
-      )}
+    );
 
-      {/* Step 2 — Video Tier / Configuration */}
-      {step === 1 && (<>
-      <div>
-        <div className="flex items-center justify-between">
-          <label className="label">Video Tier</label>
-          <button
-            type="button"
-            onClick={() => {
-              tierTouchedRef.current = false;
-              const social30 = VIDEO_TIERS.find(t => t.id === 'SOCIAL')?.configurations[0]?.credits ?? 34;
-              setTier((user?.credits ?? 0) < social30 ? 'ESSENTIAL' : 'SOCIAL');
-              setConfigIndex(0);
-              toast.info('Tier reset', 'Step 2');
-            }}
-            className="text-xs text-ink-400 hover:text-red-400"
-          >
-            Reset
-          </button>
-        </div>
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-          {/* BUDGET renders from its own studio tab (gentle Hailuo-02 motion,
-              no voiceover/avatar wizard) — it is priced from the same
-              lib/videoTiers table like every tier, but does not belong in
-              this picker. */}
-          {TIERS.filter(t => t.id !== 'BUDGET').map(t => {
-            const minCredits = Math.min(...t.configurations.map(c => c.credits));
-            const maxCredits = Math.max(...t.configurations.map(c => c.credits));
-            const creditRange = minCredits === maxCredits ? `${minCredits}` : `${minCredits}-${maxCredits}`;
-            return (
-              <button key={t.id} onClick={() => { tierTouchedRef.current = true; setTier(t.id); }} className={`p-4 rounded-xl text-left transition ${tier === t.id ? 'bg-purple-700/20 border border-purple-500/30' : 'bg-white/5 hover:bg-white/10'}`}>
-                <p className={`font-bold ${tier === t.id ? 'text-purple-300' : 'text-white'}`}>{t.label}</p>
-                <p className="text-xs text-ink-400 mt-1">{t.description}</p>
-                <p className="text-xs text-ink-500 mt-1">
-                  {t.resolution} • {t.configurations.length} options
+    const qAspectShort = QUIET_ASPECT_COPY[aspectRatio].title.split(' · ')[1];
+    const qDescriptor = uploadedImages[0] ? 'your photo' : 'your first photo';
+
+    return (
+      <div className="quiet-studio">
+        <div className="qs-layout">
+          {/* Step rail */}
+          <aside className="qs-rail" aria-label="Studio steps" ref={qRailRef}>
+            <Link to="/dashboard" className="qs-rail-home" title="Back to dashboard">
+              <span className="qs-rail-home-arrow" aria-hidden="true">←</span>
+              <span>Dashboard</span>
+            </Link>
+            <div className="qs-rail-title">Build your reel</div>
+            <ol className="qs-rail-list">
+              {QUIET_STEPS.map((s, i) => {
+                const active = i === qStep;
+                const done = i < qMaxVisited && !active;
+                return (
+                  <li key={s.id}>
+                    <button
+                      type="button"
+                      onClick={() => goQ(i)}
+                      disabled={i > qMaxVisited}
+                      aria-current={active ? 'step' : undefined}
+                      className={`qs-rail-item${active ? ' is-active' : ''}${done ? ' is-done' : ''}`}
+                    >
+                      <span className="qs-rail-num">{String(i + 1).padStart(2, '0')}</span>
+                      <span className="qs-rail-label">{s.label}</span>
+                      <span className="qs-rail-mark" aria-hidden="true">{active ? '●' : done ? '✓' : ''}</span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ol>
+            <div className="qs-rail-note">
+              <b>Draft saved automatically</b>
+              Your work stays here when you leave. Pick up from any step.
+            </div>
+          </aside>
+
+          {/* Stage */}
+          <main className="qs-stage">
+            <section className="qs-pane" key={qStep}>
+              <div className="qs-eyebrow">
+                <span className="qs-dot" /> Step {String(qStep + 1).padStart(2, '0')} of {QUIET_STEPS.length} · {QUIET_STEPS[qStep].label}
+              </div>
+
+              {/* 01 — Listing details */}
+              {qStep === 0 && (<>
+                <h1 className="qs-h1">Start with the<br />property story.</h1>
+                <p className="qs-lede">Give the AI the real facts. These details feed your script, captions, text overlays and final reel — so you only type them once.</p>
+                <div className="qs-field-row">
+                  <div className="qs-field full">
+                    <label className="qs-label" htmlFor="qs-address">Address</label>
+                    <input id="qs-address" className="input" value={fields.address} onChange={setField('address')} placeholder="Street, suburb, city" />
+                  </div>
+                  <div className="qs-field">
+                    <label className="qs-label" htmlFor="qs-suburb">Suburb (optional)</label>
+                    <input id="qs-suburb" className="input" value={fields.suburb || ''} onChange={setField('suburb')} placeholder="Sandton" />
+                  </div>
+                  <div className="qs-field">
+                    <label className="qs-label" htmlFor="qs-city">City (optional)</label>
+                    <input id="qs-city" className="input" value={fields.city || ''} onChange={setField('city')} placeholder="Johannesburg" />
+                  </div>
+                  <div className="qs-field full">
+                    <label className="qs-label" htmlFor="qs-price">Price &amp; currency</label>
+                    <div className="qs-price-wrap">
+                      <input id="qs-price" className="input" inputMode="decimal" value={fields.price || ''} onChange={setField('price')} placeholder="2450000" />
+                      <CurrencySelect
+                        id="qs-currency"
+                        light
+                        value={listingCurrency}
+                        onChange={code => setFields(f => ({ ...f, currency: code }))}
+                        ariaLabel="Currency"
+                      />
+                    </div>
+                  </div>
+                  <div className="qs-field">
+                    <label className="qs-label" htmlFor="qs-type">Property type</label>
+                    <select id="qs-type" className="select" value={fields.propertyType} onChange={setField('propertyType')}>
+                      {PROPERTY_TYPES.map(t => <option key={t} value={t}>{t}</option>)}
+                    </select>
+                  </div>
+                  <div className="qs-field">
+                    <label className="qs-label" htmlFor="qs-country">Country</label>
+                    <SearchableCountrySelect
+                      id="qs-country"
+                      value={fields.province || ''}
+                      onChange={v => setFields(f => ({ ...f, province: v }))}
+                      placeholder="Select country…"
+                      ariaLabel="Country"
+                      light
+                    />
+                  </div>
+                </div>
+                <div className="qs-field-row three">
+                  <div className="qs-field">
+                    <label className="qs-label" htmlFor="qs-beds">Bedrooms</label>
+                    <input id="qs-beds" className="input" type="number" min="0" value={fields.bedrooms} onChange={setField('bedrooms')} placeholder="5" />
+                  </div>
+                  <div className="qs-field">
+                    <label className="qs-label" htmlFor="qs-baths">Bathrooms</label>
+                    <input id="qs-baths" className="input" type="number" min="0" value={fields.bathrooms} onChange={setField('bathrooms')} placeholder="4" />
+                  </div>
+                  <div className="qs-field">
+                    <label className="qs-label" htmlFor="qs-garages">Garages</label>
+                    <input id="qs-garages" className="input" type="number" min="0" value={fields.garages} onChange={setField('garages')} placeholder="3" />
+                  </div>
+                  <div className="qs-size-row">
+                    <AreaUnitToggle value={areaUnit} onChange={changeAreaUnit} light />
+                  </div>
+                  <div className="qs-field">
+                    <label className="qs-label" htmlFor="qs-erf">Erf size ({areaUnit})</label>
+                    <input id="qs-erf" className="input" type="number" value={fields.erf} onChange={setField('erf')} placeholder={areaUnit === 'm²' ? '600' : '6,458'} />
+                  </div>
+                  <div className="qs-field">
+                    <label className="qs-label" htmlFor="qs-floor">Floor size ({areaUnit})</label>
+                    <input id="qs-floor" className="input" type="number" value={fields.floor} onChange={setField('floor')} placeholder={areaUnit === 'm²' ? '280' : '3,014'} />
+                  </div>
+                </div>
+                <div className="qs-section-head">
+                  <span className="h">Key features</span>
+                  <span className="muted">
+                    {selectedFeatures.length} selected
+                    {selectedFeatures.length > 0 && (
+                      <> · <button type="button" className="qs-tiny-link" onClick={() => setSelectedFeatures([])}>clear</button></>
+                    )}
+                  </span>
+                </div>
+                <FeatureChips selected={selectedFeatures} onToggle={toggleFeature} light />
+                <div className="qs-section-head"><span className="h">Extra features</span><span className="muted">Optional</span></div>
+                <input className="input" value={fields.extraFeatures} onChange={setField('extraFeatures')} placeholder="Walk-in pantry, skyline views, borehole" aria-label="Extra features" />
+                <div className="qs-callout"><b>One set of facts, used everywhere.</b> Your script, captions, overlays and exports all read from these details.</div>
+              </>)}
+
+              {/* 02 — Tier & length */}
+              {qStep === 1 && (<>
+                <h1 className="qs-h1">Pick the finish.<br />We handle the rest.</h1>
+                <p className="qs-lede">Choose how the camera moves and how long the reel runs. You can change this until you generate.</p>
+                <div className="qs-section-head"><span className="h">Video tier</span><span className="muted">Price shown in credits</span></div>
+                <div className="qs-tier-grid">
+                  {TIERS.filter(t => t.id !== 'BUDGET').map(t => {
+                    const minCredits = Math.min(...t.configurations.map(c => c.credits));
+                    return (
+                      <button
+                        key={t.id}
+                        type="button"
+                        onClick={() => { tierTouchedRef.current = true; setTier(t.id); }}
+                        className={`qs-tier-card${tier === t.id ? ' on' : ''}`}
+                      >
+                        {t.id === 'SOCIAL' && <span className="qs-tier-tag">Recommended</span>}
+                        <span className="qs-tier-name">{t.label}</span>
+                        <span className="qs-tier-desc">{t.description}</span>
+                        <span className="qs-tier-meta">{t.resolution} · {t.configurations.length} lengths</span>
+                        <span className="qs-tier-credits">from {minCredits} ⚡</span>
+                      </button>
+                    );
+                  })}
+                </div>
+                <div className="qs-section-head"><span className="h">Length &amp; photo count</span><span className="muted">{tierConfig.label} · choose a length</span></div>
+                <div className="qs-config-list">
+                  {tierConfig.configurations.map((config, idx) => (
+                    <button
+                      key={idx}
+                      type="button"
+                      onClick={() => setConfigIndex(idx)}
+                      className={`qs-config-card${activeConfigIndex === idx ? ' on' : ''}`}
+                    >
+                      <span className="c-title">{config.duration}s Video</span>
+                      <span className="c-sub">{config.images} photos</span>
+                      <span className="c-cost">{config.credits} ⚡ · ≈ {creditListZar(config.credits)}</span>
+                    </button>
+                  ))}
+                </div>
+                <p className="qs-hint" style={{ marginTop: 12 }}>
+                  Watching the budget? <Link to="/budget-video" className="qs-tiny-link accent">Budget AI Video</Link> renders a calm 30-second reel from 6 photos — no voiceover, no avatar, fewer credits.
                 </p>
-                <p className="text-sm font-semibold text-purple-400 mt-2"><CreditAmount credits={creditRange} /></p>
-              </button>
-            );
-          })}
-        </div>
-        {/* Cross-link to the sibling studio (audit §2/§6): two video tools,
-            one job — say plainly which to pick and link both ways. */}
-        <p className="text-xs text-ink-400 mt-3">
-          Watching the budget? <Link to="/dashboard/budget-video" className="text-purple-300 underline hover:text-purple-200">Budget AI Video</Link> renders a calm 30-second reel from 6 photos at 512p/768p — no voiceover, no avatar, fewer credits.
-        </p>
-      </div>
+                <div className="qs-callout"><b>How it works:</b> each photo becomes a short moving scene. Longer reels use more photos and more credits. Narration and music are included in the Social tier and above.</div>
+              </>)}
 
-      <div>
-        <label className="label">Configuration</label>
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-          {tierConfig.configurations.map((config, idx) => (
-            <button 
-              key={idx} 
-              onClick={() => setConfigIndex(idx)} 
-              className={`p-4 rounded-xl text-left transition ${configIndex === idx ? 'bg-purple-700/20 border border-purple-500/30' : 'bg-white/5 hover:bg-white/10'}`}
-            >
-              <p className={`font-bold ${configIndex === idx ? 'text-purple-300' : 'text-white'}`}>
-                {config.duration}s Video
-              </p>
-              <p className="text-xs text-ink-400 mt-1">{config.images} images</p>                  <p className="text-sm font-semibold text-purple-400 mt-2"><CreditAmount credits={config.credits} /> ≈ {creditListZar(config.credits)}</p>
-            </button>
-          ))}
-        </div>
-      </div>
+              {/* 03 — Orientation */}
+              {qStep === 2 && (<>
+                <h1 className="qs-h1">Frame it for<br />where it will live.</h1>
+                <p className="qs-lede">Pick the canvas first. The photo tips and the live preview adapt to your choice.</p>
+                <div className="qs-aspect-grid">
+                  {ASPECT_RATIO_IDS.map(a => {
+                    const d = ASPECT_RATIOS[a];
+                    const copy = QUIET_ASPECT_COPY[a];
+                    const shape = a === '9:16' ? 's916' : a === '4:5' ? 's45' : a === '1:1' ? 's11' : 's169';
+                    return (
+                      <button key={a} type="button" onClick={() => chooseAspect(a)} className={`qs-aspect-card${aspectRatio === a ? ' on' : ''}`}>
+                        <span className={`qs-aspect-shape ${shape}`} />
+                        <span className="a-title">{copy.title}</span>
+                        <span className="a-desc">{copy.desc}</span>
+                        <span className="a-px">{d.width} × {d.height}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+                {ORIENTATION_PHOTO_TIP[orientation] && (
+                  <div className="qs-callout"><b>Photo tip:</b> {ORIENTATION_PHOTO_TIP[orientation].replace(/^Best photos:\s*/i, '')}</div>
+                )}
+                <p className="qs-hint" style={{ marginTop: 12 }}>Text layers move proportionally if you change the aspect ratio later.</p>
+              </>)}
 
-      </>)}
-
-      {/* Step 4 — Property Photos (after Orientation — see Step 3 note) */}
-      {step === 3 && (
-      <div>
-        <div className="flex items-center justify-between">
-          <label className="label">Property Photos ({uploadedImages.length} / {selectedConfig.images})</label>
-          {uploadedImages.length > 0 && (
-            <button onClick={() => { setUploadedImages([]); setPhotoMeta({}); }} className="text-xs text-ink-400 hover:text-red-400">Clear all</button>
-          )}
-        </div>
-        <input
-          ref={photosInputRef}
-          type="file"
-          accept="image/*"
-          multiple
-          className="sr-only"
-          onChange={e => handlePhotos(e.target.files)}
-        />
-        <div
-          className={`border-2 border-dashed rounded-xl p-6 text-center transition cursor-pointer ${photoDrag ? 'border-purple-500 bg-purple-500/10' : 'border-white/10 hover:border-purple-500/30'}`}
-          onClick={() => photosInputRef.current?.click()}
-          onDragOver={e => { e.preventDefault(); e.stopPropagation(); setPhotoDrag(true); }}
-          onDragLeave={() => setPhotoDrag(false)}
-          onDrop={e => { e.preventDefault(); e.stopPropagation(); setPhotoDrag(false); handlePhotos(e.dataTransfer.files); }}
-          role="button"
-          tabIndex={0}
-          onKeyDown={e => (e.key === 'Enter' || e.key === ' ') && photosInputRef.current?.click()}
-          aria-label="Upload property photos"
-        >
-          <Image className="w-8 h-8 text-ink-400 mx-auto mb-2" />
-          <p className="text-ink-400 text-sm">
-            {uploadingPhotos || uploadQueue.pending > 0 ? uploadStatusText(uploadQueue, uploadWait) : uploadedImages.length ? 'Add more photos' : 'Drop photos here or click to upload'}
-          </p>
-          <p className="text-ink-500 text-xs mt-1">Up to {selectedConfig.images} images for {selectedConfig.duration}s video — JPEG/PNG/WEBP up to 25MB</p>
-        </div>
-        {/* 2026-10-15: bigger thumbnails (2-col mobile / 3-col desktop,
-            4:3 instead of square) — agents couldn't see what was in each
-            photo at the old 5-up grid when picking the reel order */}
-        {uploadedImages.length > 0 && (
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 mt-3">
-            {uploadedImages.map((src, i) => (
-              <div key={src} className={videoOrder.dragClass(i, 'relative group')} {...videoOrder.dragProps(i)}>
-                <img src={userFacingPhoto(src)} alt={`Photo ${i + 1}`} className="w-full aspect-[4/3] object-cover rounded-lg border border-white/10 pointer-events-none" draggable={false} />
-                <span className="absolute top-1 left-1 bg-black/70 text-white text-[10px] px-1.5 py-0.5 rounded">{i + 1}</span>
-                <button
-                  onClick={e => { e.stopPropagation(); setUploadedImages(prev => prev.filter((_, idx) => idx !== i)); }}
-                  className="absolute top-1 right-1 w-6 h-6 rounded-full bg-black/70 text-white flex items-center justify-center opacity-0 group-hover:opacity-100 hover:bg-red-600 transition"
-                  aria-label={`Remove photo ${i + 1}`}
-                >
-                  <X className="w-3 h-3" />
-                </button>
-                {/* Per-photo camera metadata — required before leaving this
-                    step for the 3 AI tiers. Hidden on ESSENTIAL (local Ken
-                    Burns render ignores it), where leaving the step needs no
-                    tags at all. Room type drives the move list: EXTERIOR also
-                    gets the pull-back (Zoom out); INTERIOR never does, because
-                    retreating out of a room exits it. */}
-                {needsPhotoMeta && (
-                <div className="mt-2 space-y-2 rounded-lg bg-black/40 p-2">
-                  <div>
-                    <span className="text-[10px] uppercase tracking-wide text-ink-500">Photo is from a</span>
-                    <div className="flex gap-1 mt-1">
-                      {(['interior', 'exterior'] as const).map(rt => (
-                        <button
-                          key={rt}
-                          type="button"
-                          onClick={e => { e.stopPropagation(); setPhotoMetaFor(src, { roomType: rt, move: 'in' }); }}
-                          className={`flex-1 rounded px-2 py-1 text-[11px] font-medium transition ${photoMeta[src]?.roomType === rt ? 'bg-purple-600 text-white' : 'bg-white/5 text-ink-300 hover:bg-white/10'}`}
-                        >
-                          {ROOM_TYPE_LABEL[rt]}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                  <div>
-                    <span className="text-[10px] uppercase tracking-wide text-ink-500">Camera move</span>
-                    <div className="grid grid-cols-2 gap-1 mt-1">
-                      {movesForRoomType(photoMeta[src]?.roomType ?? 'interior').map(mv => (
-                        <button
-                          key={mv}
-                          type="button"
-                          onClick={e => { e.stopPropagation(); setPhotoMetaFor(src, { move: mv }); }}
-                          className={`rounded px-2 py-1 text-[11px] font-medium transition ${photoMeta[src]?.move === mv ? 'bg-purple-600 text-white' : 'bg-white/5 text-ink-300 hover:bg-white/10'}`}
-                        >
-                          {CAMERA_MOVE_LABEL[mv]}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                  {/* 2026-10-29 DAY→NIGHT: third tag per photo — does this
-                      clip's light drift from day into night? ON keeps the
-                      deck's golden-hour / dusk drift (the historic
-                      behaviour); OFF selects BUDGET_CAMERA_PROMPTS_STEADY,
-                      the same prompt rewritten to hold steady daylight.
-                      Rendered under the same needsPhotoMeta gate as the
-                      two rows above, so ESSENTIAL never sees it. */}
-                  <div>
-                    <span className="text-[10px] uppercase tracking-wide text-ink-500">Day to Twilight</span>
-                    <div className="grid grid-cols-2 gap-1 mt-1">
-                      {([
-                        { on: true, label: 'Day → Night' },
-                        { on: false, label: 'Daylight only' },
-                      ] as const).map(opt => {
-                        const selected = (photoMeta[src]?.dayToNight ?? true) === opt.on;
-                        return (
+              {/* 04 — Photos */}
+              {qStep === 3 && (<>
+                <h1 className="qs-h1">Choose the<br />frames that sell.</h1>
+                <p className="qs-lede">Upload the property photos, then tag each one so the AI knows what room it is and how the camera should move.</p>
+                <input ref={photosInputRef} type="file" accept="image/*" multiple className="sr-only" onChange={e => handlePhotos(e.target.files)} />
+                <div className="qs-section-head">
+                  <span className="h">Property photos ({uploadedImages.length} / {selectedConfig.images})</span>
+                  <span className="muted">
+                    Up to {selectedConfig.images} photos for {selectedConfig.duration}s
+                    {uploadedImages.length > 0 && (
+                      <> · <button type="button" className="qs-tiny-link" onClick={() => { setUploadedImages([]); setPhotoMeta({}); }}>Clear all</button></>
+                    )}
+                  </span>
+                </div>
+                <div className="qs-photo-grid">
+                  {uploadedImages.map((src, i) => {
+                    const meta = photoMeta[src];
+                    return (
+                      <div key={src} className={videoOrder.dragClass(i, 'qs-photo-card')} {...videoOrder.dragProps(i)}>
+                        <div className="qs-photo-thumb">
+                          <img src={userFacingPhoto(src)} alt={`Photo ${i + 1}`} draggable={false} />
+                          <span className="qs-photo-num">{i + 1}</span>
                           <button
-                            key={String(opt.on)}
                             type="button"
-                            onClick={e => { e.stopPropagation(); setPhotoMetaFor(src, { dayToNight: opt.on }); }}
-                            aria-pressed={selected}
-                            className={`rounded px-2 py-1 text-[11px] font-medium transition ${selected ? 'bg-purple-600 text-white' : 'bg-white/5 text-ink-300 hover:bg-white/10'}`}
-                            title={opt.on
-                              ? "This clip's light drifts from day into night — golden hour, then dusk lights in the windows"
-                              : "Hold steady daylight for the whole clip — no golden hour, no dusk"}
+                            className="qs-photo-remove"
+                            onClick={e => { e.stopPropagation(); setUploadedImages(prev => prev.filter((_, idx) => idx !== i)); }}
+                            aria-label={`Remove photo ${i + 1}`}
                           >
-                            {opt.label}
+                            <X className="w-3 h-3" />
                           </button>
+                        </div>
+                        {needsPhotoMeta && (
+                          <div className="qs-photo-tags">
+                            <div>
+                              <span className="qs-tag-label">Photo is from a</span>
+                              <div className="qs-tag-row">
+                                {(['interior', 'exterior'] as const).map(rt => (
+                                  <button
+                                    key={rt}
+                                    type="button"
+                                    aria-pressed={meta?.roomType === rt}
+                                    aria-label={`${ROOM_TYPE_LABEL[rt]} for photo ${i + 1}`}
+                                    onClick={e => { e.stopPropagation(); setPhotoMetaFor(src, { roomType: rt, move: 'in' }); }}
+                                    className={`qs-tag-btn${meta?.roomType === rt ? ' on' : ''}`}
+                                  >
+                                    {ROOM_TYPE_LABEL[rt]}
+                                  </button>
+                                ))}
+                              </div>
+                            </div>
+                            <div>
+                              <span className="qs-tag-label">Camera move</span>
+                              <div className="qs-tag-row">
+                                {movesForRoomType(meta?.roomType ?? 'interior').map(mv => (
+                                  <button
+                                    key={mv}
+                                    type="button"
+                                    aria-pressed={meta?.move === mv}
+                                    aria-label={`${CAMERA_MOVE_LABEL[mv]} for photo ${i + 1}`}
+                                    onClick={e => { e.stopPropagation(); setPhotoMetaFor(src, { move: mv }); }}
+                                    className={`qs-tag-btn${meta?.move === mv ? ' on' : ''}`}
+                                  >
+                                    {CAMERA_MOVE_LABEL[mv]}
+                                  </button>
+                                ))}
+                              </div>
+                            </div>
+                            <div>
+                              <span className="qs-tag-label">Day to twilight</span>
+                              <div className="qs-tag-row">
+                                {([
+                                  { on: true, label: 'Day → Night' },
+                                  { on: false, label: 'Daylight only' },
+                                ] as const).map(opt => {
+                                  const selected = (meta?.dayToNight ?? true) === opt.on;
+                                  return (
+                                    <button
+                                      key={String(opt.on)}
+                                      type="button"
+                                      aria-pressed={selected}
+                                      aria-label={`${opt.label} for photo ${i + 1}`}
+                                      onClick={e => { e.stopPropagation(); setPhotoMetaFor(src, { dayToNight: opt.on }); }}
+                                      className={`qs-tag-btn${selected ? ' on' : ''}`}
+                                    >
+                                      {opt.label}
+                                    </button>
+                                  );
+                                })}
+                              </div>
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                  {uploadedImages.length < selectedConfig.images && (
+                    <button
+                      type="button"
+                      className={`qs-photo-add${photoDrag ? ' is-over' : ''}`}
+                      onClick={() => photosInputRef.current?.click()}
+                      onDragOver={e => { e.preventDefault(); e.stopPropagation(); setPhotoDrag(true); }}
+                      onDragLeave={() => setPhotoDrag(false)}
+                      onDrop={e => { e.preventDefault(); e.stopPropagation(); setPhotoDrag(false); handlePhotos(e.dataTransfer.files); }}
+                    >
+                      <span className="plus">+</span>
+                      <span>{uploadingPhotos || uploadQueue.pending > 0 ? uploadStatusText(uploadQueue, uploadWait) : 'Add photos'}</span>
+                      <small>{uploadedImages.length} of {selectedConfig.images} added · JPEG/PNG/WEBP up to 25MB</small>
+                    </button>
+                  )}
+                </div>
+                {uploadedImages.length === 0 && (
+                  <p className="qs-hint" style={{ marginTop: 12 }}>Drop photos here or click to upload. A reel needs at least one photo to render.</p>
+                )}
+                <div className="qs-callout">
+                  <b>{needsPhotoMeta ? 'Room and camera tags are required.' : 'Drag to reorder.'}</b>{' '}
+                  {needsPhotoMeta ? 'They decide the camera prompt for each clip. The number on each photo shows its order.' : 'Drag photos to change the order they appear in your reel.'}
+                  {needsPhotoMeta && qPhotosMissingMeta > 0 && <><br /><b>{qPhotosMissingMeta} photo{qPhotosMissingMeta === 1 ? '' : 's'} still untagged.</b></>}
+                </div>
+              </>)}
+
+              {/* 05 — Voiceover */}
+              {qStep === 4 && (<>
+                <h1 className="qs-h1">Give it a<br />voice.</h1>
+                <p className="qs-lede">Pick the language and narrator. The narrator reads the script exactly as written, so edit it until it sounds right.</p>
+                <div className="qs-voice-top">
+                  <div className="qs-field">
+                    <label className="qs-label">Voiceover language</label>
+                    <SearchableLanguageSelect
+                      languages={SA_LANGUAGES}
+                      value={activeLanguage}
+                      onChange={changeLanguage}
+                      disabled={noNarration}
+                      light
+                    />
+                    {noNarration && (
+                      <p className="qs-hint">Turn the narrator on to change the voiceover language.</p>
+                    )}
+                  </div>
+                  <div className="qs-field">
+                    <label className="qs-label">Narrator{!noNarration ? ` · +${NARRATION_CREDITS} ⚡` : ''}</label>
+                    <div className="qs-narrator-toggle" role="group" aria-label="Narrator on or off">
+                      <button type="button" className={!noNarration ? 'on' : ''} onClick={() => setNoNarration(false)}>Narrator on</button>
+                      <button type="button" className={noNarration ? 'on' : ''} onClick={() => { setNoNarration(true); voicePreview.stop(); }}>Music only</button>
+                    </div>
+                  </div>
+                </div>
+                <div className="qs-voice-label-row">
+                  <label className="qs-label" htmlFor="qs-script">
+                    Voiceover script <span className="qs-script-meta">{scriptWords} / {targetWords} words · ~{estimatedNarrationSec}s</span>
+                  </label>
+                  <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
+                    {script && (
+                      <button
+                        type="button"
+                        className="qs-tiny-link"
+                        disabled={generatingScript}
+                        onClick={() => { setScript(''); scriptWrittenForSec.current = null; if (scriptError) setScriptError(null); toast.info('Voiceover script cleared', 'Voiceover'); }}
+                      >
+                        Clear
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      className="qs-tiny-link accent"
+                      disabled={generatingScript}
+                      onClick={() => {
+                        const price = scriptCreditsForDuration(selectedConfig.duration);
+                        confirm(`AI Write for a ${selectedConfig.duration}s script costs ${creditText(price)}.\n\nIt writes the voiceover from your Listing details and uploaded photos, sized to the ${selectedConfig.duration}s duration (${targetWords} words).\n\nGenerate now?`, { title: 'Generate AI script?', confirmLabel: 'Generate' }).then(ok => { if (ok) generateScript(); });
+                      }}
+                    >
+                      {generatingScript ? 'Writing script…' : `✦ AI Write · ${creditText(scriptPrice)}`}
+                    </button>
+                  </div>
+                </div>
+                <div className="qs-budget-row">
+                  <div className="qs-budget-bar">
+                    <div className={`qs-budget-fill${scriptWords > targetWords ? ' over' : ''}`} style={{ width: `${Math.min(100, (scriptWords / Math.max(1, targetWords)) * 100)}%` }} />
+                  </div>
+                  <span className={`qs-budget-text${scriptWords > targetWords ? ' over' : ''}`}>
+                    {scriptWords > targetWords ? `${scriptWords - targetWords} over of ${targetWords}` : `${Math.max(0, targetWords - scriptWords)} left of ${targetWords}`}
+                  </span>
+                </div>
+                <textarea
+                  id="qs-script"
+                  className="textarea"
+                  value={script}
+                  onChange={e => { setScript(e.target.value); if (scriptError) setScriptError(null); }}
+                  placeholder={`Write your voiceover script or use AI to generate one…\n\nTarget: ${targetWords} words for ${selectedConfig.duration}s video`}
+                />
+                {generatingScript && (
+                  <p className="qs-hint" style={{ marginTop: 8 }}>
+                    {uploadedImages.length ? 'Writing from your listing details and photos — this can take up to a minute…' : 'Writing your script — a few seconds…'}
+                  </p>
+                )}
+                {scriptError && <div className="qs-callout warn" role="alert"><b>AI Write failed.</b> {scriptError}</div>}
+                {langCheck.status === 'mismatch' ? (
+                  <div style={{ marginTop: 12 }}><LanguageMismatchBanner check={langCheck} /></div>
+                ) : narrationTooLong && !noNarration ? (
+                  <div className="qs-callout warn">
+                    Your narration runs ~{estimatedNarrationSec}s but this tier renders {selectedConfig.duration}s. The final frame will hold for about {freezeOverrunSec}s so the voiceover can finish — or trim to about {targetWords} words for a clean ending.
+                  </div>
+                ) : langCheck.status === 'checking' ? (
+                  <p className="qs-hint" style={{ marginTop: 8 }}>Checking the script language…</p>
+                ) : null}
+                {noNarration ? (
+                  <div className="qs-callout"><b>Music only.</b> No voiceover will be recorded. Your script stays saved for captions, text overlays and the AI Avatar.</div>
+                ) : (
+                  <>
+                    <div className="qs-section-head"><span className="h">Choose a narrator</span><span className="muted">Tap play for a sample{voicePreview.loading ? ' · loading…' : ''}</span></div>
+                    <div className="qs-voice-list" role="radiogroup" aria-label="Narrator voice">
+                      {languageVoices.map(v => {
+                        const parts = v.label.split('—').map(s => s.trim());
+                        const vName = parts[0] || v.label;
+                        const vDesc = parts.slice(1).join(' — ');
+                        const selected = voice === v.id;
+                        const playing = voicePreview.isCurrent(v.id, activeLanguage);
+                        return (
+                          <div
+                            key={v.id}
+                            role="radio"
+                            aria-checked={selected}
+                            tabIndex={0}
+                            className={`qs-voice-card${selected ? ' on' : ''}${playing ? ' playing' : ''}`}
+                            onClick={() => setVoice(v.id)}
+                            onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setVoice(v.id); } }}
+                          >
+                            <span className="qs-voice-ava">{(vName[0] || 'V').toUpperCase()}</span>
+                            <span className="qs-voice-info"><b>{vName}</b><small>{vDesc || 'Narrator'}</small></span>
+                            <span className="qs-wave" aria-hidden="true"><i /><i /><i /><i /><i /><i /><i /><i /></span>
+                            <button type="button" className="qs-voice-sample" onClick={e => { e.stopPropagation(); voicePreview.play(v.id, activeLanguage); }}>
+                              {playing ? '■ Stop' : '▶ Sample'}
+                            </button>
+                          </div>
                         );
                       })}
                     </div>
+                    {voicePreview.error && <p className="qs-hint" style={{ marginTop: 8, color: '#b91c1c' }}>{voicePreview.error}</p>}
+                    <div className="qs-callout"><b>Narrator on.</b> The selected voice reads your script over the reel. Narration adds +{NARRATION_CREDITS} ⚡ to the total on the review step.</div>
+                  </>
+                )}
+              </>)}
+
+              {/* 06 — AI avatar */}
+              {qStep === 5 && (<>
+                <h1 className="qs-h1">Put a face<br />to the listing.</h1>
+                <p className="qs-lede">Add an optional AI Avatar. It renders first, then appears in the corner of your reel and speaks your voiceover script.</p>
+                <div className="qs-choice-grid">
+                  <button type="button" className={`qs-choice-card${!aiTalkingProfile ? ' on' : ''}`} onClick={() => setAiTalkingProfile(false)}>
+                    <span className="qs-choice-icon">◌</span>
+                    <span><b>No avatar</b><small>Audio only. Your photos carry the story. No add-on cost.</small></span>
+                  </button>
+                  <button type="button" className={`qs-choice-card${aiTalkingProfile ? ' on' : ''}`} onClick={() => setAiTalkingProfile(true)}>
+                    <span className="qs-choice-icon">◉</span>
+                    <span>
+                      <b>AI Avatar <span style={{ color: 'var(--qs-accent-600)' }}>{avatarAddonCredits != null ? `+${avatarAddonCredits} ⚡` : 'priced by script length'}</span></b>
+                      <small>Use your profile picture as a talking presenter in the corner of the reel.</small>
+                    </span>
+                  </button>
+                </div>
+                {aiTalkingProfile && (
+                  <div className="qs-choice-visual">
+                    <span className="qs-portrait">
+                      {qAvatarPhoto ? <img src={qAvatarPhoto} alt="Avatar" /> : (qBrandAgent[0] || 'A').toUpperCase()}
+                    </span>
+                    <div className="qs-cv-copy">
+                      <b>{qBrandAgent} · {defaultBrandProfile?.photoUrl ? 'Profile photo' : 'Avatar photo'}</b>
+                      <small>This photo appears as a small circular presenter. The avatar uses the voiceover from the Voiceover step{noNarration ? ' — switch the narrator on there so it has a voice.' : '.'}</small>
+                    </div>
+                    <input
+                      ref={qAvatarInputRef}
+                      type="file"
+                      accept="image/*"
+                      className="sr-only"
+                      onChange={e => { onQuietAvatarFile(e.target.files?.[0] || null); if (qAvatarInputRef.current) qAvatarInputRef.current.value = ''; }}
+                    />
+                    <button type="button" className="qs-btn-outline" onClick={() => qAvatarInputRef.current?.click()}>Change photo</button>
+                  </div>
+                )}
+                <p className="qs-hint" style={{ marginTop: 13 }}>
+                  {aiTalkingProfile
+                    ? `Your script runs about ${estimatedNarrationSec} seconds — a good length for the avatar and the ${selectedConfig.duration}-second reel.`
+                    : 'The avatar uses your saved agent profile photo. You can change it at any time before you render.'}
+                </p>
+                {aiTalkingProfile && avatarAddonCredits == null && (
+                  <div className="qs-callout warn"><b>Script too long for the avatar.</b> Narration is capped at {FLASHHEAD_MAX_SECONDS}s (~{Math.floor(FLASHHEAD_MAX_SECONDS * NARRATION_WORDS_PER_SEC)} words). Shorten the script on the Voiceover step, or switch the AI Avatar off.</div>
+                )}
+                <div className="qs-callout"><b>How the render works:</b> the avatar clip renders first, then the main reel renders with the avatar placed in the corner. If you cancel, the unused credits come back.</div>
+              </>)}
+
+              {/* 07 — Music */}
+              {qStep === 6 && (<>
+                <h1 className="qs-h1">Set the<br />mood.</h1>
+                <p className="qs-lede">Choose a soundtrack to sit under the narration. Preview any track before you render.</p>
+                <div className="qs-music-grid">
+                  <button type="button" className={`qs-music-card${!selectedMusic ? ' on' : ''}`} onClick={() => { stopQuietMusic(); setSelectedMusic(null); }}>
+                    <span className="qs-music-icon">—</span>
+                    <span className="qs-music-info"><b>No music</b><small>Clean voiceover only</small></span>
+                    <span style={{ width: 32 }} />
+                  </button>
+                  {musicTracks.map(t => (
+                    <div
+                      key={t.id}
+                      role="button"
+                      tabIndex={0}
+                      className={`qs-music-card${selectedMusic === t.url ? ' on' : ''}`}
+                      onClick={() => { stopQuietMusic(); setSelectedMusic(t.url); }}
+                      onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); stopQuietMusic(); setSelectedMusic(t.url); } }}
+                    >
+                      <span className="qs-music-icon">♪</span>
+                      <span className="qs-music-info"><b>{t.name}</b><small>{t.genre}</small></span>
+                      <button
+                        type="button"
+                        className={`qs-music-play${qMusicPlaying === t.url ? ' on' : ''}`}
+                        onClick={e => { e.stopPropagation(); playQuietSample(t.url); }}
+                        aria-label={`Preview ${t.name}`}
+                      >
+                        {qMusicPlaying === t.url ? '■' : '▶'}
+                      </button>
+                    </div>
+                  ))}
+                </div>
+                {musicTracks.length === 0 && <p className="qs-hint" style={{ marginTop: 10 }}>No music tracks are available right now.</p>}
+                <div className="qs-callout"><b>Music plays under the narration.</b> Choose “No music” for a clean voiceover, or leave it on for warmth.</div>
+              </>)}
+
+              {/* 08 — Branding */}
+              {qStep === 7 && (<>
+                <h1 className="qs-h1">Sign your<br />work.</h1>
+                <p className="qs-lede">Add your profile picture, agency logo and contact details to the end of the reel. This uses your saved profile details.</p>
+                <div className="qs-choice-grid">
+                  <button type="button" className={`qs-choice-card${!branding ? ' on' : ''}`} onClick={() => setBranding(false)}>
+                    <span className="qs-choice-icon">○</span>
+                    <span><b>Branding off</b><small>Keep the reel clean and unbranded.</small></span>
+                  </button>
+                  <button type="button" className={`qs-choice-card${branding ? ' on' : ''}`} onClick={() => setBranding(true)}>
+                    <span className="qs-choice-icon">✦</span>
+                    <span><b>Agent Profile Branding</b><small>Profile picture, agency logo and contact details on the reel.</small></span>
+                  </button>
+                </div>
+                <div style={{ opacity: branding ? 1 : 0.45 }}>
+                  <div className="qs-field-row" style={{ marginTop: 18 }}>
+                    <div className="qs-field"><label className="qs-label">Agent name</label><input className="input" value={qBrandAgent} readOnly aria-label="Agent name" /></div>
+                    <div className="qs-field"><label className="qs-label">Agency</label><input className="input" value={qBrandAgency || '—'} readOnly aria-label="Agency" /></div>
+                    <div className="qs-field full"><label className="qs-label">Contact line</label><input className="input" value={qBrandContact || '—'} readOnly aria-label="Contact line" /></div>
+                  </div>
+                  <p className="qs-hint">These details come from your saved agent profile. <Link to="/dashboard/branding" className="qs-tiny-link accent">Edit agent branding</Link></p>
+                </div>
+                <div className="qs-brand-preview" style={{ opacity: branding ? 1 : 0.5 }}>
+                  <span className="qs-brand-mark-big">{(qBrandAgent || 'A')[0].toUpperCase()}</span>
+                  <span className="bp-copy"><b>{qBrandAgent}</b><small>{[qBrandAgency, qBrandContact].filter(Boolean).join(' · ') || 'Agency details'}</small></span>
+                  <span className="bp-logo">{branding ? 'Branding on' : 'Branding off'}</span>
+                </div>
+              </>)}
+
+              {/* 09 — Text overlay */}
+              {qStep === 8 && (<>
+                <h1 className="qs-h1">Say it<br />on screen.</h1>
+                <p className="qs-lede">Pick a layout and choose which details appear over the video. Changes show in the live preview straight away.</p>
+                <div className="qs-overlay-layout">
+                  <div>
+                    <div className="qs-section-head" style={{ marginTop: 0 }}><span className="h">Template</span><span className="muted">Choose one</span></div>
+                    <div className="qs-template-grid">
+                      {(Object.keys(QUIET_OVERLAY_PRESETS) as QuietOverlay['template'][]).map(id => (
+                        <button
+                          key={id}
+                          type="button"
+                          className={`qs-template-card${qOverlay.template === id ? ' on' : ''}`}
+                          onClick={() => applyQuietOverlay({ template: id })}
+                        >
+                          {QUIET_OVERLAY_PRESETS[id].label}<small>{QUIET_OVERLAY_PRESETS[id].desc}</small>
+                        </button>
+                      ))}
+                    </div>
+                    <div className="qs-section-head"><span className="h">Show on screen</span><span className="muted">Toggle layers</span></div>
+                    <div className="qs-review-card" style={{ padding: '4px 14px' }}>
+                      {([
+                        ['showPrice', 'Price'],
+                        ['showSpecs', 'Beds, baths & garages'],
+                        ['showLocation', 'Suburb & city'],
+                        ['showBrand', 'Agent footer'],
+                      ] as const).map(([key, label]) => {
+                        const disabled = key === 'showSpecs' && qOverlay.template === 'minimal';
+                        return (
+                          <div key={key} className="qs-toggle-row">
+                            <span>{label}</span>
+                            <button
+                              type="button"
+                              role="switch"
+                              aria-checked={qOverlay[key]}
+                              aria-label={`Show ${label}`}
+                              disabled={disabled}
+                              className={`qs-switch${qOverlay[key] && !disabled ? ' on' : ''}`}
+                              onClick={() => applyQuietOverlay({ [key]: !qOverlay[key] } as Partial<QuietOverlay>)}
+                            />
+                          </div>
+                        );
+                      })}
+                    </div>
+                    <div className="qs-section-head"><span className="h">Accent colour</span></div>
+                    <div className="qs-swatches">
+                      {(Object.keys(QUIET_ACCENTS) as QuietOverlay['accent'][]).map(a => (
+                        <button
+                          key={a}
+                          type="button"
+                          className={`qs-swatch${qOverlay.accent === a ? ' on' : ''}`}
+                          style={{ background: QUIET_ACCENTS[a] }}
+                          aria-label={`${a} accent`}
+                          aria-pressed={qOverlay.accent === a}
+                          onClick={() => applyQuietOverlay({ accent: a })}
+                        />
+                      ))}
+                    </div>
+                    <div style={{ marginTop: 16 }}>
+                      <button type="button" className="qs-btn-outline" onClick={() => setQShowEditor(v => !v)}>
+                        {qShowEditor ? 'Hide full text editor' : 'Open full text editor'}
+                      </button>
+                    </div>
+                  </div>
+                  <div>
+                    <div className="qs-stage-frame">{qReel(250)}</div>
+                    <div className="qs-stage-caption">Live overlay preview · {aspectRatio}</div>
                   </div>
                 </div>
+                {qShowEditor && (
+                  <div style={{ marginTop: 20 }}>
+                    <TextOverlayEditor
+                      layers={textLayers}
+                      onChange={setTextLayers}
+                      aspectRatio={aspectRatio}
+                      onAspectChange={chooseAspect}
+                      photoUrl={uploadedImages[0]}
+                      values={textVariables}
+                      fonts={fonts}
+                      onFontsRefresh={onFontsRefresh}
+                      brandKit={brandKit}
+                      duration={selectedConfig.duration}
+                      clipCount={uploadedImages.length || selectedConfig.images}
+                      editingTemplate={editingTemplate}
+                      onEditingTemplateChange={setEditingTemplate}
+                      onTemplateSaved={onTemplateSaved}
+                    />
+                  </div>
                 )}
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
+              </>)}
 
-      )}
-
-      {/* Step 3 — Aspect ratio (moved BEFORE Photos 2026-10-15: pick the
-          frame first — the orientation tip then tells the agent what to
-          watch for when they upload the set). Supports 9:16, 1:1, 4:5, 16:9. */}
-      {step === 2 && (
-      <div>
-        <div className="flex items-center justify-between">
-          <label className="label">Orientation & aspect ratio</label>
-        </div>
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-          {ASPECT_RATIO_IDS.map(a => {
-            const d = ASPECT_RATIOS[a];
-            const active = aspectRatio === a;
-            const parts = d.label.split(' · ');
-            return (
-              <button key={a} type="button" onClick={() => chooseAspect(a)}
-                className={`flex items-center gap-3 px-4 py-3 rounded-xl transition text-left ${active ? 'bg-purple-700/20 border border-purple-500/30 text-purple-300' : 'bg-white/5 border border-white/10 text-ink-300 hover:bg-white/10'}`}>
-                <span className="text-xl">{a === '16:9' ? '▭' : a === '1:1' ? '▢' : '▯'}</span>
-                <div className="min-w-0">
-                  <p className="font-medium text-sm">{a} · {a === '9:16' ? 'Portrait' : a === '4:5' ? 'Social' : a === '1:1' ? 'Square' : 'Landscape'}</p>
-                  <p className="text-xs text-ink-400 truncate">{parts[1] || d.label}</p>
-                  <p className="text-[11px] text-ink-500">{d.width}×{d.height}</p>
+              {/* 10 — Review & render */}
+              {qStep === 9 && (<>
+                <h1 className="qs-h1">One last look.</h1>
+                <p className="qs-lede">Check the details before we render your reel. You can edit any step until you press Generate.</p>
+                <div className="qs-review-grid">
+                  <div className="qs-review-card">
+                    <h3>Property <button type="button" onClick={() => goQ(0)}>Edit listing</button></h3>
+                    <div className="qs-review-listing">
+                      <div className="qs-review-thumb">
+                        {uploadedImages[0] && <img src={userFacingPhoto(uploadedImages[0])} alt="" />}
+                      </div>
+                      <div>
+                        <b>{qShortAddress}</b>
+                        <span>{qPriceText} · {fields.bedrooms || 0} bed · {fields.bathrooms || 0} bath · {fields.propertyType || 'House'}</span>
+                        <span>{qLocationText}</span>
+                      </div>
+                    </div>
+                  </div>
+                  <div className="qs-review-card">
+                    <h3>Production</h3>
+                    {([
+                      ['Tier & length', `${tierConfig.label} · ${selectedConfig.duration}s`, 1],
+                      ['Format', `${aspectRatio} ${qAspectShort}`, 2],
+                      ['Photos', `${uploadedImages.length} photo${uploadedImages.length === 1 ? '' : 's'} tagged`, 3],
+                      ['Voiceover', noNarration ? 'Music only' : `${qVoiceName} · ${qLangLabel}`, 4],
+                      ['AI Avatar', aiTalkingProfile ? `On (${avatarAddonCredits != null ? `+${avatarAddonCredits} ⚡` : 'priced by script length'})` : 'Off', 5],
+                      ['Music', qTrack ? qTrack.name : 'No music', 6],
+                      ['Branding', branding ? `${qBrandAgent} on` : 'Off', 7],
+                      ['Text overlay', textLayers.length ? qOverlayLabel : 'Off', 8],
+                    ] as Array<[string, string, number]>).map(([k, v, s]) => (
+                      <div key={k} className="qs-review-row">
+                        <span>{k}</span>
+                        <span className="rr-val"><b>{v}</b><button type="button" onClick={() => goQ(s)}>Edit</button></span>
+                      </div>
+                    ))}
+                  </div>
+                  <div className="qs-review-card">
+                    <h3>Credits</h3>
+                    <div className="qs-cost-line"><span>{tierConfig.label} · {selectedConfig.duration}-second reel</span><b>{selectedConfig.credits} ⚡</b></div>
+                    <div className="qs-cost-line"><span>AI Avatar add-on</span><b>{aiTalkingProfile && avatarAddonCredits != null ? `+${avatarAddonCredits} ⚡` : '0 ⚡'}</b></div>
+                    <div className="qs-cost-line"><span>Narration</span><b>{narrationAddonCredits ? `+${narrationAddonCredits} ⚡` : 'Included'}</b></div>
+                    <div className="qs-cost-line"><span>Music &amp; overlays</span><b>Included</b></div>
+                    <div className="qs-cost-total"><span>Total</span><span className="ct-credits">{totalCredits} ⚡</span></div>
+                    <div className="qs-cost-line" style={{ paddingTop: 10 }}><span>Balance after render</span><b>{Math.max(0, qAfter)} ⚡</b></div>
+                    <p className="qs-hint" style={{ marginTop: 6 }}>≈ {creditListZar(totalCredits)}. AI Write is charged separately ({creditText(scriptPrice)}) when you use it. A failed render is refunded automatically.</p>
+                  </div>
                 </div>
-              </button>
-            );
-          })}
-        </div>
-        {ORIENTATION_PHOTO_TIP[orientation] && (
-          <p className="text-xs text-ink-400 mt-3 leading-relaxed">
-            {ORIENTATION_PHOTO_TIP[orientation]}
-          </p>
-        )}
-        <p className="text-xs text-ink-500 mt-2">Text layers reposition proportionally if you change the aspect ratio.</p>
-      </div>
-
-      )}
-
-      {/* Step 5 — Voiceover Script / Language / Narrator Voice (optional) */}
-      {step === 4 && (<>
-      <div>
-        <label className="label">Voiceover Language</label>
-        <select
-          className="input"
-          value={language}
-          onChange={e => onLanguageChange(e.target.value)}
-          aria-label="Voiceover language"
-        >
-          {SA_LANGUAGES.map(l => (
-            <option key={l.id} value={l.id}>{l.label}</option>
-          ))}
-        </select>
-        <div className="flex items-center justify-between mt-4">
-          <label className="label">
-            Voiceover Script 
-            <span className="text-xs text-ink-400 ml-2">
-              ({wordCount(script)} / {targetWords} words, ~{estimatedNarrationSec}s)
-            </span>
-          </label>
-          <div className="flex items-center gap-3">
-            {script && (
-              <button
-                type="button"
-                onClick={() => { setScript(''); scriptWrittenForSec.current = null; if (scriptError) setScriptError(null); toast.info('Voiceover script cleared', 'Step 5'); }}
-                disabled={generatingScript}
-                className="text-xs text-ink-400 hover:text-red-400 disabled:opacity-40"
-              >
-                Clear
-              </button>
-            )}
-          {/* Paid action: AI Write is priced by duration (ceil(duration/30)
-              ⚡, server-priced at the mint) — say so BEFORE it runs. The
-              shared confirm modal keeps the guarantee (nothing is charged
-              unless the agent explicitly accepts) with zero render-path state. */}
-          <button 
-            onClick={() => {
-              const price = scriptCreditsForDuration(selectedConfig.duration);
-              confirm(`AI Write for a ${selectedConfig.duration}s script costs ${creditText(price)}.\n\nIt writes the voiceover from your Listing details and uploaded photos, sized to the ${selectedConfig.duration}s duration (${targetWords} words).\n\nGenerate now?`, { title: 'Generate AI script?', confirmLabel: 'Generate' }).then((ok) => {
-                if (ok) generateScript();
-              });
-            }} 
-            disabled={generatingScript} 
-            title={`Costs ${creditText(scriptPrice)} at ${selectedConfig.duration}s — confirmed before running`}
-            className="text-xs text-purple-400 hover:text-purple-300 font-semibold flex items-center gap-1"
-          >
-            {generatingScript ? <RefreshCw className="w-3 h-3 animate-spin" /> : <Sparkles className="w-3 h-3" />} AI Write {generatingScript ? '' : `· ${creditText(scriptPrice)}`}
-          </button>
-          </div>
-        </div>
-        {generatingScript && (
-          <p className="text-xs text-ink-500 mt-1">
-            {uploadedImages.length
-              ? 'Writing from your listing details and photos — this can take up to a minute…'
-              : 'Writing your script — a few seconds…'}
-          </p>
-        )}
-        {scriptError && (
-          <div className="mb-2 flex items-start gap-2 rounded-lg border border-red-500/30 bg-red-950/40 p-3" role="alert">
-            <AlertTriangle className="w-4 h-4 shrink-0 text-red-300 mt-0.5" />
-            <p className="text-xs text-red-300">{scriptError}</p>
-          </div>
-        )}
-      {/* Live word budget: remaining words left in the duration target, updating
-          as the agent types, with a warning the moment the script exceeds it —
-          the frozen-tail problem, surfaced before any credits are spent. */}
-      <div className="flex items-center gap-2 text-xs mb-1" aria-label="Word budget">
-        <div className="flex-1 h-1.5 rounded-full bg-white/10 overflow-hidden">
-          <div
-            className={`h-full rounded-full ${scriptWords > targetWords ? 'bg-red-500' : scriptWords > targetWords - 12 ? 'bg-amber-400' : 'bg-purple-500'}`}
-            style={{ width: `${Math.min(100, (scriptWords / Math.max(1, targetWords)) * 100)}%` }}
-          />
-        </div>
-        <span className={`shrink-0 ${scriptWords > targetWords ? 'text-red-400 font-semibold' : 'text-ink-500'}`}>
-          {scriptWords > targetWords ? `${scriptWords - targetWords} over` : `${Math.max(0, targetWords - scriptWords)} left`} of {targetWords}
-        </span>
-      </div>
-      <textarea 
-        className={`input min-h-[120px] ${scriptWords > targetWords ? 'border-red-500/50' : ''}`} 
-        value={script} 
-        onChange={e => { setScript(e.target.value); if (scriptError) setScriptError(null); }} 
-        placeholder={`Write your voiceover script or use AI to generate one...\n\nTarget: ${targetWords} words for ${selectedConfig.duration}s video`}
-      />
-        {/* Script-vs-language mismatch (restored — commit 0445013 dropped it
-            while restructuring this step): the check re-arms on every language
-            change or script edit; the LLM verdict takes a few seconds, so show
-            the in-flight state instead of silence. */}
-        {/* One status slot, highest priority first: mismatch > too long > checking. */}
-        {langCheck.status === 'mismatch' ? (
-          <LanguageMismatchBanner check={langCheck} />
-        ) : narrationTooLong && !noNarration ? (
-          <div className="mt-2 flex items-start gap-2 rounded-lg border border-amber-500/30 bg-amber-950/40 p-3">
-            <AlertTriangle className="w-4 h-4 shrink-0 text-amber-300 mt-0.5" />
-            <p className="text-xs text-amber-300">
-              Your narration runs ~{estimatedNarrationSec}s but this tier renders {selectedConfig.duration}s.
-              The final frame will hold for about {freezeOverrunSec}s so the voiceover can finish — or trim
-              to about {targetWords} words for a clean ending.
-            </p>
-          </div>
-        ) : langCheck.status === 'checking' ? (
-          <p className="text-xs text-ink-500 mt-2 flex items-center gap-1">
-            <RefreshCw className="w-3 h-3 animate-spin" /> Checking the script language…
-          </p>
-        ) : null}
-      </div>
-
-      {/* Narrator Voice — on/off tiles, then voice cards (only voices that
-          natively speak the selected language), each with its own sample. */}
-      <div>
-        <div className="flex items-center gap-2 mb-2">
-          <label className="label mb-0">Narrator</label>
-          <span className="badge badge-brand"><CreditAmount credits={1} /></span>
-        </div>
-        <NarratorModeToggle
-          on={!noNarration}
-          onChange={on => { setNoNarration(!on); if (!on) voicePreview.stop(); }}
-        />
-        {noNarration ? (
-          <p className="text-xs text-ink-400 bg-white/5 rounded-lg p-3">
-            No voiceover. Music only. Your script and language stay put for AI Write and the AI Avatar Video tab.
-          </p>
-        ) : (
-          <VoicePicker
-            voices={languageVoices}
-            value={voice}
-            onChange={setVoice}
-            language={language}
-            preview={voicePreview}
-            costLabel={creditText(NARRATION_CREDITS)}
-          />
-        )}
-        {!noNarration && voicePreview.error && <p className="text-xs text-red-400 mt-1">{voicePreview.error}</p>}
-      </div>
-      </>)}
-
-      {/* Step 6 — AI Avatar add-on (optional, +8 ⚡): pick the picture
-          (or the branding profile image) and flip the toggle — that's all.
-          The clip itself renders FIRST, inside Generate Video on Step 8;
-          the voiceover stays on Step 5, the only place it is chosen. */}
-      <div className={step === 5 ? undefined : 'hidden'}>
-        {/* Clear sits BESIDE the label on the left, never on the right:
-            right-aligned here stacked directly above the enable toggle and
-            read as "toggle to clear the form" instead of "toggle to include
-            the avatar" (agent feedback 2026-10-15). The right edge of the
-            avatar header belongs to the toggle alone. */}
-        <div className="flex items-center gap-3 flex-wrap mb-1">
-          <label className="label mb-0">AI Avatar Video (optional add-on)</label>
-          {(profileImage || aiTalkingProfile) && (
-            <button
-              type="button"
-              onClick={() => { onProfileImageChange(null); setAiTalkingProfile(false); toast.info('AI Avatar cleared', 'Step 6'); }}
-              className="inline-flex items-center gap-1 text-xs text-ink-400 hover:text-red-400"
-              aria-label="Clear the AI Avatar photo and switch the add-on off"
-            >
-              <X className="w-3 h-3" /> Clear
-            </button>
-          )}
-        </div>
-        <AITalkingProfile
-          enabled={aiTalkingProfile}
-          onToggle={setAiTalkingProfile}
-          profileImage={profileImage}
-          onProfileImageChange={setProfileImage}
-          voiceoverScript={script}
-          langCheck={langCheck}
-        />
-      </div>
-
-      {/* Step 7 — Background Music / Agent Profile Branding (optional) */}
-      {step === 6 && (<>
-      <div>
-        <label className="label flex items-center gap-2">
-          <Music className="w-4 h-4 text-purple-400" />
-          Background Music (Optional)
-        </label>
-        <div className="bg-ink-800/50 rounded-xl p-4">            {musicTracks.length === 0 ? (
-            <p className="text-sm text-ink-400">No music tracks are available right now.</p>
-          ) : (
-            <select
-              className="input"
-              value={selectedMusic || ''}
-              onChange={(e) => { setSelectedMusic(e.target.value || null); setMusicPreviewError(null); musicRetryRef.current = false; }}
-            >
-              <option value="">No background music</option>
-              {musicTracks.map(t => (
-                <option key={t.id} value={t.url}>{t.name} ({t.genre})</option>
-              ))}
-            </select>
-          )}
-          {selectedMusic && musicTracks.some((t) => t.url === selectedMusic) && (
-            <div className="mt-3">
-        <audio
-          key={selectedMusic}
-          controls
-          preload="none"
-          src={selectedMusic}
-          onError={() => {
-            if (musicRetryRef.current) {
-              setMusicPreviewError('This track could not be played. Pick another track, or try again in a moment.');
-              return;
-            }
-            musicRetryRef.current = true;
-            setMusicPreviewError('Refreshing the preview link…');
-            void loadMusicTracks().then(() => setMusicPreviewError('Preview link refreshed — press play again.'));
-          }}
-          aria-label="Preview the selected background music"
-          className="w-full"
-        />
-        {musicPreviewError && <p className="text-xs text-amber-300 mt-1">{musicPreviewError}</p>}
-              <p className="text-xs text-ink-500 mt-1">
-                Preview — this is how the track will sound under your reel. Choose another track above to preview it instead.
-              </p>
-            </div>
-          )}
-          <p className="text-xs text-ink-500 mt-2">
-            Background music plays under the narration. Preview any track before you render.
-          </p>
-        </div>
-      </div>
-
-      {/* Branding & Music — tap-to-include toggles */}
-      <div className="space-y-3">
-        <div className="flex items-center justify-between">
-          <label className="label">Enhancements</label>
-          {(branding || selectedMusic) && (
-            <button
-              type="button"
-              onClick={() => { setBranding(false); setSelectedMusic(null); toast.info('Enhancements cleared — branding & music off', 'Step 7'); }}
-              className="text-xs text-ink-400 hover:text-red-400"
-            >
-              Clear
-            </button>
-          )}
-        </div>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <button
-            type="button"
-            onClick={() => setBranding(!branding)}
-            aria-pressed={branding}
-            className={`p-4 rounded-xl text-left transition min-h-[44px] border ${branding ? 'border-purple-500/50 bg-purple-950/20' : 'border-white/10 bg-ink-800/50 hover:bg-white/5'}`}
-          >
-            <div className="flex items-center justify-between gap-3">
-              <div className="flex items-center gap-3 min-w-0">
-                <div className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 ${branding ? 'bg-purple-600/30' : 'bg-ink-700'}`}>
-                  <Sparkles className={`w-5 h-5 ${branding ? 'text-purple-300' : 'text-ink-400'}`} />
+                <div className="qs-review-actions">
+                  <span className="qs-hint">
+                    {qAfter < 0
+                      ? `You need ${Math.abs(qAfter)} more credits for this render. Top up on the Credits page.`
+                      : `Credits are only used when the render starts. Cancel before it finishes for a full refund. Your balance after render is ${Math.max(0, qAfter)} ⚡.`}
+                  </span>
+                  {!generating && !clipReview && (
+                    <button type="button" className="qs-btn-dark" onClick={requestGenerate}>
+                      <span className="spark">✦</span> Generate video · {totalCredits} ⚡
+                    </button>
+                  )}
+                  {generating && (
+                    <button type="button" className="qs-btn-outline" onClick={cancelRender} disabled={cancelling}>
+                      {cancelling ? 'Cancelling…' : 'Cancel render'}
+                    </button>
+                  )}
                 </div>
-                <span className={`text-sm font-semibold ${branding ? 'text-purple-300' : 'text-ink-300'}`}>Agent Profile Branding</span>
-              </div>
-              <span className={`text-xs font-semibold uppercase tracking-wide shrink-0 ${branding ? 'text-purple-300' : 'text-ink-500'}`}>{branding ? 'On' : 'Off'}</span>
-            </div>
-            <p className="text-xs text-ink-500 mt-2">Profile picture, agency logo & contact details on the reel</p>
-          </button>
-          <button
-            type="button"
-            onClick={() => setSelectedMusic(selectedMusic ? null : (musicTracks[0]?.url || 'default'))}
-            aria-pressed={!!selectedMusic}
-            disabled={musicTracks.length === 0}
-            className={`p-4 rounded-xl text-left transition min-h-[44px] border disabled:opacity-40 ${selectedMusic ? 'border-purple-500/50 bg-purple-950/20' : 'border-white/10 bg-ink-800/50 hover:bg-white/5'}`}
-          >
-            <div className="flex items-center justify-between gap-3">
-              <div className="flex items-center gap-3 min-w-0">
-                <div className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 ${selectedMusic ? 'bg-purple-600/30' : 'bg-ink-700'}`}>
-                  <Music className={`w-5 h-5 ${selectedMusic ? 'text-purple-300' : 'text-ink-400'}`} />
+                {generating && (
+                  <div style={{ marginTop: 16 }}>
+                    <RenderProgressBar
+                      progress={reelProgress}
+                      stage={renderPhase === 'avatar'
+                        ? (flashHead.jobStatus === 'processing' ? 'processing' : 'queued')
+                        : (renderStatus === 'processing' ? 'processing' : renderStatus === 'queued' ? 'queued' : '')}
+                      label={renderPhase === 'avatar'
+                        ? 'Step 1 of 2 — rendering your AI avatar'
+                        : aiTalkingProfile
+                          ? 'Step 2 of 2 — rendering your video with the avatar'
+                          : 'Rendering your video reel'}
+                    />
+                  </div>
+                )}
+                {!generating && clipReview && (
+                  <div style={{ marginTop: 16 }}>
+                    <ClipReviewPanel
+                      clips={clipReview.clips}
+                      rerenderCredits={rerollCredits}
+                      busyIndex={rerollingIndex}
+                      assembling={assemblingReview}
+                      cancelling={cancelling}
+                      onRerender={handleRerender}
+                      onAssemble={assembleReviewedReel}
+                      onCancel={cancelReviewedRender}
+                    />
+                  </div>
+                )}
+                {aiTalkingProfile && !generating && avatarAddonCredits == null && (
+                  <div className="qs-callout warn">The voiceover script is over the {FLASHHEAD_MAX_SECONDS}s AI Avatar cap (~{Math.floor(FLASHHEAD_MAX_SECONDS * NARRATION_WORDS_PER_SEC)} words) — shorten it on the Voiceover step or switch the avatar off.</div>
+                )}
+                {!generating && lastRenderUrl && (
+                  <div style={{ marginTop: 18 }}>
+                    <div className="qs-review-card" style={{ padding: 0, overflow: 'hidden', background: '#000' }}>
+                      {/* eslint-disable-next-line jsx-a11y/media-has-caption */}
+                      <video controls playsInline src={lastRenderUrl} style={{ width: '100%', maxHeight: 420, display: 'block' }} aria-label="Rendered video preview" />
+                    </div>
+                    <div style={{ display: 'flex', gap: 10, marginTop: 12, flexWrap: 'wrap', alignItems: 'center' }}>
+                      <button type="button" className="qs-btn-dark" onClick={() => setShareOpen(true)}><Share2 className="w-4 h-4" /> Share to social media</button>
+                      <button type="button" className="qs-btn-outline" onClick={() => { setLastRenderUrl(null); setShareOpen(false); toast.info('Finished video cleared from this page — it stays in Projects', 'Review'); }}>Clear video</button>
+                      <span className="qs-hint">Your reel is kept for {RETENTION_DAYS} days — download it from the share sheet to keep it.</span>
+                    </div>
+                  </div>
+                )}
+                <div className="qs-callout"><b>After you press Generate:</b> you will see live progress, then a player to preview, download and share your reel. A rendered video stays in Projects.</div>
+              </>)}
+            </section>
+          </main>
+
+          {/* Live preview */}
+          <aside className="qs-side" aria-label="Live reel preview">
+            <div className="qs-side-card">
+              <h3>Live reel preview</h3>
+              <p className="qs-side-sub">Updates as you fill in the details. {qDescriptor} shows as the first frame.</p>
+              <div className="qs-reel-frame">
+                <div className="qs-reel-shell">
+                  {qReel(300)}
+                  <button type="button" className="qs-reel-play" onClick={() => setQPreviewOpen(true)} aria-label="Open full reel preview">▶</button>
                 </div>
-                <span className={`text-sm font-semibold ${selectedMusic ? 'text-purple-300' : 'text-ink-300'}`}>Music Track</span>
               </div>
-              <span className={`text-xs font-semibold uppercase tracking-wide shrink-0 ${selectedMusic ? 'text-purple-300' : 'text-ink-500'}`}>{selectedMusic ? 'On' : 'Off'}</span>
+              <div className="qs-summary">
+                <div className="qs-summary-row"><span>Tier</span><b>{tierConfig.label}</b></div>
+                <div className="qs-summary-row"><span>Length</span><b>{selectedConfig.duration} seconds</b></div>
+                <div className="qs-summary-row"><span>Format</span><b>{aspectRatio} · {qAspectShort}</b></div>
+                <div className="qs-summary-row"><span>Photos</span><b>{uploadedImages.length} of {selectedConfig.images}</b></div>
+                <div className="qs-summary-row"><span>Voice</span><b>{noNarration ? 'Music only' : `${qVoiceName} · ${qLangLabel}`}</b></div>
+                <div className="qs-summary-row"><span>Extras</span><b>{qExtrasSummary}</b></div>
+                <div className="qs-summary-row"><span>Text overlay</span><b>{textLayers.length ? qOverlayLabel : 'None'}</b></div>
+                <div className="qs-summary-row total"><span>Credits</span><b>{totalCredits} ⚡</b></div>
+              </div>
+              <div className="qs-side-note">Your draft is private to your account. You can edit every step until you press Generate.</div>
             </div>
-            <p className="text-xs text-ink-500 mt-2">{musicTracks.length === 0 ? 'No tracks uploaded yet' : selectedMusic ? 'Tap to remove — choose specific track below' : 'Tap to include — pick the track below'}</p>
-          </button>
+          </aside>
         </div>
 
-      </div>
-      </>)}
-
-      {step === 3 && (uploadedImages.length === 0 || photosMissingMeta > 0) && (
-        <p className="text-xs text-amber-400/90 text-center">
-          {uploadedImages.length === 0
-            ? 'Add at least one property photo to continue — a reel needs images to render.'
-            : `Tag every photo with a room type (Interior / Exterior) and a camera move before continuing — ${photosMissingMeta} photo${photosMissingMeta === 1 ? '' : 's'} still untagged.`}
-        </p>
-      )}
-
-      {/* Step 8 — Text Overlay & Templates */}
-      {step === 7 && (
-      <TextOverlayEditor
-        layers={textLayers}
-        onChange={setTextLayers}
-        aspectRatio={aspectRatio}
-        onAspectChange={chooseAspect}
-        photoUrl={uploadedImages[0]}
-        values={textVariables}
-        fonts={fonts}
-        onFontsRefresh={onFontsRefresh}
-        brandKit={brandKit}
-        duration={selectedConfig.duration}
-        clipCount={uploadedImages.length || selectedConfig.images}
-        currency={currency}
-        editingTemplate={editingTemplate}
-        onEditingTemplateChange={setEditingTemplate}
-        onOpenTemplates={onOpenTemplates}
-        onTemplateSaved={onTemplateSaved}
-      />
-      )}
-
-      {/* Step 9 — Render / Video Player */}
-      {step === 8 && (
-      <div className="space-y-3">
-        {/* While clips await review the Generate button steps aside for the
-            panel — a second render must not start over a live paused job. */}
-        {/* What this render costs, assembled from the same numbers the mint
-            charges — the tier picker, the AI Write step and the avatar step
-            each showed a price, but never the total. */}
-        <div className="rounded-xl border border-white/10 bg-ink-800/40 p-4 text-sm space-y-2">
-          <div className="flex items-center justify-between gap-3">
-            <span className="text-ink-300">{tierConfig.label} · {selectedConfig.duration}s · {selectedConfig.images} photos</span>
-            <span className="text-white font-semibold tabular-nums"><CreditAmount credits={selectedConfig.credits} /></span>
-          </div>
-          {aiTalkingProfile && avatarAddonCredits != null && (
-            <div className="flex items-center justify-between gap-3">
-              <span className="text-ink-300">AI Avatar · ~{Math.round(narrationSecondsForText(script))}s narration</span>
-              <span className="text-white font-semibold tabular-nums"><CreditAmount credits={avatarAddonCredits} /></span>
+        {/* Bottom dock */}
+        <div className="qs-dock">
+          <div className="qs-dock-inner">
+            <div className="qs-dock-meta">
+              You are on <b>{QUIET_STEPS[qStep].label}</b> · Step {qStep + 1} of {QUIET_STEPS.length} · Draft saved
             </div>
-          )}
-          <div className="flex items-center justify-between gap-3 border-t border-white/10 pt-2">
-            <span className="text-white font-semibold">Total for this render</span>
-            <span className="text-purple-300 font-bold tabular-nums"><CreditAmount credits={totalCredits} /> ≈ {creditListZar(totalCredits)}</span>
+            <div className="qs-dock-actions">
+              <button type="button" className="qs-btn-ghost" onClick={() => goQ(qStep - 1)} disabled={qStep === 0 || langBusy}>← Back</button>
+              {qStep < QUIET_STEPS.length - 1 && (
+                <button type="button" className="qs-btn-ghost" onClick={() => toast.success('Draft saved')}>Save draft</button>
+              )}
+              {qStep < QUIET_STEPS.length - 1 ? (
+                <button
+                  type="button"
+                  className="qs-btn-dark"
+                  onClick={nextQ}
+                  disabled={langBusy || (qStep === 3 && (uploadedImages.length === 0 || qPhotosMissingMeta > 0))}
+                  title={qStep === 3 && uploadedImages.length === 0
+                    ? 'Add at least one property photo to continue'
+                    : qStep === 3 && qPhotosMissingMeta > 0
+                      ? `Tag every photo with a room type and a camera move — ${qPhotosMissingMeta} still untagged`
+                      : undefined}
+                >
+                  <span className="spark">✦</span> {QUIET_NEXT_LABEL[qStep]}
+                </button>
+              ) : (
+                <button type="button" className="qs-btn-dark" onClick={requestGenerate} disabled={generating}>
+                  <span className="spark">✦</span> {generating ? 'Rendering…' : `Generate video · ${totalCredits} ⚡`}
+                </button>
+              )}
+            </div>
           </div>
-          <p className="text-xs text-ink-500">
-            AI Write is charged separately (<CreditAmount credits={scriptPrice} />) when you use it. A failed render is refunded automatically.
-          </p>
         </div>
-        {!clipReview && (
-        <>
-        {/* Paid action: totalCredits is charged when the mint starts the job —
-            disclose cost and remaining balance BEFORE spending, the same
-            pattern as the AI Write confirmation. */}
-        <button 
-          onClick={() => {
-            const balance = user?.credits ?? 0;
-            const withAvatar = !!(aiTalkingProfile && avatarAddonCredits != null);
-            confirm(
-              `${tierConfig.label} · ${selectedConfig.duration}s${withAvatar ? ' with AI Avatar' : ''} costs ${creditText(totalCredits)}${withAvatar ? ` (tier ${creditText(selectedConfig.credits)} + avatar ${creditText(avatarAddonCredits)})` : narrationAddonCredits ? ` (tier ${creditText(selectedConfig.credits)} + narration ${creditText(narrationAddonCredits)})` : ''}.\n\nYou have ${creditText(balance)}. A failed render is refunded automatically.\n\nGenerate now?`,
-              { title: 'Generate video?', confirmLabel: 'Generate' },
-            ).then((ok) => {
-              if (ok) void guardAIRender(generateReel);
-            });
-          }} 
-          disabled={generating} 
-          className="btn btn-primary w-full text-lg py-4"
-        >
-          {generating ? (
-            <><span aria-hidden="true" className="inline-block h-5 w-5 shrink-0 rounded-full border-2 border-sky-200/25 border-t-sky-200 shadow-[0_0_10px_rgba(125,211,252,0.5)] animate-spin" /> Generating Video...</>
-          ) : (
-            <><Play className="w-5 h-5" /> Generate Video (<CreditAmount credits={totalCredits} />)</>
-          )}
-        </button>
-        <p className="text-xs text-ink-500 text-center">
-          Your balance: <span className="text-white font-semibold tabular-nums"><CreditAmount credits={user?.credits ?? 0} /></span> · this render costs <CreditAmount credits={totalCredits} />.
-        </p>
-        </>
-        )}
-        {!generating && clipReview && (
-          <ClipReviewPanel
-            clips={clipReview.clips}
-            rerenderCredits={rerollCredits}
-            busyIndex={rerollingIndex}
-            assembling={assemblingReview}
-            cancelling={cancelling}
-            onRerender={handleRerender}
-            onAssemble={assembleReviewedReel}
-            onCancel={cancelReviewedRender}
-          />
-        )}
-        {generating && (
-          <RenderProgressBar
-            progress={reelProgress}
-            stage={renderPhase === 'avatar'
-              ? (flashHead.jobStatus === 'processing' ? 'processing' : 'queued')
-              : (renderStatus === 'processing' ? 'processing' : renderStatus === 'queued' ? 'queued' : '')}
-            label={renderPhase === 'avatar'
-              ? 'Step 1 of 2 — rendering your AI avatar'
-              : aiTalkingProfile
-                ? 'Step 2 of 2 — rendering your video with the avatar'
-                : 'Rendering your video reel'}
-          />
-        )}
-        {/* Cancel — visible only while a render runs. cancelRender aborts the
-            in-flight job with the worker (render or avatar phase), refunds the
-            applicable charge, and unlocks the Generate button. disabled during
-            the 5s window the click itself takes so double-taps don't double-
-            send the worker cancel. */}
-        {generating && (
-          <button
-            type="button"
-            onClick={cancelRender}
-            disabled={cancelling}
-            className="btn btn-secondary w-full min-h-[48px] text-red-300 hover:text-red-200 border border-red-500/30"
-          >
-            {cancelling ? (
-              <><RefreshCw className="w-4 h-4 animate-spin" /> Cancelling… saving your credits</>
-            ) : (
-              <><X className="w-4 h-4" /> Cancel render — unused credits come back</>
-            )}
-          </button>
-        )}
-        {aiTalkingProfile && !generating && (avatarAddonCredits != null ? (
-          <p className="text-xs text-ink-400 text-center">
-            Includes the AI Avatar add-on (+<CreditAmount credits={avatarAddonCredits} /> for ≈{Math.round(narrationSecondsForText(script))}s of narration): the avatar renders first, then the video with the avatar in the top-left corner — its voiceover replaces the reel's narration.
-          </p>
-        ) : (
-          <p className="text-xs text-red-300 text-center">
-            ⚠ The voiceover script is over the {FLASHHEAD_MAX_SECONDS}s AI Avatar cap (~{Math.floor(FLASHHEAD_MAX_SECONDS * NARRATION_WORDS_PER_SEC)} words) — shorten it on Step 5 or switch the avatar off on Step 6.
-          </p>
-        ))}
-        {!generating && lastRenderUrl && (
-          <div className="flex items-center justify-end gap-4">
-            <button
-              type="button"
-              onClick={() => { setLastRenderUrl(null); setShareOpen(false); toast.info('Finished video cleared from this page — it stays in Projects', 'Step 8'); }}
-              className="text-xs text-ink-400 hover:text-red-400"
-            >
-              Clear video
-            </button>
+
+        {/* Full preview modal */}
+        {qPreviewOpen && (
+          <div className="qs-modal-scrim" onClick={e => { if (e.target === e.currentTarget) setQPreviewOpen(false); }}>
+            <div className="qs-modal-card" role="dialog" aria-modal="true" aria-label="Reel preview">
+              <button type="button" className="qs-modal-close" onClick={() => setQPreviewOpen(false)} aria-label="Close preview">×</button>
+              <div className="qs-preview-grid">
+                <div className="qs-modal-stage">{qReel(420)}</div>
+                <div>
+                  <p className="qs-eyebrow" style={{ marginBottom: 8 }}><span className="qs-dot" /> Full preview</p>
+                  <h3 className="qs-modal-title">{qShortAddress}</h3>
+                  <p className="qs-modal-sub">A {selectedConfig.duration}-second {tierConfig.label} reel · {aspectRatio} {qAspectShort}</p>
+                  <div style={{ display: 'grid', gap: 7, borderTop: '1px solid var(--qs-line-2)', borderBottom: '1px solid var(--qs-line-2)', padding: '11px 0', margin: '12px 0' }}>
+                    <div className="qs-summary-row"><span>Tier</span><b>{tierConfig.label} · {selectedConfig.duration}s</b></div>
+                    <div className="qs-summary-row"><span>Format</span><b>{aspectRatio} {qAspectShort}</b></div>
+                    <div className="qs-summary-row"><span>Photos</span><b>{uploadedImages.length} tagged</b></div>
+                    <div className="qs-summary-row"><span>Voice</span><b>{noNarration ? 'Music only' : `${qVoiceName} · ${qLangLabel}`}</b></div>
+                    <div className="qs-summary-row"><span>Extras</span><b>{qExtrasSummary}</b></div>
+                    <div className="qs-summary-row"><span>Text overlay</span><b>{textLayers.length ? qOverlayLabel : 'None'}</b></div>
+                  </div>
+                  <p className="qs-hint" style={{ marginBottom: 12 }}>This is a visual preview of the layout. The final reel renders with motion, voiceover and music.</p>
+                  <button type="button" className="qs-btn-outline" onClick={() => setQPreviewOpen(false)}>Back to studio</button>
+                </div>
+              </div>
+            </div>
           </div>
         )}
-        {!generating && lastRenderUrl && (
-          <div className="rounded-xl overflow-hidden border border-white/10 bg-black">
-            {/* eslint-disable-next-line jsx-a11y/media-has-caption */}
-            <video
-              controls
-              playsInline
-              src={lastRenderUrl}
-              className="w-full max-h-[420px]"
-              aria-label="Rendered video preview"
-            />
-          </div>
-        )}
-        {!generating && lastRenderUrl && (
-          <p className="text-xs text-ink-500 text-center">
-            Your reel is kept for {RETENTION_DAYS} days — download it from the share sheet to keep it.
-          </p>
-        )}
-        {!generating && lastRenderUrl && (
-          <button
-            onClick={() => setShareOpen(true)}
-            className="btn btn-primary w-full min-h-[48px]"
-          >
-            <Share2 className="w-4 h-4" /> Share to social media
-          </button>
-        )}
+
+        {shareSheet}
       </div>
-      )}
-      {/* Wizard nav — Back / Next. The language check and the photos gate
-          on step 3 hold Next back; the language check also holds Back (both
-          buttons wait out the same in-flight verdict, so the step can't be
-          left mid-check either). */}
-      <div className="flex items-center justify-between gap-3 pt-2 border-t border-white/5">
-        <button
-          type="button"
-          onClick={prevStep}
-          disabled={step === 0 || langBusy}
-          title={langBusy ? (langTranslating ? `Translating the script to ${langCheck.languageLabel}…` : 'Waiting for the script language check to finish…') : undefined}
-          className="btn btn-ghost min-h-[44px] px-4 disabled:opacity-40"
-        >
-          ← Back
-        </button>
-        <span className="text-xs text-ink-500 text-center" aria-live="polite">
-          {langTranslating
-            ? `Translating the script to ${langCheck.languageLabel}…`
-            : langChecking
-              ? 'Checking the script language…'
-              : `Step ${step + 1} of ${WIZARD_STEPS.length} — ${WIZARD_STEPS[step].label}`}
-        </span>
-        {step < WIZARD_STEPS.length - 1 ? (
-          <button
-            type="button"
-            onClick={nextStep}
-            disabled={langBusy || photosBlocked}
-            aria-disabled={!canNext}
-            className={`btn btn-primary min-h-[44px] px-6 disabled:opacity-40${langMismatch && !langBusy && !photosBlocked ? ' opacity-60' : ''}`}
-            title={canNext ? undefined : langTranslating ? `Translating the script to ${langCheck.languageLabel}…` : langChecking ? 'Waiting for the script language check to finish…' : photosBlocked ? (uploadedImages.length === 0 ? 'Add at least one property photo to continue' : `Tag every photo with a room type and a camera move — ${photosMissingMeta} still untagged`) : `Choose "Translate to ${langCheck.languageLabel}" or "Keep as is" under the Voiceover Script to continue`}
-          >
-            Next →
-          </button>
-        ) : <div className="w-24" />}
-      </div>
-      {shareOpen && lastRenderUrl && (
-        <ShareSheet
-          videoUrl={lastRenderUrl}
-          caption={script.slice(0, 120)}
-          hashtags={['PropertyForSale', 'SouthAfrica', 'RealEstate']}
-          onClose={() => setShareOpen(false)}
-        />
-      )}
-    </div>
-  );
+    );
 }

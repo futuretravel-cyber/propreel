@@ -708,7 +708,7 @@ export default function EnhancedBilling() {
                     <Pie data={usageByType} cx="50%" cy="50%" innerRadius={50} outerRadius={80} dataKey="value" paddingAngle={3} label={({ name, percent }) => `${name} ${(percent * 100).toFixed(0)}%`}>
                       {usageByType.map((entry, i) => <Cell key={i} fill={entry.color} />)}
                     </Pie>
-                    <Tooltip contentStyle={{ background: '#1e2338', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '12px', color: '#fff' }} />
+                    <Tooltip contentStyle={{ background: '#ffffff', border: '1px solid rgba(21,21,19,0.14)', borderRadius: '12px', color: '#151513' }} />
                   </PieChart>
                 </ResponsiveContainer>
               )}
@@ -718,10 +718,10 @@ export default function EnhancedBilling() {
               <h3 className="font-semibold text-white mb-4">Monthly Credit Trend</h3>
               <ResponsiveContainer width="100%" height={220}>
                 <BarChart data={monthlyTrend}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" />
-                  <XAxis dataKey="month" stroke="#7f8aab" fontSize={12} />
-                  <YAxis stroke="#7f8aab" fontSize={12} allowDecimals={false} />
-                  <Tooltip contentStyle={{ background: '#1e2338', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '12px', color: '#fff' }} />
+                  <CartesianGrid strokeDasharray="3 3" stroke="rgba(21,21,19,0.06)" />
+                  <XAxis dataKey="month" stroke="#77756c" fontSize={12} />
+                  <YAxis stroke="#77756c" fontSize={12} allowDecimals={false} />
+                  <Tooltip contentStyle={{ background: '#ffffff', border: '1px solid rgba(21,21,19,0.14)', borderRadius: '12px', color: '#151513' }} />
                   <Bar dataKey="spent" fill="#800080" radius={[4, 4, 0, 0]} />
                 </BarChart>
               </ResponsiveContainer>

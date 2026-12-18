@@ -22,7 +22,7 @@ export default function MobileNav() {
         </NavLink>
 
         <NavLink
-          to="/dashboard/video"
+          to="/quiet-studio"
           aria-label="Create"
           className={({ isActive }) =>
             `flex-1 min-w-0 flex flex-col items-center gap-1 px-1 py-2 rounded-xl transition ${isActive ? 'text-purple-400' : 'text-ink-500'}`

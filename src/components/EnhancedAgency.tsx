@@ -477,10 +477,10 @@ This removes their account, projects and sign-ins — it cannot be undone. The e
               <h3 className="font-semibold text-white mb-4">Credits by Member</h3>
               <ResponsiveContainer width="100%" height={250}>
                 <BarChart data={chartData}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" />
-                  <XAxis dataKey="name" stroke="#7f8aab" fontSize={12} />
-                  <YAxis stroke="#7f8aab" fontSize={12} allowDecimals={false} />
-                  <Tooltip contentStyle={{ background: '#1e2338', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '12px', color: '#fff' }} />
+                  <CartesianGrid strokeDasharray="3 3" stroke="rgba(21,21,19,0.06)" />
+                  <XAxis dataKey="name" stroke="#77756c" fontSize={12} />
+                  <YAxis stroke="#77756c" fontSize={12} allowDecimals={false} />
+                  <Tooltip contentStyle={{ background: '#ffffff', border: '1px solid rgba(21,21,19,0.14)', borderRadius: '12px', color: '#151513' }} />
                   <Bar dataKey="credits" fill="#800080" radius={[4, 4, 0, 0]} name="Credits remaining" />
                 </BarChart>
               </ResponsiveContainer>
@@ -826,10 +826,10 @@ function AgencyLiveUsage({ userId }: { userId: string }) {
           <div className="h-[200px]">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={chartData} margin={{ top: 4, right: 4, bottom: 0, left: -24 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.06)" />
-                <XAxis dataKey="day" tick={{ fill: '#8b8b9e', fontSize: 10 }} tickLine={false} axisLine={{ stroke: 'rgba(255,255,255,0.08)' }} interval={Math.max(0, Math.floor(chartData.length / 12) - 1)} />
-                <YAxis tick={{ fill: '#8b8b9e', fontSize: 11 }} tickLine={false} axisLine={false} allowDecimals={false} />
-                <Tooltip contentStyle={{ background: '#1a1a24', border: '1px solid rgba(255,255,255,0.1)', borderRadius: 8, fontSize: 12 }} labelStyle={{ color: '#c9c9d4' }} cursor={{ fill: 'rgba(255,255,255,0.04)' }} />
+                <CartesianGrid strokeDasharray="3 3" stroke="rgba(21,21,19,0.08)" />
+                <XAxis dataKey="day" tick={{ fill: '#77756c', fontSize: 10 }} tickLine={false} axisLine={{ stroke: 'rgba(21,21,19,0.14)' }} interval={Math.max(0, Math.floor(chartData.length / 12) - 1)} />
+                <YAxis tick={{ fill: '#77756c', fontSize: 11 }} tickLine={false} axisLine={false} allowDecimals={false} />
+                <Tooltip contentStyle={{ background: '#ffffff', border: '1px solid rgba(21,21,19,0.14)', borderRadius: 8, fontSize: 12 }} labelStyle={{ color: '#151513' }} cursor={{ fill: 'rgba(21,21,19,0.05)' }} />
                 <Bar dataKey="credits" name="Credits" fill="#7c3aed" radius={[3, 3, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
@@ -1150,13 +1150,13 @@ function AgencyRenderHistory({ userId }: { userId: string }) {
           <div className="h-[160px]">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={perAgent} margin={{ top: 4, right: 4, bottom: 0, left: -24 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.06)" />
-                <XAxis dataKey="name" tick={{ fill: '#8b8b9e', fontSize: 11 }} tickLine={false} axisLine={{ stroke: 'rgba(255,255,255,0.08)' }} />
-                <YAxis tick={{ fill: '#8b8b9e', fontSize: 11 }} tickLine={false} axisLine={false} allowDecimals={false} />
+                <CartesianGrid strokeDasharray="3 3" stroke="rgba(21,21,19,0.08)" />
+                <XAxis dataKey="name" tick={{ fill: '#77756c', fontSize: 11 }} tickLine={false} axisLine={{ stroke: 'rgba(21,21,19,0.14)' }} />
+                <YAxis tick={{ fill: '#77756c', fontSize: 11 }} tickLine={false} axisLine={false} allowDecimals={false} />
                 <Tooltip
-                  contentStyle={{ background: '#1a1a24', border: '1px solid rgba(255,255,255,0.1)', borderRadius: 8, fontSize: 12 }}
-                  labelStyle={{ color: '#c9c9d4' }}
-                  cursor={{ fill: 'rgba(255,255,255,0.04)' }}
+                  contentStyle={{ background: '#ffffff', border: '1px solid rgba(21,21,19,0.14)', borderRadius: 8, fontSize: 12 }}
+                  labelStyle={{ color: '#151513' }}
+                  cursor={{ fill: 'rgba(21,21,19,0.05)' }}
                 />
                 <Bar dataKey="renders" name="Finished renders" fill="#7c3aed" radius={[4, 4, 0, 0]} />
               </BarChart>

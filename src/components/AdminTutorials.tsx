@@ -29,22 +29,22 @@ const CATEGORIES = [
  * open the live tool next to the video and spot mismatched copy).
  */
 const CATEGORY_TOOL_LINK: Record<string, string> = {
-  'Photo Editor': '/dashboard/photo-editor',
-  'Virtual Staging': '/dashboard/photo-editor?tab=staging',
-  'Furniture Removal': '/dashboard/photo-editor?tab=removal',
-  'Twilight': '/dashboard/photo-editor?tab=twilight',
-  'AI Avatar Video': '/dashboard/video',
+  'Photo Editor': '/photo-editor',
+  'Virtual Staging': '/photo-editor?tab=staging',
+  'Furniture Removal': '/photo-editor?tab=removal',
+  'Twilight': '/photo-editor?tab=twilight',
+  'AI Avatar Video': '/quiet-studio',
   'Property Description': '/dashboard/description',
   'Social Media': '/dashboard/social',
-  'AI Writer': '/dashboard/video',
+  'AI Writer': '/quiet-studio',
   'Billing & ⚡ Credits': '/dashboard/credits',
 };
 
 const TOOL_LABEL: Record<string, string> = {
-  '/dashboard/photo-editor': 'Photo Editor',
+  '/photo-editor': 'Photo Editor',
   '/dashboard/description': 'Property Description',
   '/dashboard/social': 'Social Media',
-  '/dashboard/video': 'Video Generator',
+  '/quiet-studio': 'Video Generator',
   '/dashboard/credits': 'Credits',
 };
 

@@ -1,11 +1,10 @@
 interface CostHeaderProps {
   costCredits: number | null;
-  costLabel: string;
   chargedWhen: string;
   randValue?: string;
 }
 
-export default function CostHeader({ costCredits, costLabel, chargedWhen, randValue }: CostHeaderProps) {
+export default function CostHeader({ costCredits, chargedWhen, randValue }: CostHeaderProps) {
   const credits = costCredits != null ? costCredits : null;
   // The bolt goes AFTER the number and only once: an inline Zap icon here made
   // the row read "⚡ 3 ⚡". The card badge already carries the icon.

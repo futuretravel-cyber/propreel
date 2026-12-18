@@ -19,13 +19,18 @@ import {
   ChevronRight, Loader2, FileText, Pencil, Save,
 } from 'lucide-react';
 import { useCredit } from '../context/AuthContext';
-import { queueVideoRender } from '../lib/videoPrefill';
+import { queueVideoRender, listingFieldsFromProject } from '../lib/videoPrefill';
+import AreaUnitToggle from './AreaUnitToggle';
+import CurrencySelect from './CurrencySelect';
+import { normalizeAreaUnit, convertArea, areaUnitPrompt, type AreaUnit } from '../../lib/areaUnits';
+import { normalizeCurrency, formatMoney, formatMoneyWithCode, currencyPrompt } from '../../lib/currencies';
 import { useToast } from '../context/ToastContext';
 import { useConfirm } from '../context/ConfirmContext';
 import { PropReelAPI, useUploadWait, type Project } from '../lib/api';
 import { formatZar, downloadText, downloadRemoteFile } from '../lib/utils';
-import { TONES, RETENTION_NOTICE, PROVINCES, PROPERTY_TYPES } from '../lib/constants';
+import { TONES, RETENTION_NOTICE, REGIONS, PROPERTY_TYPES } from '../lib/constants';
 import FeatureChips from './FeatureChips';
+import SearchableCountrySelect from './SearchableCountrySelect';
 import CurrencyInput from './CurrencyInput';
 import ErrorBoundary from './ErrorBoundary';
 import { geocodeAddress, findNearbyAmenities } from '../lib/propertyListing';
@@ -36,7 +41,7 @@ import { jobHeaders } from '../lib/workerAuth';
 import { DESCRIPTION_CREDITS as DESCRIPTION_RENDER_COST } from '../../lib/renderPricing'; // server-priced (mint is the charge)
 const NEW_LISTING_COST = 2; // ⚡ charged server-side when a listing is saved
 
-export { PROVINCES, PROPERTY_TYPES };
+export { REGIONS, PROPERTY_TYPES };
 
 const TONE_BLURBS: Record<string, string> = {
   Professional: 'Clear, factual and authoritative. Ideal for corporate buyers.',
@@ -138,6 +143,7 @@ function ListingCard({
   const [menu, setMenu] = useState(false);
   const status = marketState(project);
   const cover = project.thumbnailUrl || project.photos?.[0];
+  const areaUnit = normalizeAreaUnit(project.areaUnit);
 
   return (
     <div className="card-dark overflow-hidden group relative">
@@ -183,7 +189,7 @@ function ListingCard({
       <div className="p-4 space-y-2">
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0">
-            <p className="text-lg font-bold text-white">{project.price ? formatZar(project.price) : 'Price on request'}</p>
+            <p className="text-lg font-bold text-white">{project.price ? formatMoney(project.price, project.currency) : 'Price on request'}</p>
             <p className="text-sm text-ink-300 truncate">{project.propertyType} · {project.suburb || project.city || '—'}</p>
             <p className="text-xs text-ink-500 flex items-center gap-1 truncate">
               <MapPin className="w-3 h-3 shrink-0" /> {[project.address, project.suburb, project.city].filter(Boolean).join(', ')}
@@ -194,7 +200,7 @@ function ListingCard({
           <Spec icon={<BedDouble className="w-3.5 h-3.5" />} value={project.bedrooms} label="Bedrooms" />
           <Spec icon={<Bath className="w-3.5 h-3.5" />} value={project.bathrooms} label="Bathrooms" />
           <Spec icon={<Car className="w-3.5 h-3.5" />} value={project.garages} label="Garages" />
-          <Spec icon={<Square className="w-3.5 h-3.5" />} value={project.erfSize ? `${project.erfSize}m²` : ''} label="Erf size" />
+          <Spec icon={<Square className="w-3.5 h-3.5" />} value={project.erfSize ? `${project.erfSize} ${areaUnit}` : ''} label="Erf size" />
         </div>
         <div className="flex items-center gap-2 pt-1">
           {status === 'DRAFT' ? (
@@ -232,13 +238,13 @@ function ListingCard({
 
 interface DraftDetails {
   street: string; suburb: string; city: string; province: string; propertyType: string;
-  beds: string; baths: string; garages: string; erf: string; floor: string; price: string;
+  beds: string; baths: string; garages: string; erf: string; floor: string; areaUnit: AreaUnit; price: string; currency: string;
   features: string[];
 }
 
 const emptyDraft: DraftDetails = {
-  street: '', suburb: '', city: '', province: 'Western Cape', propertyType: 'House',
-  beds: '3', baths: '2', garages: '1', erf: '', floor: '', price: '', features: [],
+  street: '', suburb: '', city: '', province: '', propertyType: 'House',
+  beds: '3', baths: '2', garages: '1', erf: '', floor: '', areaUnit: 'm²', price: '', currency: 'ZAR', features: [],
 };
 
 const STEPS = ['Property Details', 'Photos', 'Description', 'Export'];
@@ -254,17 +260,26 @@ export function ListingWizard({ onClose, onSaved, initial }: { onClose: () => vo
     street: initial.address || '',
     suburb: initial.suburb || '',
     city: initial.city || '',
-    province: initial.province || 'Western Cape',
+    province: initial.province || '',
     propertyType: initial.propertyType || 'House',
     beds: initial.bedrooms != null ? String(initial.bedrooms) : '',
     baths: initial.bathrooms != null ? String(initial.bathrooms) : '',
     garages: initial.garages != null ? String(initial.garages) : '',
     erf: initial.erfSize ? String(initial.erfSize) : '',
     floor: initial.floorSize ? String(initial.floorSize) : '',
+    areaUnit: normalizeAreaUnit(initial.areaUnit),
     price: initial.price ? String(initial.price) : '',
+    currency: normalizeCurrency(initial.currency),
     features: initial.features || [],
   } : emptyDraft);
   const set = (k: keyof DraftDetails) => (e: any) => setD(prev => ({ ...prev, [k]: e.target.value }));
+  const areaUnit = normalizeAreaUnit(d.areaUnit);
+  const currency = normalizeCurrency(d.currency);
+  const changeAreaUnit = (next: AreaUnit) => setD(prev => {
+    const from = normalizeAreaUnit(prev.areaUnit);
+    if (from === next) return { ...prev, areaUnit: next };
+    return { ...prev, areaUnit: next, erf: convertArea(prev.erf, from, next), floor: convertArea(prev.floor, from, next) };
+  });
 
   // Step 1 extras — address verification (OSM geocode + amenities)
   const [verifying, setVerifying] = useState(false);
@@ -368,15 +383,19 @@ export function ListingWizard({ onClose, onSaved, initial }: { onClose: () => vo
         {
           tone,
           address: fullAddress || `${d.suburb}, ${d.city}`,
-          price: d.price ? `R${Number(d.price).toLocaleString('en-ZA')}` : '',
+          price: d.price ? formatMoneyWithCode(d.price, currency) : '',
+          currency: currencyPrompt(currency),
+          currency_code: currency,
           bedrooms: d.beds,
           bathrooms: d.baths,
           garages: d.garages,
           property_type: d.propertyType,
+          area_unit: areaUnitPrompt(areaUnit),
+          erf_size: d.erf ? `${d.erf} ${areaUnit}` : '',
+          floor_size: d.floor ? `${d.floor} ${areaUnit}` : '',
           key_features: d.features.join(', '),
           extra_features: instructions,
           nearby_amenities: amenities.join('; '),
-          currency: 'ZAR (South African Rand) — always write prices with the decimal system, e.g. R12 500 000,00',
         },
         photos.slice(0, 4),
         authHeaders
@@ -414,13 +433,13 @@ export function ListingWizard({ onClose, onSaved, initial }: { onClose: () => vo
   // Private Property — labelled sections, bulleted features, clear closing.
   // These used to be byte-identical apart from the filename.
   const portalText = (portal: 'property24' | 'privateproperty') => {
-    const price = d.price ? `R ${Number(d.price).toLocaleString('en-ZA')}` : '';
+    const price = d.price ? formatMoneyWithCode(d.price, currency) : '';
     const specs = [
       d.beds && `${d.beds} bed`,
       d.baths && `${d.baths} bath`,
       d.garages && `${d.garages} garage`,
-      d.erf && `Erf ${d.erf} m²`,
-      d.floor && `Floor ${d.floor} m²`,
+      d.erf && `Erf ${d.erf} ${areaUnit}`,
+      d.floor && `Floor ${d.floor} ${areaUnit}`,
     ].filter(Boolean) as string[];
     const lines =
       portal === 'property24'
@@ -435,7 +454,7 @@ export function ListingWizard({ onClose, onSaved, initial }: { onClose: () => vo
             `\nListed by ${user?.fullName || ''} — ${user?.email || ''}`,
           ]
         : [
-            `${d.propertyType} for sale in ${d.suburb || d.city || 'South Africa'}`,
+            `${d.propertyType} for sale in ${d.suburb || d.city || 'your market'}`,
             '',
             `Price: ${price || 'On request'}`,
             fullAddress ? `Address: ${fullAddress}` : '',
@@ -476,6 +495,8 @@ export function ListingWizard({ onClose, onSaved, initial }: { onClose: () => vo
           ...(complete ? (publishDraft ? { marketStatus: 'ACTIVE' as const } : {}) : { marketStatus: 'DRAFT' as const }),
           ...(Number(d.erf) ? { erfSize: Number(d.erf) } : {}),
           ...(Number(d.floor) ? { floorSize: Number(d.floor) } : {}),
+          areaUnit: d.areaUnit,
+          currency: d.currency,
         } as any);
         if (publishDraft && initial.listingFeeCharged === false) await refresh(); // fee taken server-side
         toast.success(publishDraft ? 'Draft published to your portfolio' : 'Listing updated');
@@ -513,6 +534,8 @@ export function ListingWizard({ onClose, onSaved, initial }: { onClose: () => vo
         marketStatus: 'ACTIVE' as const,
         ...(Number(d.erf) ? { erfSize: Number(d.erf) } : {}),
         ...(Number(d.floor) ? { floorSize: Number(d.floor) } : {}),
+        areaUnit: d.areaUnit,
+        currency: d.currency,
       } as any;
       if (draftId) {
         // The draft was saved free — the server takes the 2-credit fee on
@@ -556,6 +579,8 @@ export function ListingWizard({ onClose, onSaved, initial }: { onClose: () => vo
         marketStatus: 'DRAFT' as const,
         ...(Number(d.erf) ? { erfSize: Number(d.erf) } : {}),
         ...(Number(d.floor) ? { floorSize: Number(d.floor) } : {}),
+        areaUnit: d.areaUnit,
+        currency: d.currency,
       } as any;
       const rowId = initial?.id ?? draftId;
       if (rowId) {
@@ -611,10 +636,13 @@ export function ListingWizard({ onClose, onSaved, initial }: { onClose: () => vo
               </div>
               <input className={inputCls} placeholder="Suburb *" value={d.suburb} onChange={set('suburb')} />
               <input className={inputCls} placeholder="City" value={d.city} onChange={set('city')} />
-              <select className={inputCls} value={d.province} onChange={set('province')} aria-label="Province">
-                <option value="">Select province…</option>
-                {PROVINCES.map(p => <option key={p} value={p}>{p}</option>)}
-              </select>
+              <SearchableCountrySelect
+                value={d.province || ''}
+                onChange={v => setD(prev => ({ ...prev, province: v }))}
+                placeholder="Select country…"
+                ariaLabel="Country"
+                light
+              />
               <select className={inputCls} value={d.propertyType} onChange={set('propertyType')} aria-label="Property Type">
                 {PROPERTY_TYPES.map(t => <option key={t} value={t}>{t}</option>)}
               </select>
@@ -644,9 +672,14 @@ export function ListingWizard({ onClose, onSaved, initial }: { onClose: () => vo
               <div><label className="label-light">Bedrooms</label><input type="number" min="0" className={inputCls} value={d.beds} onChange={set('beds')} /></div>
               <div><label className="label-light">Bathrooms</label><input type="number" min="0" className={inputCls} value={d.baths} onChange={set('baths')} /></div>
               <div><label className="label-light">Garages</label><input type="number" min="0" className={inputCls} value={d.garages} onChange={set('garages')} /></div>
-              <div><label className="label-light">Erf Size (m²)</label><input type="number" min="0" className={inputCls} value={d.erf} onChange={set('erf')} placeholder="600" /></div>
-              <div><label className="label-light">Floor Size (m²)</label><input type="number" min="0" className={inputCls} value={d.floor} onChange={set('floor')} placeholder="280" /></div>
-              <div><label className="label-light">Asking Price (R) *</label><CurrencyInput className={inputCls} value={d.price} onChange={v => setD(prev => ({ ...prev, price: v }))} placeholder="3,500,000" aria-label="Asking price in rand" /></div>
+              <div className="col-span-2 md:col-span-3 flex items-center justify-between gap-3">
+                <span className="label-light mb-0">Property Size</span>
+                <AreaUnitToggle light value={areaUnit} onChange={changeAreaUnit} />
+              </div>
+              <div><label className="label-light">Erf Size ({areaUnit})</label><input type="number" min="0" className={inputCls} value={d.erf} onChange={set('erf')} placeholder={areaUnit === 'm²' ? '600' : '6,458'} /></div>
+              <div><label className="label-light">Floor Size ({areaUnit})</label><input type="number" min="0" className={inputCls} value={d.floor} onChange={set('floor')} placeholder={areaUnit === 'm²' ? '280' : '3,014'} /></div>
+              <div><label className="label-light">Asking Price ({currency}) *</label><CurrencyInput className={inputCls} value={d.price} onChange={v => setD(prev => ({ ...prev, price: v }))} placeholder="3,500,000" aria-label={`Asking price in ${currency}`} /></div>
+              <div><label className="label-light" htmlFor="listing-wizard-currency">Currency</label><CurrencySelect id="listing-wizard-currency" light value={currency} onChange={code => setD(prev => ({ ...prev, currency: code }))} /></div>
             </div>
           </div>
 
@@ -778,18 +811,18 @@ export function ListingWizard({ onClose, onSaved, initial }: { onClose: () => vo
         <div className="space-y-5">
           <div>
             <h3 className="text-lg font-bold text-ink-900">Export Listing</h3>
-            <p className="text-sm text-ink-600">Export your listing description and photos for South African property portals.</p>
+            <p className="text-sm text-ink-600">Export your listing description and photos for international property portals.</p>
           </div>
 
           <div className="bg-ink-50 rounded-xl p-4">
             <h4 className="font-semibold text-ink-900 mb-3">Listing Summary</h4>
             <div className="grid grid-cols-2 md:grid-cols-4 gap-y-2 gap-x-4 text-sm">
               <p className="text-ink-600">Type: <span className="text-ink-900">{d.propertyType}</span></p>
-              <p className="text-ink-600">Price: <span className="text-purple-700 font-semibold">{d.price ? formatZar(Number(d.price)) : '—'}</span></p>
+              <p className="text-ink-600">Price: <span className="text-purple-700 font-semibold">{d.price ? formatMoneyWithCode(d.price, currency) : '—'}</span></p>
               <p className="text-ink-600">Beds: <span className="text-ink-900">{d.beds || '—'}</span></p>
               <p className="text-ink-600">Baths: <span className="text-ink-900">{d.baths || '—'}</span></p>
               <p className="text-ink-600">Garages: <span className="text-ink-900">{d.garages || '—'}</span></p>
-              <p className="text-ink-600">Erf: <span className="text-ink-900">{d.erf ? `${d.erf}m²` : '—'}</span></p>
+              <p className="text-ink-600">Erf: <span className="text-ink-900">{d.erf ? `${d.erf} ${areaUnit}` : '—'}</span></p>
               <p className="text-ink-600">Suburb: <span className="text-ink-900">{d.suburb || '—'}</span></p>
               <p className="text-ink-600">Photos: <span className="text-ink-900">{photos.length}</span></p>
             </div>
@@ -807,14 +840,14 @@ export function ListingWizard({ onClose, onSaved, initial }: { onClose: () => vo
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
               <div className="bg-ink-50 rounded-xl p-4 space-y-3">
                 <p className="text-sm font-semibold text-ink-900 flex items-center gap-2"><span className="w-2.5 h-2.5 rounded-full bg-red-500 inline" /> Property24</p>
-                <p className="text-xs text-ink-600">SA's largest property portal. Formatted for their listing submission requirements.</p>
+                <p className="text-xs text-ink-600">Major property portal. Formatted for their listing submission requirements.</p>
                 <button onClick={() => downloadText('property24-listing.txt', portalText('property24'))} className="btn w-full bg-red-600 hover:bg-red-500 text-white text-sm">
                   <Download className="w-4 h-4" /> Download for Property24
                 </button>
               </div>
               <div className="bg-ink-50 rounded-xl p-4 space-y-3">
                 <p className="text-sm font-semibold text-ink-900 flex items-center gap-2"><span className="w-2.5 h-2.5 rounded-full bg-blue-600 inline" /> Private Property</p>
-                <p className="text-xs text-ink-600">Second-largest SA portal. Optimised description length and feature format.</p>
+                <p className="text-xs text-ink-600">Major second portal. Optimised description length and feature format.</p>
                 <button onClick={() => downloadText('privateproperty-listing.txt', portalText('privateproperty'))} className="btn w-full bg-blue-600 hover:bg-blue-500 text-white text-sm">
                   <Download className="w-4 h-4" /> Download for Private Property
                 </button>
@@ -1141,8 +1174,8 @@ export default function PropertyListings() {
                   onPlay={() => setPlayer(p)}
                   onReel={() => {
                     if (p.videoUrl) { navigate('/dashboard/projects'); return; }
-                    queueVideoRender({ images: p.photos || [], script: p.description || '', title: p.title });
-                    navigate('/dashboard/video');
+                    queueVideoRender({ images: p.photos || [], script: p.description || '', title: p.title, listingFields: listingFieldsFromProject(p) });
+                    navigate('/quiet-studio');
                   }}
                   onStatus={s => setStatus(p, s)}
                   onDelete={() => remove(p)}

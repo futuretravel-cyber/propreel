@@ -1,5 +1,7 @@
 import { BrowserRouter, Routes, Route, Navigate, Link, useNavigate, useLocation, useSearchParams } from 'react-router-dom';
 import ErrorBoundary from './components/ErrorBoundary';
+import { QuietStudioTopBar } from './components/QuietChrome';
+import { useQuietDashboardTheme } from './lib/useQuietDashboardTheme';
 import { Tooltip } from './components/ui';
 import CookieConsent from './components/CookieConsent';
 import { trackPageView, startVisitTracking } from './lib/visitTracker';
@@ -17,7 +19,7 @@ import { useAuth, useCredit, CreditProvider, isFreeTierUser } from './context/Au
 import { ToastProvider, useToast } from './context/ToastContext';
 import { ConfirmProvider } from './context/ConfirmContext';
 import { SearchButton } from './components/GlobalSearch';
-import { DEFAULT_VOICE_LANGUAGE, PLANS, SIGNUP_BONUS, RETENTION_NOTICE, RETENTION_NOTICE_LONG, RETENTION_DAYS, SOCIAL_LINKS } from './lib/constants';
+import { DEFAULT_VOICE_LANGUAGE, SIGNUP_BONUS, RETENTION_NOTICE, RETENTION_NOTICE_LONG, RETENTION_DAYS, SOCIAL_LINKS } from './lib/constants';
 import { BUNDLES, canAccessAgency } from '../lib/bundles';
 import { CREDIT_EXPIRY_RULE, CREDIT_ROLLOVER_RULE } from '../lib/creditPolicy';
 import PhoneInput from './components/PhoneInput';
@@ -31,14 +33,13 @@ import { CREDIT_PACK_RAND, IMAGE_EDIT_CREDITS, STAGING_EDIT_CREDITS, DESCRIPTION
 import { TIERS } from '../lib/videoTiers';
 import { useVoiceoverLanguageCheck } from './lib/useVoiceoverLanguageCheck';
 import { takeVideoRender } from './lib/videoPrefill';
-import TemplatesTab from './components/TemplatesTab';
 import { TemplatesAPI } from './lib/templatesApi';
 import {
-  DEFAULT_BRAND_KIT, listingFieldsToVariables, repositionLayersForAspect,
+  DEFAULT_BRAND_KIT, repositionLayersForAspect,
   type AspectRatio, type BrandKit, type CurrencyCode, type TextLayer,
-  type TextTemplate, type UserFont,
+  type UserFont,
 } from '../lib/textTemplates';
-import { Video, Sofa, Trash2, Share2, LayoutDashboard, List, BarChart3, CreditCard, Building2, Settings, Shield, Star, Check, X, Menu, LogOut, Zap, Crown, Sparkles, Loader2, Clock, AlertCircle, AlertTriangle, RefreshCw, Mail, MapPin, ChevronDown, Camera, Palette, Moon as MoonIcon, Bell, FileText, XCircle, User, Keyboard, HelpCircle, FolderOpen, GraduationCap, PiggyBank, Facebook, Twitter, Youtube, Instagram, Linkedin, MessageCircle, Music2 } from 'lucide-react';
+import { Video, Trash2, Share2, LayoutDashboard, List, BarChart3, CreditCard, Building2, Settings, Shield, Star, Check, X, Menu, LogOut, Zap, Crown, Sparkles, Loader2, Clock, AlertCircle, AlertTriangle, RefreshCw, Mail, MapPin, ChevronDown, Camera, Palette, Bell, FileText, XCircle, User, Keyboard, HelpCircle, FolderOpen, GraduationCap, PiggyBank, Facebook, Twitter, Youtube, Instagram, Linkedin, MessageCircle, Music2 } from 'lucide-react';
 import CreditAmount, { creditText } from './components/CreditAmount';
 
 import { lazy, Suspense } from 'react';
@@ -117,8 +118,8 @@ function AgentBranding() {
 function SecuritySettings() {
   return <Suspense fallback={<DashboardSkeleton />}><SecuritySettingsBase /></Suspense>;
 }
-// ShareSheet / ImageWorkbench / AITalkingProfile wrappers live in
-// src/components/ui.tsx now — the tool modules need them too.
+// ShareSheet / ImageWorkbench wrappers live in src/components/ui.tsx
+// now — the tool modules need them too.
 // Rendered outside AppRoutes (no surrounding Suspense) — keep their own.
 function OnboardingTutorial(props: ComponentProps<typeof OnboardingTutorialBase>) {
   return <Suspense fallback={null}><OnboardingTutorialBase {...props} /></Suspense>;
@@ -134,16 +135,13 @@ const VideoWizardBase = lazy(() => import('./components/VideoWizard').then(m => 
 const BudgetVideoWizardBase = lazy(() => import('./components/BudgetVideoWizard').then(m => ({ default: m.BudgetVideoTab })));
 const DescriptionTabBase = lazy(() => import('./components/DescriptionTab').then(m => ({ default: m.DescriptionTab })));
 const SocialTabBase = lazy(() => import('./components/SocialTab').then(m => ({ default: m.SocialTab })));
-const PhotoEditorTabBase = lazy(() => import('./components/PhotoEditorTabs').then(m => ({ default: m.PhotoEditorTab })));
-const StagingTabBase = lazy(() => import('./components/PhotoEditorTabs').then(m => ({ default: m.StagingTab })));
-const RemovalTabBase = lazy(() => import('./components/PhotoEditorTabs').then(m => ({ default: m.RemovalTab })));
-const TwilightTabBase = lazy(() => import('./components/PhotoEditorTabs').then(m => ({ default: m.TwilightTab })));
+const QuietPhotoStudioBase = lazy(() => import('./components/QuietPhotoStudio'));
 
 function VideoTab(props: ComponentProps<typeof VideoWizardBase>) {
   return <Suspense fallback={<DashboardSkeleton />}><VideoWizardBase {...props} /></Suspense>;
 }
 function BudgetVideoTab() {
-  return <Suspense fallback={<DashboardSkeleton />}><BudgetVideoWizardBase /></Suspense>;
+  return <Suspense fallback={null}><BudgetVideoWizardBase /></Suspense>;
 }
 function DescriptionTab() {
   return <Suspense fallback={<DashboardSkeleton />}><DescriptionTabBase /></Suspense>;
@@ -151,17 +149,8 @@ function DescriptionTab() {
 function SocialTab() {
   return <Suspense fallback={<DashboardSkeleton />}><SocialTabBase /></Suspense>;
 }
-function PhotoEditorTab() {
-  return <Suspense fallback={null}><PhotoEditorTabBase /></Suspense>;
-}
-function StagingTab() {
-  return <Suspense fallback={null}><StagingTabBase /></Suspense>;
-}
-function RemovalTab() {
-  return <Suspense fallback={null}><RemovalTabBase /></Suspense>;
-}
-function TwilightTab() {
-  return <Suspense fallback={null}><TwilightTabBase /></Suspense>;
+function QuietPhotoStudioTab() {
+  return <Suspense fallback={null}><QuietPhotoStudioBase /></Suspense>;
 }
 
 // Keyboard shortcuts modal
@@ -1515,6 +1504,7 @@ function RegisterPage() {
 // ═══════════════════════════════════════════════════════════════════════════
 
 function DashboardLayout({ children }: { children: React.ReactNode }) {
+  useQuietDashboardTheme();
   const { user, balance, logout, isAdmin, lowCreditWarning, acknowledgeLowCredit } = useAuth();
   // Free-tier conversion nudge surfaces (banner + LowCreditNudge modal) use
   // the same eligibility rule as AuthContext.lowCreditWarning.
@@ -1598,7 +1588,7 @@ function DashboardLayout({ children }: { children: React.ReactNode }) {
 
   const navItems: { path: string; icon: React.ReactNode; label: string; sub?: string }[] = [
     { path: '/dashboard', icon: <LayoutDashboard className="w-5 h-5" />, label: 'Overview' },
-    { path: '/dashboard/photo-editor', icon: <Camera className="w-5 h-5" />, label: 'Photo Editor' },
+    { path: '/photo-editor', icon: <Camera className="w-5 h-5" />, label: 'Photo Editor' },
     { path: '/dashboard/description', icon: <FileText className="w-5 h-5" />, label: 'Property Description' },
     // Social Media used to be a sub-tab under Property Description — it now
     // earns its own sidebar destination.
@@ -1608,8 +1598,9 @@ function DashboardLayout({ children }: { children: React.ReactNode }) {
     // voiceover or avatar) — placed between Social and the main generator.
     // One-line subtitles disambiguate the two video entries (audit §2): which
     // to pick is the first question every user asks.
-    { path: '/dashboard/budget-video', icon: <PiggyBank className="w-5 h-5" />, label: 'Budget AI Video', sub: 'Gentle motion, no voiceover' },
-    { path: '/dashboard/video', icon: <Video className="w-5 h-5" />, label: 'Video Generator', sub: 'Cinematic, narrated' },
+    { path: '/budget-video', icon: <PiggyBank className="w-5 h-5" />, label: 'Budget AI Video', sub: 'Gentle motion, no voiceover' },
+    // Opens the Quiet Studio full page (no dashboard sidebar).
+    { path: '/quiet-studio', icon: <Video className="w-5 h-5" />, label: 'Video Generator', sub: 'Cinematic, narrated' },
     { path: '/dashboard/credits', icon: <Zap className="w-5 h-5" />, label: 'Credits' },
     { path: '/dashboard/listings', icon: <List className="w-5 h-5" />, label: 'Listings' },
     { path: '/dashboard/projects', icon: <FolderOpen className="w-5 h-5" />, label: 'My Projects' },
@@ -1649,7 +1640,11 @@ function DashboardLayout({ children }: { children: React.ReactNode }) {
                 key={item.path}
                 to={item.path}
                 className={`flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition ${
-                  location.pathname === item.path ? 'bg-purple-700/20 text-purple-300' : 'text-ink-400 hover:text-white hover:bg-white/5'
+                  location.pathname === item.path ||
+                  (item.path === '/quiet-studio' && location.pathname === '/dashboard/video') ||
+                  (item.path === '/photo-editor' && location.pathname === '/dashboard/photo-editor') ||
+                  (item.path === '/budget-video' && location.pathname === '/dashboard/budget-video')
+                    ? 'bg-purple-700/20 text-purple-300' : 'text-ink-400 hover:text-white hover:bg-white/5'
                 }`}
               >
                 {item.icon}
@@ -2242,53 +2237,6 @@ function ToolPageHeader({ title, subtitle }: { title: string; subtitle: string }
   );
 }
 
-/** Sub-tab state in the URL (?tab=…), same deep-link contract the Studio had. */
-function useToolTab(valid: string[], fallback: string): [string, (t: string) => void] {
-  const [searchParams, setSearchParams] = useSearchParams();
-  const raw = searchParams.get('tab') || '';
-  const tab = valid.includes(raw) ? raw : fallback;
-  const setTab = (t: string) => {
-    const next = new URLSearchParams(searchParams);
-    next.set('tab', t);
-    setSearchParams(next, { replace: true });
-  };
-  return [tab, setTab];
-}
-
-// ── Photo Editor: AI Photo Editor 2⚡ / Virtual Staging 2⚡ /
-//    Furniture Removal 2⚡ / Twilight 2⚡ ──────────────────────────────────
-function PhotoEditorPage() {
-  const [tab, setTab] = useToolTab(['photo', 'staging', 'removal', 'twilight'], 'photo');
-  const tabs = [
-    { id: 'photo', label: 'AI Photo Editor', icon: <Camera className="w-4 h-4" />, cost: 2 },
-    { id: 'staging', label: 'Virtual Staging', icon: <Sofa className="w-4 h-4" />, cost: 2 },
-    { id: 'removal', label: 'Furniture Removal', icon: <Trash2 className="w-4 h-4" />, cost: 2 },
-    { id: 'twilight', label: 'Twilight', icon: <MoonIcon className="w-4 h-4" />, cost: 2 },
-  ];
-  return (
-    <div className="space-y-6 animate-fade-in">
-      <TrialDeadlineModal />
-      <ToolPageHeader title="Photo Editor" subtitle="AI enhancements for listing photos — edit, stage, clear out furniture, or turn day into dusk." />
-      <div className="flex flex-wrap gap-2 pb-2">
-        {tabs.map(t => (
-          <button key={t.id} onClick={() => setTab(t.id)} className={`flex items-center gap-2 ${tab === t.id ? 'tab-pill tab-pill-active' : 'tab-pill'}`}>
-            {t.icon} <span className="hidden sm:inline">{t.label}</span>
-            <span className="text-[10px] font-bold text-yellow-300" title={`${creditText(t.cost)} per render`}><CreditAmount credits={t.cost} /></span>
-          </button>
-        ))}
-      </div>
-      {/* Every panel stays mounted (inactive ones display:none) so uploads,
-          drafts and in-flight renders survive sub-tab switches. */}
-      <div className="card-dark p-6">
-        <div className={tab === 'photo' ? undefined : 'hidden'}><ErrorBoundary label="AI Photo Editor"><PhotoEditorTab /></ErrorBoundary></div>
-        <div className={tab === 'staging' ? undefined : 'hidden'}><ErrorBoundary label="Virtual Staging"><StagingTab /></ErrorBoundary></div>
-        <div className={tab === 'removal' ? undefined : 'hidden'}><ErrorBoundary label="Furniture Removal"><RemovalTab /></ErrorBoundary></div>
-        <div className={tab === 'twilight' ? undefined : 'hidden'}><ErrorBoundary label="Twilight"><TwilightTab /></ErrorBoundary></div>
-      </div>
-    </div>
-  );
-}
-
 // ── Property Description: 1⚡ AI write-ups. Social Media moved OUT to its
 //    own dashboard tool (/dashboard/social) instead of a sub-tab here.
 function DescriptionPage() {
@@ -2321,47 +2269,29 @@ function SocialMediaPage() {
   );
 }
 
-// ── Video Generator: the 9-step render wizard + Templates tab (see VideoTab) ──
+// ── Video Generator: the Quiet Studio render wizard (see VideoTab) ──
 function VideoGeneratorPage() {
   const { user } = useCredit();
-  const toast = useToast();
   const CURRENCY: CurrencyCode = 'ZAR';
-  const [tab, setTab] = useToolTab(['video', 'templates'], 'video');
   // Shared voiceover script: the wizard's AI Write step generates it, the
   // AI Avatar Video step speaks it.
   const [sharedScript, setSharedScript] = useState('');
   // Shared voiceover language (BCP-47): reel and avatar narrate the same
-  // script in the same one of South Africa's 11 official languages.
+  // script in the same language.
   const [sharedLanguage, setSharedLanguage] = useState(DEFAULT_VOICE_LANGUAGE);
-  // Narration on/off (Step 5's "No narration" toggle) lives up here — not in
-  // the wizard — because it gates the language check below: with narration
-  // off the script is never spoken, so the hook is disabled, which stops an
-  // in-flight "Checking the script language…" the instant the toggle flips
-  // and lets the agent click Next without waiting for an irrelevant verdict.
+  // Narration on/off lives up here because it gates the language check below.
   const [noNarration, setNoNarration] = useState(true);
-  // Script-vs-language mismatch detection (LLM, debounced, fail-open): the
-  // narrator reads the script verbatim with no auto-translation, so a
-  // wrong-language script must surface a warning + one-click fix. One shared
-  // instance keeps dismissal consistent across the steps that speak it.
   const langCheck = useVoiceoverLanguageCheck(sharedScript, sharedLanguage, setSharedScript, { enabled: !noNarration });
-  // Shared avatar photo: chosen in the AI Avatar Video step, persisted so a
-  // full page reload doesn't orphan the photo the agent already picked.
-  const [sharedProfileImage, setSharedProfileImage, sharedProfileImageReady] = useStudioDraft<string | null>(studioDraftKey(user?.id, 'studio:profile-image'), null);
-  // Photos + script handed over from a listing card, a project card or the
-  // Property Description page (queued via src/lib/videoPrefill.ts).
+  const [sharedProfileImage, setSharedProfileImage] = useStudioDraft<string | null>(studioDraftKey(user?.id, 'studio:profile-image'), null);
   const [prefillImages, setPrefillImages] = useState<string[]>([]);
-  // Page-level draft state shared by the Video Generator wizard and the
-  // Templates tab — applying a template fills the same layers the render uses.
   const [fields, setFields] = useStudioDraft<Record<string, string>>(studioDraftKey(user?.id, 'video:listing-details'), {
-    address: '', price: '', propertyType: 'House', province: '', bedrooms: '', bathrooms: '', garages: '', erf: '', floor: '', extraFeatures: '', suburb: '', city: '',
+    address: '', price: '', currency: 'ZAR', propertyType: 'House', province: '', bedrooms: '', bathrooms: '', garages: '', erf: '', floor: '', areaUnit: 'm²', extraFeatures: '', suburb: '', city: '',
   });
   const [selectedFeatures, setSelectedFeatures] = useStudioDraft<string[]>(studioDraftKey(user?.id, 'video:listing-features'), []);
   const [orientation, setOrientation] = useState(aspectRatioInit('16:9'));
   const [aspectRatio, setAspectRatio] = useStudioDraft<AspectRatio>(studioDraftKey(user?.id, 'video:aspect-ratio'), '16:9');
   const [textLayers, setTextLayers] = useStudioDraft<TextLayer[]>(studioDraftKey(user?.id, 'video:text-layers'), []);
   const [editingTemplate, setEditingTemplate] = useState<{ id: string; name: string } | null>(null);
-  const [openTextSignal, setOpenTextSignal] = useState(0);
-  const [templatesRefresh, setTemplatesRefresh] = useState(0);
   const [fonts, setFonts] = useState<UserFont[]>([]);
   const [brandKit, setBrandKit] = useState<BrandKit>(DEFAULT_BRAND_KIT);
 
@@ -2383,35 +2313,11 @@ function VideoGeneratorPage() {
     setOrientation(aspectRatio === '16:9' ? 'LANDSCAPE' : 'PORTRAIT');
   }, [aspectRatio]);
 
-  const currentAgentProfile = user?.agentProfiles?.find(p => p.isDefault) || user?.agentProfiles?.[0];
-  const variables = listingFieldsToVariables(fields, {
-    user,
-    agentProfile: currentAgentProfile,
-    website: typeof window !== 'undefined' ? window.location.hostname : '',
-    currency: CURRENCY,
-  });
-
   const handleAspectChange = (a: AspectRatio) => {
     if (a === aspectRatio) return;
     if (textLayers.length) setTextLayers(repositionLayersForAspect(textLayers, aspectRatio, a));
     setAspectRatio(a);
     setOrientation(a === '16:9' ? 'LANDSCAPE' : 'PORTRAIT');
-  };
-  const openVideoAtTextStep = () => {
-    setTab('video');
-    setOpenTextSignal(n => n + 1);
-  };
-  const handleApplyTemplate = (tpl: TextTemplate) => {
-    setTextLayers(repositionLayersForAspect(tpl.layers, tpl.aspectRatio, aspectRatio));
-    setEditingTemplate(null);
-    openVideoAtTextStep();
-    toast.success('Template applied to the current video', tpl.name);
-  };
-  const handleEditTemplate = (tpl: TextTemplate) => {
-    setTextLayers(repositionLayersForAspect(tpl.layers, tpl.aspectRatio, aspectRatio));
-    setEditingTemplate({ id: tpl.id, name: tpl.name });
-    openVideoAtTextStep();
-    toast.info('Edit the text and styles, then press Save changes', 'Editing template');
   };
 
   useEffect(() => {
@@ -2419,62 +2325,92 @@ function VideoGeneratorPage() {
     if (!pf) return;
     if (pf.script) setSharedScript(pf.script);
     if (pf.images && pf.images.length) setPrefillImages(pf.images);
+    if (pf.listingFields) setFields(f => ({ ...f, ...pf.listingFields }));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  const videoTabNode = (
+    <VideoTab
+      sharedScript={sharedScript} onScriptChange={setSharedScript} langCheck={langCheck}
+      initialImages={prefillImages} profileImage={sharedProfileImage}
+      onProfileImageChange={setSharedProfileImage} language={sharedLanguage} onLanguageChange={setSharedLanguage}
+      noNarration={noNarration} onNoNarrationChange={setNoNarration}
+      fields={fields} setFields={setFields}
+      selectedFeatures={selectedFeatures} setSelectedFeatures={setSelectedFeatures}
+      orientation={orientation} setOrientation={setOrientation}
+      aspectRatio={aspectRatio} onAspectChange={handleAspectChange}
+      textLayers={textLayers} setTextLayers={setTextLayers}
+      editingTemplate={editingTemplate} onEditingTemplateChange={setEditingTemplate}
+      fonts={fonts} onFontsRefresh={loadFonts}
+      brandKit={brandKit}
+      currency={CURRENCY}
+    />
+  );
   return (
-    <div className="space-y-6 animate-fade-in">
-      <TrialDeadlineModal />
-      <ToolPageHeader title="AI Video Generator" subtitle="Cinematic property reel in 9 guided steps — description, tier, orientation, photos, voiceover, avatar, music & branding, text overlay, render." />
-      <div className="flex flex-wrap gap-2 pb-1">
-        <button type="button" onClick={() => setTab('video')} className={tab === 'video' ? 'tab-pill tab-pill-active' : 'tab-pill'}>
-          <Video className="w-4 h-4" /> Video Generator
-        </button>
-        <button type="button" onClick={() => setTab('templates')} className={tab === 'templates' ? 'tab-pill tab-pill-active' : 'tab-pill'}>
-          <Palette className="w-4 h-4" /> Templates
-        </button>
-      </div>
-      <div className="card-dark p-6">
-        <div className={tab === 'video' ? undefined : 'hidden'}>
-          <ErrorBoundary label="Video Generator">
-            <VideoTab
-              sharedScript={sharedScript} onScriptChange={setSharedScript} langCheck={langCheck}
-              initialImages={prefillImages} profileImage={sharedProfileImage} profileImageReady={sharedProfileImageReady}
-              onProfileImageChange={setSharedProfileImage} language={sharedLanguage} onLanguageChange={setSharedLanguage}
-              noNarration={noNarration} onNoNarrationChange={setNoNarration}
-              fields={fields} setFields={setFields}
-              selectedFeatures={selectedFeatures} setSelectedFeatures={setSelectedFeatures}
-              orientation={orientation} setOrientation={setOrientation}
-              aspectRatio={aspectRatio} onAspectChange={handleAspectChange}
-              textLayers={textLayers} setTextLayers={setTextLayers}
-              editingTemplate={editingTemplate} onEditingTemplateChange={setEditingTemplate}
-              openTextSignal={openTextSignal}
-              onOpenTemplates={() => setTab('templates')}
-              onTemplateSaved={() => setTemplatesRefresh(n => n + 1)}
-              fonts={fonts} onFontsRefresh={loadFonts}
-              brandKit={brandKit}
-              currency={CURRENCY}
-            />
-          </ErrorBoundary>
-        </div>
-        <div className={tab === 'templates' ? undefined : 'hidden'}>
-          <ErrorBoundary label="Templates">
-            <TemplatesTab
-              layers={textLayers}
-              aspectRatio={aspectRatio}
-              values={variables}
-              fonts={fonts}
-              brandKit={brandKit}
-              currency={CURRENCY}
-              refreshSignal={templatesRefresh}
-              onApplyTemplate={handleApplyTemplate}
-              onEditTemplate={handleEditTemplate}
-              onOpenVideo={() => setTab('video')}
-            />
-          </ErrorBoundary>
-        </div>
-      </div>
+    <div className="animate-fade-in">
+      <ErrorBoundary label="Video Generator">{videoTabNode}</ErrorBoundary>
     </div>
   );
+}
+
+/** Quiet Studio full page (/quiet-studio): warm light workspace with no
+ *  dashboard sidebar or top bar. The in-page step rail is the menu. */
+function QuietStudioPage() {
+  return (
+    <div className="quiet-studio quiet-page">
+      <QuietStudioTopBar section="Videos" leaf="New property reel" />
+      <main id="main-content" className="qs-page-main">
+        <TrialDeadlineModal />
+        <VideoGeneratorPage />
+      </main>
+    </div>
+  );
+}
+
+/** AI Editor standalone page (/photo-editor): same light Quiet Studio shell
+ *  as /quiet-studio, wrapping the four image tools as rail steps. */
+function PhotoEditorStudioPage() {
+  return (
+    <div className="quiet-studio quiet-page">
+      <QuietStudioTopBar section="Photo Editor" leaf="New edit" />
+      <main id="main-content" className="qs-page-main">
+        <TrialDeadlineModal />
+        <ErrorBoundary label="AI Photo Editor"><QuietPhotoStudioTab /></ErrorBoundary>
+      </main>
+    </div>
+  );
+}
+
+/** Budget Video standalone page (/budget-video): same light Quiet Studio
+ *  shell, with the gentle-motion wizard as its rail steps. */
+function BudgetVideoStudioPage() {
+  return (
+    <div className="quiet-studio quiet-page">
+      <QuietStudioTopBar section="Budget Video" leaf="New reel" />
+      <main id="main-content" className="qs-page-main">
+        <TrialDeadlineModal />
+        <BudgetVideoTab />
+      </main>
+    </div>
+  );
+}
+
+/** /dashboard/video: old links land on the standalone Quiet Studio. */
+function VideoGeneratorRoute() {
+  return <Navigate to="/quiet-studio" replace />;
+}
+
+/** /dashboard/photo-editor: old links go to /photo-editor and keep a valid
+ *  ?tab= (staging, removal, twilight) so deep links open the right step. */
+function PhotoEditorRoute() {
+  const params = new URLSearchParams(useLocation().search);
+  const tab = params.get('tab');
+  const keep = tab && ['photo', 'staging', 'removal', 'twilight'].includes(tab) ? `?tab=${encodeURIComponent(tab)}` : '';
+  return <Navigate to={`/photo-editor${keep}`} replace />;
+}
+
+/** /dashboard/budget-video: old links go to /budget-video. */
+function BudgetVideoRoute() {
+  return <Navigate to="/budget-video" replace />;
 }
 
 function aspectRatioInit(a: AspectRatio): string {
@@ -2487,11 +2423,11 @@ function StudioRedirect() {
   const [searchParams] = useSearchParams();
   const t = searchParams.get('tab');
   const to =
-    t === 'video' || t === 'avatar' ? '/dashboard/video'
+    t === 'video' || t === 'avatar' ? '/quiet-studio'
     : t === 'social' ? '/dashboard/social'
     : t === 'description' ? '/dashboard/description'
-    : t === 'staging' || t === 'removal' || t === 'twilight' ? `/dashboard/photo-editor?tab=${t}`
-    : '/dashboard/photo-editor';
+    : t === 'staging' || t === 'removal' || t === 'twilight' ? `/photo-editor?tab=${t}`
+    : '/photo-editor';
   return <Navigate to={to} replace />;
 }
 
@@ -2513,21 +2449,6 @@ function StudioRedirect() {
 
 
 
-
-function BudgetVideoPage() {
-  return (
-    <div className="space-y-6 animate-fade-in">
-      <TrialDeadlineModal />
-      <ToolPageHeader
-        title="Budget AI Video"
-        subtitle="Gentle motion, no voiceover — a calm 30-second reel from 6 photos at a slower, gentler pace than the Video Generator, generated at 512p or 768p."
-      />
-      <div className="card-dark p-6">
-        <ErrorBoundary label="Budget AI Video"><BudgetVideoTab /></ErrorBoundary>
-      </div>
-    </div>
-  );
-}
 
 // Admin panel lives in its own module, lazily loaded — it (and its
 // recharts bundle) is admin-only and must not sit in the main chunk.
@@ -2586,7 +2507,7 @@ function useKeyboardShortcuts() {
       // N - Open the AI Video Generator
       if (e.key === 'n' || e.key === 'N') {
         e.preventDefault();
-        navigate('/dashboard/video');
+        navigate('/quiet-studio');
       }
       
       // R - Open Recent Projects
@@ -2764,11 +2685,14 @@ function AppRoutes() {
       <Route path="/dashboard/branding" element={<RequireAuth><DashboardLayout><DashboardBranding /></DashboardLayout></RequireAuth>} />
       <Route path="/dashboard/analytics" element={<RequireAuth><DashboardLayout><DashboardAnalytics /></DashboardLayout></RequireAuth>} />
       <Route path="/dashboard/tutorials" element={<RequireAuth><DashboardLayout><DashboardTutorials /></DashboardLayout></RequireAuth>} />
-      <Route path="/dashboard/photo-editor" element={<RequireAuth><DashboardLayout><PhotoEditorPage /></DashboardLayout></RequireAuth>} />
+      <Route path="/photo-editor" element={<RequireAuth><PhotoEditorStudioPage /></RequireAuth>} />
+      <Route path="/dashboard/photo-editor" element={<RequireAuth><PhotoEditorRoute /></RequireAuth>} />
       <Route path="/dashboard/description" element={<RequireAuth><DashboardLayout><DescriptionPage /></DashboardLayout></RequireAuth>} />
       <Route path="/dashboard/social" element={<RequireAuth><DashboardLayout><SocialMediaPage /></DashboardLayout></RequireAuth>} />
-      <Route path="/dashboard/budget-video" element={<RequireAuth><DashboardLayout><BudgetVideoPage /></DashboardLayout></RequireAuth>} />
-      <Route path="/dashboard/video" element={<RequireAuth><DashboardLayout><VideoGeneratorPage /></DashboardLayout></RequireAuth>} />
+      <Route path="/budget-video" element={<RequireAuth><BudgetVideoStudioPage /></RequireAuth>} />
+      <Route path="/dashboard/budget-video" element={<RequireAuth><BudgetVideoRoute /></RequireAuth>} />
+      <Route path="/quiet-studio" element={<RequireAuth><QuietStudioPage /></RequireAuth>} />
+      <Route path="/dashboard/video" element={<RequireAuth><VideoGeneratorRoute /></RequireAuth>} />
       {/* Billing moved into Credits; Notifications moved into Settings */}
       <Route path="/dashboard/billing" element={<Navigate to="/dashboard/credits?tab=billing" replace />} />
       <Route path="/dashboard/agency" element={<RequireAuth><DashboardLayout><RequireAgencyAccess><DashboardAgency /></RequireAgencyAccess></DashboardLayout></RequireAuth>} />

@@ -19,7 +19,8 @@ import { rerenderClipCredits } from '../../lib/renderPricing';
 import { pollRenderJob, pollRerender, type RenderClip } from '../lib/renderPoll';
 import ClipReviewPanel from './ClipReviewPanel';
 import RenderProgressBar from './RenderProgressBar';
-import { Image, Share2, Play, Check, X, AlertTriangle, RefreshCw, Music, PiggyBank } from 'lucide-react';
+import { QuietDock, QuietRail } from './QuietChrome';
+import { Share2, X } from 'lucide-react';
 import CreditAmount from './CreditAmount';
 import { track } from '../lib/analytics';
 import { workerHeaders, jobHeaders } from '../lib/workerAuth';
@@ -157,6 +158,21 @@ export function BudgetVideoTab() {
       const dayToNight = patch.dayToNight ?? prior?.dayToNight ?? true;
       return { ...prev, [url]: { roomType, move, dayToNight } };
     });
+  // Seed the visible default tags (Interior, Zoom in, Day → Night) for every
+  // uploaded photo, so the step gate and the gentle camera prompts agree with
+  // what the buttons show without needing a click first.
+  useEffect(() => {
+    const missing = uploadedImages.filter(u => !photoMeta[u]);
+    if (!missing.length) return;
+    setPhotoMeta(prev => {
+      const next = { ...prev };
+      let changed = false;
+      for (const u of missing) {
+        if (!next[u]) { next[u] = { roomType: 'interior', move: 'in', dayToNight: true }; changed = true; }
+      }
+      return changed ? next : prev;
+    });
+  }, [uploadedImages, photoMeta, setPhotoMeta]);
   // Backlog drain — photos uploaded while this route was unmounted land here.
   useEffect(() => {
     const urls = drainBacklog('budget');
@@ -584,8 +600,11 @@ export function BudgetVideoTab() {
   const [step, setStep] = useState(0);
   // Every photo must carry room type + camera move before rendering, same
   // gate as the main wizard — the gentle prompts are per-photo by design.
+  // Missing tags mean the visible defaults (Interior, Zoom in, Day → Night),
+  // which buildBudgetCameraPayload already renders with — so only a partial
+  // tag entry can block the step.
   const photosMissingMeta = step === 2
-    ? uploadedImages.filter(u => { const m = photoMeta[u]; return !m || !m.roomType || !m.move; }).length
+    ? uploadedImages.filter(u => { const m = photoMeta[u]; return m && (!m.roomType || !m.move); }).length
     : 0;
   const canNext = step !== 2 || (uploadedImages.length > 0 && photosMissingMeta === 0);
   const nextStep = () => { if (step < WIZARD_STEPS.length - 1 && canNext) setStep(step + 1); };
@@ -595,455 +614,459 @@ export function BudgetVideoTab() {
     return <p className="text-sm text-ink-400">The Budget tier is missing from the price catalog — please reload the page. If it persists, contact support.</p>;
   }
 
-  return (
-    <div className="space-y-6">
-      <h2 className="text-lg font-bold text-white flex items-center gap-2"><PiggyBank className="w-5 h-5 text-purple-400" /> Budget AI Video</h2>
-      <p className="text-xs text-ink-400 -mt-3">Gentle motion, no voiceover. Want a cinematic, narrated reel instead? <Link to="/dashboard/video" className="text-purple-300 underline hover:text-purple-200">Video Generator</Link></p>
+  // Quiet Studio skin (/budget-video): same warm light workspace, rail, live
+  // preview and dock as the main Quiet Studio.
+  const qStep = WIZARD_STEPS[step];
+    const qArc = orientation === 'PORTRAIT' ? '9 / 16' : orientation === 'SQUARE' ? '1 / 1' : '16 / 9';
+    const qNextLabel = ['Continue to orientation', 'Continue to photos', 'Continue to extras', 'Continue to render'];
+    const lowCredits = (user?.credits ?? 0) < selectedConfig.credits && !((user?.agencyPoolCredits ?? 0) > 0);
+    return (
+      <div className="quiet-studio">
+        <div className="qs-layout">
+          <QuietRail
+            title="Build your reel"
+            steps={WIZARD_STEPS}
+            current={step}
+            onSelect={i => { if (!generating) setStep(i); }}
+          />
 
-      {/* Wizard steps — same numbered layout as the Video Generator flow */}
-      <div className="flex items-center">
-        {WIZARD_STEPS.map((s, i) => (
-          <div key={s.id} className={`flex items-center ${i > 0 ? 'flex-1' : ''}`}>
-            {i > 0 && <div className={`h-0.5 flex-1 mx-2 ${i <= step ? 'bg-purple-600' : 'bg-white/10'}`} />}
-            <div className="flex flex-col items-center gap-1" aria-current={i === step ? 'step' : undefined}>
-              <span className={`w-8 h-8 rounded-full flex items-center justify-center text-sm font-bold ${
-                i < step ? 'bg-purple-700 text-white' : i === step ? 'bg-purple-700/30 border border-purple-500 text-white' : 'bg-white/10 text-ink-400'
-              }`}>
-                {i < step ? <Check className="w-4 h-4" /> : i + 1}
-              </span>
-              <span className={`text-[11px] hidden sm:block ${i === step ? 'text-white' : 'text-ink-500'}`}>{s.label}</span>
-            </div>
-          </div>
-        ))}
-      </div>
-
-      {/* Step 1 — Resolution & Price, with the motion disclaimer front and
-          center: the agent must understand the trade BEFORE credits move. */}
-      {step === 0 && (
-      <div className="space-y-4">
-        <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-4 flex gap-3">
-          <AlertTriangle className="w-5 h-5 text-amber-400 shrink-0 mt-0.5" />
-          <div className="text-sm text-amber-200/90 leading-relaxed">
-            <p className="font-semibold text-amber-300">Gentler motion — that is the point</p>
-            <p className="mt-1">
-              Budget reels are a slower, calmer camera pace with noticeably less movement than the Video Generator's cinematic tiers. There is no voiceover and no AI avatar on this tier — it is photos, gentle motion and optional music and branding. For bold walk-throughs and dramatic fly-throughs, use the <Link to="/dashboard/video" className="underline hover:text-amber-200">Video Generator</Link> instead.
-            </p>
-          </div>
-        </div>
-        <div>
-          <label className="label">Resolution & Price</label>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            {budgetTier.configurations.map((config, idx) => (
-              <button
-                key={idx}
-                onClick={() => setConfigIndex(idx)}
-                className={`p-5 rounded-xl text-left transition ${configIndex === idx ? 'bg-purple-700/20 border border-purple-500/30' : 'bg-white/5 hover:bg-white/10'}`}
-              >
-                <p className={`text-2xl font-bold ${configIndex === idx ? 'text-purple-300' : 'text-white'}`}>{config.resolution}</p>
-                <p className="text-xs text-ink-400 mt-1">{config.duration}s video from {config.images} photos — gentle cinematic motion, no voiceover</p>
-                <p className="text-sm font-semibold text-purple-400 mt-2"><CreditAmount credits={config.credits} /></p>
-                {configIndex === idx && (user?.credits ?? 0) < config.credits && !((user?.agencyPoolCredits ?? 0) > 0) && (
-                  <p className="text-xs text-amber-400/90 mt-2">You have <CreditAmount credits={user?.credits ?? 0} /> — <Link to="/dashboard/credits" className="underline hover:text-amber-300">top up</Link> before rendering.</p>
-                )}
-              </button>
-            ))}
-          </div>
-          <p className="text-xs text-ink-500 mt-2">
-            Budget reels are always {selectedConfig.duration}s from {selectedConfig.images} photos — the only choice is how sharp the source generation is.
-          </p>
-        </div>
-      </div>
-      )}
-
-      {/* Step 2 — Orientation */}
-      {step === 1 && (
-      <div>
-        <div className="flex items-center justify-between">
-          <label className="label">Orientation</label>
-          <button
-            type="button"
-            onClick={() => { setOrientation('LANDSCAPE'); toast.info('Orientation reset to Landscape', 'Step 2'); }}
-            className="text-xs text-ink-400 hover:text-red-400"
-          >
-            Clear
-          </button>
-        </div>
-        <div className="flex gap-3">
-          {ORIENTATIONS.map(o => (
-            <button key={o.id} onClick={() => setOrientation(o.id)} className={`flex items-center gap-3 px-6 py-3 rounded-xl transition ${orientation === o.id ? 'bg-purple-700/20 border border-purple-500/30 text-purple-300' : 'bg-white/5 text-ink-300 hover:bg-white/10'}`}>
-              <span className="text-xl">{o.icon}</span>
-              <div className="text-left">
-                <p className="font-medium text-sm">{o.label}</p>
-                <p className="text-xs text-ink-400">{o.ratio}</p>
+          <main className="qs-stage">
+            <section className="qs-pane" key={step}>
+              <div className="qs-eyebrow">
+                <span className="qs-dot" /> Step {String(step + 1).padStart(2, '0')} of {WIZARD_STEPS.length} · {qStep.label}
               </div>
-            </button>
-          ))}
-        </div>
-        {ORIENTATION_PHOTO_TIP[orientation] && (
-          <p className="text-xs text-ink-400 mt-3 leading-relaxed">
-            {ORIENTATION_PHOTO_TIP[orientation]}
-          </p>
-        )}
-      </div>
-      )}
 
-      {/* Step 3 — Photos + per-photo camera tags (the gentle prompts) */}
-      {step === 2 && (
-      <div>
-        <div className="flex items-center justify-between">
-          <label className="label">Property Photos ({uploadedImages.length} / {selectedConfig.images})</label>
-          {uploadedImages.length > 0 && (
-            <button onClick={() => { setUploadedImages([]); setPhotoMeta({}); }} className="text-xs text-ink-400 hover:text-red-400">Clear all</button>
-          )}
-        </div>
-        <input
-          ref={photosInputRef}
-          type="file"
-          accept="image/*"
-          multiple
-          className="sr-only"
-          onChange={e => handlePhotos(e.target.files)}
-        />
-        <div
-          className={`border-2 border-dashed rounded-xl p-6 text-center transition cursor-pointer ${photoDrag ? 'border-purple-500 bg-purple-500/10' : 'border-white/10 hover:border-purple-500/30'}`}
-          onClick={() => photosInputRef.current?.click()}
-          onDragOver={e => { e.preventDefault(); e.stopPropagation(); setPhotoDrag(true); }}
-          onDragLeave={() => setPhotoDrag(false)}
-          onDrop={e => { e.preventDefault(); e.stopPropagation(); setPhotoDrag(false); handlePhotos(e.dataTransfer.files); }}
-          role="button"
-          tabIndex={0}
-          onKeyDown={e => (e.key === 'Enter' || e.key === ' ') && photosInputRef.current?.click()}
-          aria-label="Upload property photos"
-        >
-          <Image className="w-8 h-8 text-ink-400 mx-auto mb-2" />
-          <p className="text-ink-400 text-sm">
-            {uploadingPhotos || uploadQueue.pending > 0 ? uploadStatusText(uploadQueue, uploadWait) : uploadedImages.length ? 'Add more photos' : 'Drop photos here or click to upload'}
-          </p>
-          <p className="text-ink-500 text-xs mt-1">Up to {selectedConfig.images} photos for the 30s budget reel — JPEG/PNG/WEBP up to 25MB</p>
-        </div>
-        {uploadedImages.length > 0 && (
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 mt-3">
-            {uploadedImages.map((src, i) => (
-              <div key={src} className={budgetOrder.dragClass(i, 'relative group')} {...budgetOrder.dragProps(i)}>
-                <img src={userFacingPhoto(src)} alt={`Photo ${i + 1}`} className="w-full aspect-[4/3] object-cover rounded-lg border border-white/10 pointer-events-none" draggable={false} />
-                <span className="absolute top-1 left-1 bg-black/70 text-white text-[10px] px-1.5 py-0.5 rounded">{i + 1}</span>
-                <button
-                  onClick={e => { e.stopPropagation(); setUploadedImages(prev => prev.filter((_, idx) => idx !== i)); }}
-                  className="absolute top-1 right-1 w-6 h-6 rounded-full bg-black/70 text-white flex items-center justify-center opacity-0 group-hover:opacity-100 hover:bg-red-600 transition"
-                  aria-label={`Remove photo ${i + 1}`}
-                >
-                  <X className="w-3 h-3" />
-                </button>
-                {/* Per-photo camera metadata — the gentle prompt is picked from
-                    it. Same taxonomy as the main Photos step: EXTERIOR also
-                    gets the pull-back (Zoom out); INTERIOR never does. */}
-                <div className="mt-2 space-y-2 rounded-lg bg-black/40 p-2">
-                  <div>
-                    <span className="text-[10px] uppercase tracking-wide text-ink-500">Photo is from a</span>
-                    <div className="flex gap-1 mt-1">
-                      {(['interior', 'exterior'] as const).map(rt => (
-                        <button
-                          key={rt}
-                          type="button"
-                          onClick={e => { e.stopPropagation(); setPhotoMetaFor(src, { roomType: rt, move: 'in' }); }}
-                          className={`flex-1 rounded px-2 py-1 text-[11px] font-medium transition ${(photoMeta[src]?.roomType ?? 'interior') === rt ? 'bg-purple-600 text-white' : 'bg-white/5 text-ink-300 hover:bg-white/10'}`}
-                        >
-                          {ROOM_TYPE_LABEL[rt]}
-                        </button>
-                      ))}
-                    </div>
+              {/* 01 — Resolution & price */}
+              {step === 0 && (<>
+                <h1 className="qs-h1">A calm reel,<br />ready in a minute.</h1>
+                <p className="qs-lede">Budget reels use gentle, slower camera motion — no voiceover and no AI avatar. Pick how sharp the source clips should be.</p>
+                <div className="qs-callout warn">
+                  <b>Gentler motion is the point.</b> Slower and calmer than the Video Generator's cinematic tiers. For bold walk-throughs and fly-throughs, use the <Link to="/quiet-studio" className="qs-tiny-link accent">Video Generator</Link> instead.
+                </div>
+                <div className="qs-section-head">
+                  <span className="h">Resolution &amp; price</span>
+                  <span className="muted">Every reel is {selectedConfig.duration}s from {selectedConfig.images} photos</span>
+                </div>
+                <div className="qs-choice-grid">
+                  {budgetTier.configurations.map((config, idx) => (
+                    <button
+                      key={idx}
+                      type="button"
+                      aria-pressed={configIndex === idx}
+                      onClick={() => setConfigIndex(idx)}
+                      className={`qs-choice-card${configIndex === idx ? ' on' : ''}`}
+                    >
+                      <span className="qs-choice-icon" aria-hidden="true">{idx === 0 ? 'SD' : 'HD'}</span>
+                      <span>
+                        <b>{config.resolution} · {config.duration}s from {config.images} photos</b>
+                        <small>Gentle cinematic motion, no voiceover · <CreditAmount credits={config.credits} /></small>
+                        {configIndex === idx && lowCredits && (
+                          <small style={{ color: '#b45309', marginTop: 4 }}>
+                            You have <CreditAmount credits={user?.credits ?? 0} /> — <Link to="/dashboard/credits" className="qs-tiny-link accent">top up</Link> before rendering.
+                          </small>
+                        )}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+                <p className="qs-hint" style={{ marginTop: 10 }}>Budget reels are always {selectedConfig.duration}s from {selectedConfig.images} photos — the only choice is how sharp the source generation is.</p>
+              </>)}
+
+              {/* 02 — Orientation */}
+              {step === 1 && (<>
+                <h1 className="qs-h1">Pick the frame<br />for the room.</h1>
+                <p className="qs-lede">Choose the shape of the final reel. The camera prompts stay the same — only the crop changes.</p>
+                <div className="qs-choice-grid">
+                  {ORIENTATIONS.map(o => (
+                    <button
+                      key={o.id}
+                      type="button"
+                      aria-pressed={orientation === o.id}
+                      onClick={() => setOrientation(o.id)}
+                      className={`qs-choice-card${orientation === o.id ? ' on' : ''}`}
+                    >
+                      <span className="qs-choice-icon" aria-hidden="true">{o.icon}</span>
+                      <span><b>{o.label}</b><small>{o.ratio}</small></span>
+                    </button>
+                  ))}
+                </div>
+                {ORIENTATION_PHOTO_TIP[orientation] && (
+                  <div className="qs-callout" style={{ marginTop: 14 }}>
+                    <b>Photo tip:</b> {ORIENTATION_PHOTO_TIP[orientation].replace(/^Best photos:\s*/i, '')}
                   </div>
-                  <div>
-                    <span className="text-[10px] uppercase tracking-wide text-ink-500">Camera move</span>
-                    <div className="grid grid-cols-2 gap-1 mt-1">
-                      {movesForRoomType(photoMeta[src]?.roomType ?? 'interior').map(mv => (
-                        <button
-                          key={mv}
-                          type="button"
-                          onClick={e => { e.stopPropagation(); setPhotoMetaFor(src, { move: mv }); }}
-                          className={`rounded px-2 py-1 text-[11px] font-medium transition ${(photoMeta[src]?.move ?? 'in') === mv ? 'bg-purple-600 text-white' : 'bg-white/5 text-ink-300 hover:bg-white/10'}`}
-                        >
-                          {CAMERA_MOVE_LABEL[mv]}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                  {/* 2026-10-29 DAY→NIGHT: third tag per photo, same wording
-                      and behaviour as the main Photos step — ON keeps the
-                      deck's golden-hour / dusk drift, OFF picks the
-                      steady-daylight rewrite. The Budget tier renders through
-                      this same gentle deck, so it gets the option too. */}
-                  <div>
-                    <span className="text-[10px] uppercase tracking-wide text-ink-500">Day to Twilight</span>
-                    <div className="grid grid-cols-2 gap-1 mt-1">
-                      {([
-                        { on: true, label: 'Day → Night' },
-                        { on: false, label: 'Daylight only' },
-                      ] as const).map(opt => {
-                        const selected = (photoMeta[src]?.dayToNight ?? true) === opt.on;
-                        return (
+                )}
+              </>)}
+
+              {/* 03 — Photos + per-photo camera tags */}
+              {step === 2 && (<>
+                <h1 className="qs-h1">Choose the frames<br />that sell.</h1>
+                <p className="qs-lede">Upload up to {selectedConfig.images} photos for a {selectedConfig.duration}-second reel. Tag each one so the AI knows the room and how the camera should move.</p>
+                <input
+                  ref={photosInputRef}
+                  type="file"
+                  accept="image/*"
+                  multiple
+                  className="sr-only"
+                  onChange={e => handlePhotos(e.target.files)}
+                />
+                <div className="qs-section-head">
+                  <span className="h">Property photos ({uploadedImages.length} / {selectedConfig.images})</span>
+                  {uploadedImages.length > 0 && (
+                    <button type="button" className="qs-tiny-link" onClick={() => { setUploadedImages([]); setPhotoMeta({}); }}>Clear all</button>
+                  )}
+                </div>
+                <div className="qs-photo-grid">
+                  {uploadedImages.map((src, i) => {
+                    const meta = photoMeta[src];
+                    return (
+                      <div key={src} className={budgetOrder.dragClass(i, 'qs-photo-card')} {...budgetOrder.dragProps(i)}>
+                        <div className="qs-photo-thumb">
+                          <img src={userFacingPhoto(src)} alt={`Photo ${i + 1}`} draggable={false} />
+                          <span className="qs-photo-num">{i + 1}</span>
                           <button
-                            key={String(opt.on)}
                             type="button"
-                            onClick={e => { e.stopPropagation(); setPhotoMetaFor(src, { dayToNight: opt.on }); }}
-                            aria-pressed={selected}
-                            className={`rounded px-2 py-1 text-[11px] font-medium transition ${selected ? 'bg-purple-600 text-white' : 'bg-white/5 text-ink-300 hover:bg-white/10'}`}
-                            title={opt.on
-                              ? "This clip's light drifts from day into night — golden hour, then dusk lights in the windows"
-                              : "Hold steady daylight for the whole clip — no golden hour, no dusk"}
+                            className="qs-photo-remove"
+                            onClick={e => { e.stopPropagation(); setUploadedImages(prev => prev.filter((_, idx) => idx !== i)); }}
+                            aria-label={`Remove photo ${i + 1}`}
                           >
-                            {opt.label}
+                            <X className="w-3 h-3" />
                           </button>
-                        );
-                      })}
+                        </div>
+                        <div className="qs-photo-tags">
+                          <div>
+                            <span className="qs-tag-label">Photo is from a</span>
+                            <div className="qs-tag-row">
+                              {(['interior', 'exterior'] as const).map(rt => {
+                                const selected = (meta?.roomType ?? 'interior') === rt;
+                                return (
+                                  <button
+                                    key={rt}
+                                    type="button"
+                                    aria-pressed={selected}
+                                    aria-label={`${ROOM_TYPE_LABEL[rt]} for photo ${i + 1}`}
+                                    onClick={e => { e.stopPropagation(); setPhotoMetaFor(src, { roomType: rt, move: 'in' }); }}
+                                    className={`qs-tag-btn${selected ? ' on' : ''}`}
+                                  >
+                                    {ROOM_TYPE_LABEL[rt]}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </div>
+                          <div>
+                            <span className="qs-tag-label">Camera move</span>
+                            <div className="qs-tag-row">
+                              {movesForRoomType(meta?.roomType ?? 'interior').map(mv => {
+                                const selected = (meta?.move ?? 'in') === mv;
+                                return (
+                                  <button
+                                    key={mv}
+                                    type="button"
+                                    aria-pressed={selected}
+                                    aria-label={`${CAMERA_MOVE_LABEL[mv]} for photo ${i + 1}`}
+                                    onClick={e => { e.stopPropagation(); setPhotoMetaFor(src, { move: mv }); }}
+                                    className={`qs-tag-btn${selected ? ' on' : ''}`}
+                                  >
+                                    {CAMERA_MOVE_LABEL[mv]}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </div>
+                          <div>
+                            <span className="qs-tag-label">Day to twilight</span>
+                            <div className="qs-tag-row">
+                              {([
+                                { on: true, label: 'Day → Night' },
+                                { on: false, label: 'Daylight only' },
+                              ] as const).map(opt => {
+                                const selected = (meta?.dayToNight ?? true) === opt.on;
+                                return (
+                                  <button
+                                    key={String(opt.on)}
+                                    type="button"
+                                    aria-pressed={selected}
+                                    aria-label={`${opt.label} for photo ${i + 1}`}
+                                    onClick={e => { e.stopPropagation(); setPhotoMetaFor(src, { dayToNight: opt.on }); }}
+                                    className={`qs-tag-btn${selected ? ' on' : ''}`}
+                                  >
+                                    {opt.label}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                  {uploadedImages.length < selectedConfig.images && (
+                    <button
+                      type="button"
+                      className={`qs-photo-add${photoDrag ? ' is-over' : ''}`}
+                      onClick={() => photosInputRef.current?.click()}
+                      onDragOver={e => { e.preventDefault(); e.stopPropagation(); setPhotoDrag(true); }}
+                      onDragLeave={() => setPhotoDrag(false)}
+                      onDrop={e => { e.preventDefault(); e.stopPropagation(); setPhotoDrag(false); handlePhotos(e.dataTransfer.files); }}
+                    >
+                      <span className="plus">+</span>
+                      <span>{uploadingPhotos || uploadQueue.pending > 0 ? uploadStatusText(uploadQueue, uploadWait) : 'Add photos'}</span>
+                      <small>{uploadedImages.length} of {selectedConfig.images} added · JPEG/PNG/WEBP up to 25MB</small>
+                    </button>
+                  )}
+                </div>
+                {uploadedImages.length === 0 && (
+                  <p className="qs-hint" style={{ marginTop: 12 }}>Drop photos here or click to upload. A reel needs at least one photo to render.</p>
+                )}
+                <div className="qs-callout">
+                  <b>{photosMissingMeta > 0 ? 'Room and camera tags are required.' : 'Drag to reorder.'}</b>{' '}
+                  {photosMissingMeta > 0
+                    ? `${photosMissingMeta} photo${photosMissingMeta === 1 ? '' : 's'} still need a room type and a camera move.`
+                    : 'The number on each photo shows its order in the reel.'}
+                </div>
+              </>)}
+
+              {/* 04 — Music & branding */}
+              {step === 3 && (<>
+                <h1 className="qs-h1">Add music and<br />your brand.</h1>
+                <p className="qs-lede">Both are optional. Budget reels have no voiceover, so the track you pick plays under the whole reel.</p>
+                <div className="qs-section-head">
+                  <span className="h">Background music</span>
+                  <span className="muted">{selectedMusic ? 'One track · optional' : 'Optional'}</span>
+                </div>
+                {musicTracks.length === 0 ? (
+                  <p className="qs-hint">No music tracks available yet — your administrator can upload tracks in Admin → Music Library.</p>
+                ) : (
+                  <div className="qs-music-grid">
+                    <button
+                      type="button"
+                      aria-pressed={!selectedMusic}
+                      onClick={() => { setSelectedMusic(null); setMusicPreviewError(null); }}
+                      className={`qs-music-card${!selectedMusic ? ' on' : ''}`}
+                    >
+                      <span className="qs-music-icon" aria-hidden="true">∅</span>
+                      <span className="qs-music-info"><b>No music</b><small>Silent reel</small></span>
+                    </button>
+                    {musicTracks.map(t => (
+                      <button
+                        key={t.id}
+                        type="button"
+                        aria-pressed={selectedMusic === t.url}
+                        onClick={() => { setSelectedMusic(t.url); setMusicPreviewError(null); musicRetryRef.current = false; }}
+                        className={`qs-music-card${selectedMusic === t.url ? ' on' : ''}`}
+                      >
+                        <span className="qs-music-icon" aria-hidden="true">♫</span>
+                        <span className="qs-music-info"><b>{t.name}</b><small>{t.genre}</small></span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+                {selectedMusic && musicTracks.some(t => t.url === selectedMusic) && (
+                  <div style={{ marginTop: 10 }}>
+                    <audio
+                      key={selectedMusic}
+                      controls
+                      preload="none"
+                      src={selectedMusic}
+                      onError={() => {
+                        if (musicRetryRef.current) {
+                          setMusicPreviewError('This track could not be played. Pick another track, or try again in a moment.');
+                          return;
+                        }
+                        musicRetryRef.current = true;
+                        setMusicPreviewError('Refreshing the preview link…');
+                        void loadMusicTracks().then(() => setMusicPreviewError('Preview link refreshed — press play again.'));
+                      }}
+                      aria-label="Preview the selected background music"
+                      className="w-full"
+                    />
+                    {musicPreviewError && <p className="qs-hint" style={{ color: '#b45309', marginTop: 4 }}>{musicPreviewError}</p>}
+                  </div>
+                )}
+                <p className="qs-hint" style={{ marginTop: 8 }}>The selected track plays under the whole reel. Music tracks are managed by administrators.</p>
+                <div className="qs-section-head" style={{ marginTop: 18 }}>
+                  <span className="h">Enhancements</span>
+                  {(branding || selectedMusic) && (
+                    <button type="button" className="qs-tiny-link" onClick={() => { setBranding(false); setSelectedMusic(null); }}>Clear both</button>
+                  )}
+                </div>
+                <div className="qs-choice-grid">
+                  <button
+                    type="button"
+                    aria-pressed={branding}
+                    onClick={() => setBranding(!branding)}
+                    className={`qs-choice-card${branding ? ' on' : ''}`}
+                  >
+                    <span className="qs-choice-icon" aria-hidden="true">✦</span>
+                    <span><b>Agent profile branding</b><small>Profile picture, agency logo and contact details on the reel.</small></span>
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={!!selectedMusic}
+                    disabled={musicTracks.length === 0}
+                    onClick={() => setSelectedMusic(selectedMusic ? null : (musicTracks[0]?.url || 'default'))}
+                    className={`qs-choice-card${selectedMusic ? ' on' : ''}`}
+                  >
+                    <span className="qs-choice-icon" aria-hidden="true">♫</span>
+                    <span><b>Background music</b><small>{musicTracks.length ? 'A calm track plays under the whole reel.' : 'No tracks available yet.'}</small></span>
+                  </button>
+                </div>
+              </>)}
+
+              {/* 05 — Render */}
+              {step === 4 && (<>
+                <h1 className="qs-h1">Ready to render<br />your reel.</h1>
+                <p className="qs-lede">
+                  A {selectedConfig.duration}-second gentle reel from {uploadedImages.length || selectedConfig.images} photo{(uploadedImages.length || selectedConfig.images) === 1 ? '' : 's'} at {selectedConfig.resolution}.
+                </p>
+                <div className="qs-callout">
+                  <b>Before you generate:</b> {orientation === 'PORTRAIT' ? 'Portrait 9:16' : orientation === 'SQUARE' ? 'Square 1:1' : 'Landscape 16:9'} · gentle motion, no voiceover or avatar{selectedMusic ? ' · music included' : ''}{branding ? ' · agent branding included' : ''} · <CreditAmount credits={selectedConfig.credits} />.
+                </div>
+                {!generating && !clipReview && lowCredits && (
+                  <div className="qs-callout warn">
+                    You have <CreditAmount credits={user?.credits ?? 0} /> — this render costs <CreditAmount credits={selectedConfig.credits} />. <Link to="/dashboard/credits" className="qs-tiny-link accent">Top up</Link> before generating.
+                  </div>
+                )}
+                {!generating && clipReview && (
+                  <div className="qs-review-card">
+                    <ClipReviewPanel
+                      clips={clipReview.clips}
+                      rerenderCredits={rerollCredits}
+                      busyIndex={rerollingIndex}
+                      assembling={assemblingReview}
+                      cancelling={cancelling}
+                      onRerender={handleRerender}
+                      onAssemble={assembleReviewedReel}
+                      onCancel={cancelReviewedRender}
+                    />
+                  </div>
+                )}
+                {generating && (
+                  <>
+                    <RenderProgressBar
+                      progress={reelProgress}
+                      stage={renderStatus === 'processing' ? 'processing' : renderStatus === 'queued' ? 'queued' : ''}
+                      label="Rendering your budget reel"
+                    />
+                    <button
+                      type="button"
+                      onClick={cancelRender}
+                      disabled={cancelling}
+                      className="qs-btn-outline"
+                      style={{ marginTop: 10 }}
+                    >
+                      {cancelling ? 'Cancelling… saving your credits' : 'Cancel render — unused credits come back'}
+                    </button>
+                  </>
+                )}
+                {!generating && lastRenderUrl && (
+                  <div style={{ marginTop: 16 }}>
+                    <div className="qs-review-card" style={{ padding: 0, overflow: 'hidden', background: '#000' }}>
+                      {/* eslint-disable-next-line jsx-a11y/media-has-caption */}
+                      <video controls playsInline src={lastRenderUrl} style={{ width: '100%', maxHeight: 420, display: 'block' }} aria-label="Rendered video preview" />
+                    </div>
+                    <p className="qs-hint" style={{ marginTop: 8 }}>
+                      Your reel is kept for {RETENTION_DAYS} days — download it from the share sheet to keep it.
+                    </p>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 10 }}>
+                      <button type="button" className="qs-btn-dark" onClick={() => setShareOpen(true)}>
+                        <Share2 className="w-4 h-4" /> Share to social media
+                      </button>
+                      <button
+                        type="button"
+                        className="qs-btn-ghost"
+                        onClick={() => { setLastRenderUrl(null); setShareOpen(false); toast.info('Finished video cleared from this page — it stays in Projects', 'Render'); }}
+                      >
+                        Clear video
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </>)}
+            </section>
+          </main>
+
+          {/* Live preview */}
+          <aside className="qs-side" aria-label="Live reel preview">
+            <div className="qs-side-card">
+              <h3>Live reel preview</h3>
+              <p className="qs-side-sub">Updates as you choose. Your first photo shows as the first frame.</p>
+              <div className="qs-reel-frame">
+                <div className="qs-reel-shell" style={{ width: '100%' }}>
+                  <div className="qs-reel" style={{ aspectRatio: qArc, maxHeight: 300, width: '100%' }}>
+                    {uploadedImages[0]
+                      ? <img className="qs-reel-art" src={userFacingPhoto(uploadedImages[0])} alt="" />
+                      : <div className="qs-reel-art qs-reel-placeholder" />}
+                    <div className="qs-reel-overlay">
+                      <div className="qs-ov-top">
+                        <div className="qs-ov-badges">
+                          {selectedMusic && <span className="qs-ov-music" title="Music on">♫</span>}
+                        </div>
+                      </div>
+                      <div className="qs-ov-bottom">
+                        {branding && (
+                          <div className="qs-ov-brand">
+                            <span className="qs-ov-brand-mark">{(user?.fullName || 'A')[0].toUpperCase()}</span>
+                            <span className="qs-ov-brand-copy">
+                              <b>{user?.fullName || 'Agent branding'}</b>
+                              <span>{selectedConfig.resolution} · {selectedConfig.duration}s gentle reel</span>
+                            </span>
+                          </div>
+                        )}
+                      </div>
                     </div>
                   </div>
                 </div>
               </div>
-            ))}
-          </div>
-        )}
-      </div>
-      )}
-
-      {/* Step 4 — Music & Branding (same enhancements as the main flow —
-          music now genuinely mixes on a silent AI reel) */}
-      {step === 3 && (
-      <div className="space-y-6">
-        <div>
-          <label className="label flex items-center gap-2">
-            <Music className="w-4 h-4 text-purple-400" />
-            Background Music (Optional)
-          </label>
-          <div className="bg-ink-800/50 rounded-xl p-4">
-            {musicTracks.length === 0 ? (
-              <p className="text-sm text-ink-400">No music tracks available yet — your administrator can upload tracks in Admin → Music Library.</p>
-            ) : (
-              <select
-                className="input"
-                value={selectedMusic || ''}
-                onChange={(e) => { setSelectedMusic(e.target.value || null); setMusicPreviewError(null); musicRetryRef.current = false; }}
-              >
-                <option value="">No background music</option>
-                {musicTracks.map(t => (
-                  <option key={t.id} value={t.url}>{t.name} ({t.genre})</option>
-                ))}
-              </select>
-            )}
-            {selectedMusic && musicTracks.some((t) => t.url === selectedMusic) && (
-              <div className="mt-3">
-        <audio
-          key={selectedMusic}
-          controls
-          preload="none"
-          src={selectedMusic}
-          onError={() => {
-            if (musicRetryRef.current) {
-              setMusicPreviewError('This track could not be played. Pick another track, or try again in a moment.');
-              return;
-            }
-            musicRetryRef.current = true;
-            setMusicPreviewError('Refreshing the preview link…');
-            void loadMusicTracks().then(() => setMusicPreviewError('Preview link refreshed — press play again.'));
-          }}
-          aria-label="Preview the selected background music"
-          className="w-full"
-        />
-        {musicPreviewError && <p className="text-xs text-amber-300 mt-1">{musicPreviewError}</p>}
-                <p className="text-xs text-ink-500 mt-1">
-                  Preview — this is how the track will sound under your reel.
-                </p>
+              <div className="qs-summary">
+                <div className="qs-summary-row"><span>Resolution</span><b>{selectedConfig.resolution}</b></div>
+                <div className="qs-summary-row"><span>Length</span><b>{selectedConfig.duration} seconds</b></div>
+                <div className="qs-summary-row"><span>Format</span><b>{orientation === 'PORTRAIT' ? 'Portrait 9:16' : orientation === 'SQUARE' ? 'Square 1:1' : 'Landscape 16:9'}</b></div>
+                <div className="qs-summary-row"><span>Photos</span><b>{uploadedImages.length} / {selectedConfig.images}</b></div>
+                <div className="qs-summary-row"><span>Extras</span><b>{[selectedMusic ? 'Music' : null, branding ? 'Branding' : null].filter(Boolean).join(' · ') || 'None'}</b></div>
+                <div className="qs-summary-row total"><span>Credits</span><b>{selectedConfig.credits} ⚡</b></div>
               </div>
-            )}
-            <p className="text-xs text-ink-500 mt-2">
-              Budget reels are silent by design (no voiceover), so the selected track plays under the whole reel. Music tracks are managed by administrators.
-            </p>
-          </div>
+              <div className="qs-side-note">
+                Gentle motion, no voiceover. Want a narrated cinematic reel? Open the <Link to="/quiet-studio" className="qs-tiny-link accent">Video Generator</Link>.
+              </div>
+            </div>
+          </aside>
         </div>
-        <div className="space-y-3">
-          <div className="flex items-center justify-between">
-            <label className="label">Enhancements</label>
-            {(branding || selectedMusic) && (
-              <button
-                type="button"
-                onClick={() => { setBranding(false); setSelectedMusic(null); toast.info('Enhancements cleared — branding & music off', 'Step 4'); }}
-                className="text-xs text-ink-400 hover:text-red-400"
-              >
-                Clear
-              </button>
-            )}
-          </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <button
-              type="button"
-              onClick={() => setBranding(!branding)}
-              aria-pressed={branding}
-              className={`p-4 rounded-xl text-left transition min-h-[44px] ${branding ? 'bg-purple-700/25 border border-purple-500/50' : 'bg-white/5 border border-transparent hover:bg-white/10'}`}
-            >
-              <div className="flex items-center justify-between">
-                <span className={`text-sm font-semibold ${branding ? 'text-purple-300' : 'text-ink-300'}`}>Agent Profile Branding</span>
-                <span className={`text-xs font-bold px-2 py-0.5 rounded-full ${branding ? 'bg-purple-600 text-white' : 'bg-white/10 text-ink-400'}`}>{branding ? 'INCLUDED' : 'OFF'}</span>
-              </div>
-              <p className="text-xs text-ink-500 mt-1">Profile picture, agency logo & contact details on the reel</p>
-            </button>
-            <button
-              type="button"
-              onClick={() => setSelectedMusic(selectedMusic ? null : (musicTracks[0]?.url || 'default'))}
-              aria-pressed={!!selectedMusic}
-              disabled={musicTracks.length === 0}
-              className={`p-4 rounded-xl text-left transition min-h-[44px] disabled:opacity-40 ${selectedMusic ? 'bg-purple-700/25 border border-purple-500/50' : 'bg-white/5 border border-transparent hover:bg-white/10'}`}
-            >
-              <div className="flex items-center justify-between">
-                <span className={`text-sm font-semibold ${selectedMusic ? 'text-purple-300' : 'text-ink-300'}`}>Music Track</span>
-                <span className={`text-xs font-bold px-2 py-0.5 rounded-full ${selectedMusic ? 'bg-purple-600 text-white' : 'bg-white/10 text-ink-400'}`}>{selectedMusic ? 'INCLUDED' : 'OFF'}</span>
-              </div>
-              <p className="text-xs text-ink-500 mt-1">{musicTracks.length === 0 ? 'No tracks uploaded yet' : selectedMusic ? 'Tap to remove — choose specific track above' : 'Tap to include — pick the track above'}</p>
-            </button>
-          </div>
-        </div>
-      </div>
-      )}
 
-      {step === 2 && !canNext && (
-        <p className="text-xs text-amber-400/90 text-center">
-          {uploadedImages.length === 0
-            ? 'Add at least one property photo to continue — a reel needs images to render.'
-            : `Tag every photo with a room type (Interior / Exterior) and a camera move before continuing — ${photosMissingMeta} photo${photosMissingMeta === 1 ? '' : 's'} still untagged.`}
-        </p>
-      )}
-
-      {/* Step 5 — Render / Video Player */}
-      {step === 4 && (
-      <div className="space-y-3">
-        {/* Review gate: Generate steps aside while clips await review. */}
-        {!clipReview && (
-        <button
-          onClick={() => guardAIRender(generateReel)}
-          disabled={generating}
-          className="btn btn-primary w-full text-lg py-4"
+        <QuietDock
+          meta={<>You are on <b>{qStep.label}</b> · Step {step + 1} of {WIZARD_STEPS.length} · Draft saved</>}
         >
-          {generating ? (
-            <><span aria-hidden="true" className="inline-block h-5 w-5 shrink-0 rounded-full border-2 border-sky-200/25 border-t-sky-200 shadow-[0_0_10px_rgba(125,211,252,0.5)] animate-spin" /> Generating Video...</>
-          ) : (
-            <><Play className="w-5 h-5" /> Generate Video (<CreditAmount credits={selectedConfig.credits} />)</>
-          )}
-        </button>
-        )}
-        {!generating && clipReview && (
-          <ClipReviewPanel
-            clips={clipReview.clips}
-            rerenderCredits={rerollCredits}
-            busyIndex={rerollingIndex}
-            assembling={assemblingReview}
-            cancelling={cancelling}
-            onRerender={handleRerender}
-            onAssemble={assembleReviewedReel}
-            onCancel={cancelReviewedRender}
+          <button type="button" className="qs-btn-ghost" onClick={prevStep} disabled={step === 0 || generating}>← Back</button>
+          {step < WIZARD_STEPS.length - 1 ? (
+            <button
+              type="button"
+              className="qs-btn-dark"
+              onClick={nextStep}
+              disabled={!canNext}
+              title={canNext ? undefined : 'Add and tag at least one photo to continue'}
+            >
+              <span className="spark">✦</span> {qNextLabel[step]}
+            </button>
+          ) : !clipReview ? (
+            <button
+              type="button"
+              className="qs-btn-dark"
+              onClick={() => guardAIRender(generateReel)}
+              disabled={generating}
+            >
+              <span className="spark">✦</span> {generating ? 'Rendering…' : `Generate video · ${selectedConfig.credits} ⚡`}
+            </button>
+          ) : null}
+        </QuietDock>
+
+        {shareOpen && lastRenderUrl && (
+          <ShareSheet
+            videoUrl={lastRenderUrl}
+            caption=""
+            hashtags={['PropertyForSale', 'SouthAfrica', 'RealEstate']}
+            onClose={() => setShareOpen(false)}
           />
         )}
-        {generating && (
-          <RenderProgressBar
-            progress={reelProgress}
-            stage={renderStatus === 'processing' ? 'processing' : renderStatus === 'queued' ? 'queued' : ''}
-            label="Rendering your budget reel"
-          />
-        )}
-        {generating && (
-          <button
-            type="button"
-            onClick={cancelRender}
-            disabled={cancelling}
-            className="btn btn-secondary w-full min-h-[48px] text-red-300 hover:text-red-200 border border-red-500/30"
-          >
-            {cancelling ? (
-              <><RefreshCw className="w-4 h-4 animate-spin" /> Cancelling… saving your credits</>
-            ) : (
-              <><X className="w-4 h-4" /> Cancel render — unused credits come back</>
-            )}
-          </button>
-        )}
-        {!generating && (user?.credits ?? 0) < selectedConfig.credits && !((user?.agencyPoolCredits ?? 0) > 0) && (
-          <p className="text-xs text-amber-400/90 text-center">
-            You have <CreditAmount credits={user?.credits ?? 0} /> — this render costs <CreditAmount credits={selectedConfig.credits} />. <Link to="/dashboard/credits" className="underline hover:text-amber-300">Top up</Link> before generating.
-          </p>
-        )}
-        {!generating && (
-          <p className="text-xs text-ink-400 text-center">
-            {selectedConfig.duration}s reel from {uploadedImages.length || selectedConfig.images} photo{(uploadedImages.length || selectedConfig.images) === 1 ? '' : 's'} at {selectedConfig.resolution} · gentle, slower motion — no voiceover or avatar{selectedMusic ? ' · music included' : ''}{branding ? ' · agent branding included' : ''}
-          </p>
-        )}
-        {!generating && lastRenderUrl && (
-          <div className="flex items-center justify-end gap-4">
-            <button
-              type="button"
-              onClick={() => { setLastRenderUrl(null); setShareOpen(false); toast.info('Finished video cleared from this page — it stays in Projects', 'Step 5'); }}
-              className="text-xs text-ink-400 hover:text-red-400"
-            >
-              Clear video
-            </button>
-          </div>
-        )}
-        {!generating && lastRenderUrl && (
-          <div className="rounded-xl overflow-hidden border border-white/10 bg-black">
-            {/* eslint-disable-next-line jsx-a11y/media-has-caption */}
-            <video
-              controls
-              playsInline
-              src={lastRenderUrl}
-              className="w-full max-h-[420px]"
-              aria-label="Rendered video preview"
-            />
-          </div>
-        )}
-        {!generating && lastRenderUrl && (
-          <p className="text-xs text-ink-500 text-center">
-            Your reel is kept for {RETENTION_DAYS} days — download it from the share sheet to keep it.
-          </p>
-        )}
-        {!generating && lastRenderUrl && (
-          <button
-            onClick={() => setShareOpen(true)}
-            className="btn btn-primary w-full min-h-[48px]"
-          >
-            <Share2 className="w-4 h-4" /> Share to social media
-          </button>
-        )}
       </div>
-      )}
-
-      {/* Wizard nav — Back / Next (the photos gate on step 3 blocks Next) */}
-      <div className="flex items-center justify-between gap-3 pt-2 border-t border-white/5">
-        <button
-          type="button"
-          onClick={prevStep}
-          disabled={step === 0 || generating}
-          className="btn btn-ghost min-h-[44px] px-4 disabled:opacity-40"
-        >
-          ← Back
-        </button>
-        <span className="text-xs text-ink-500">Step {step + 1} of {WIZARD_STEPS.length} — {WIZARD_STEPS[step].label}</span>
-        {step < WIZARD_STEPS.length - 1 ? (
-          <button
-            type="button"
-            onClick={nextStep}
-            disabled={!canNext}
-            className="btn btn-primary min-h-[44px] px-6 disabled:opacity-40"
-            title={canNext ? undefined : 'Add at least one property photo to continue'}
-          >
-            Next →
-          </button>
-        ) : <div className="w-24" />}
-      </div>
-      {shareOpen && lastRenderUrl && (
-        <ShareSheet
-          videoUrl={lastRenderUrl}
-          caption=""
-          hashtags={['PropertyForSale', 'SouthAfrica', 'RealEstate']}
-          onClose={() => setShareOpen(false)}
-        />
-      )}
-    </div>
-  );
+    );
 }
-
-// Budget AI Video page — same chrome as the other tool pages.

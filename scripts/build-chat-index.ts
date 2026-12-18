@@ -365,8 +365,8 @@ if (tutorialSrc) {
 
 // 4c. Wizard step copy — the order of the steps plus the helper text.
 const WIZARDS: Array<{ file: string; href: string; label: string; name: string }> = [
-  { file: 'src/components/VideoWizard.tsx', href: '/dashboard/video', label: 'Video Generator', name: 'the Video Generator' },
-  { file: 'src/components/BudgetVideoWizard.tsx', href: '/dashboard/budget-video', label: 'Budget Video', name: 'the Budget Video wizard' },
+  { file: 'src/components/VideoWizard.tsx', href: '/quiet-studio', label: 'Video Generator', name: 'the Video Generator' },
+  { file: 'src/components/BudgetVideoWizard.tsx', href: '/budget-video', label: 'Budget Video', name: 'the Budget Video wizard' },
 ];
 
 for (const wizard of WIZARDS) {
@@ -411,7 +411,7 @@ if (photoTabsSrc) {
   if (text.length > 200) {
     chunks.push({
       source: 'Photo editor · Tabs',
-      href: '/dashboard/photo-editor',
+      href: '/photo-editor',
       title: 'Photo editor tabs, presets and what each one asks for',
       text,
     });
@@ -425,7 +425,7 @@ if (photoTabsSrc) {
 // were previously unanswerable: the list only ever existed as array data.
 chunks.push({
   source: 'Voiceover · Languages',
-  href: '/dashboard/video',
+  href: '/quiet-studio',
   title: 'Voiceover languages: the 11 official South African languages and the voices for each',
   text: clean(
     `Voiceover languages. The Narrator Voice (Video Generator step 5) and the AI Avatar Video both narrate in any of South Africa's 11 official languages — choose the language first, then a voice that natively speaks it, because a voice cannot read a language it does not speak. ` +
@@ -439,7 +439,7 @@ chunks.push({
 
 chunks.push({
   source: 'Photos · Orientation and size',
-  href: '/dashboard/video',
+  href: '/quiet-studio',
   title: 'Orientation choices, ratios and the photo shape and size each one wants',
   text: clean(
     `Orientation and photo size. ${ORIENTATIONS.map((o) => `${o.label} means ${o.ratio}`).join('; ')}. ` +
@@ -469,7 +469,7 @@ if (avatarSrc) {
   const widerThan = Math.round((parseFloat(landscapeFactor) - 1) * 100);
   chunks.push({
     source: 'AI Avatar · Photo requirements',
-    href: '/dashboard/video',
+    href: '/quiet-studio',
     title: 'AI Avatar Video: what size and shape the reference photo must be',
     text: clean(
       `AI Avatar Video reference photo. Use a square headshot — ${ideal} is ideal, and the finished avatar clip is itself square, so a square photo maps onto it with no cropping. ` +
@@ -521,14 +521,12 @@ function quotedStrings(src: string): string[] {
 
 /** Which dashboard surface a component's guidance belongs to. */
 const ROUTES: Record<string, string> = {
-  VideoWizard: '/dashboard/video',
-  BudgetVideoWizard: '/dashboard/budget-video',
-  PhotoEditorTabs: '/dashboard/photo-editor',
-  ImageWorkbench: '/dashboard/photo-editor',
+  VideoWizard: '/quiet-studio',
+  BudgetVideoWizard: '/budget-video',
+  PhotoEditorTabs: '/photo-editor',
+  ImageWorkbench: '/photo-editor',
   SocialTab: '/dashboard/social',
-  DescriptionTab: '/dashboard/video',
-  FlashHeadVideo: '/dashboard/video',
-  AITalkingProfile: '/dashboard/video',
+  DescriptionTab: '/dashboard/description',
   EnhancedBilling: '/dashboard/credits',
   CreditSystemDashboard: '/dashboard/credits',
   EnhancedAgency: '/dashboard/agency',
@@ -587,7 +585,7 @@ const scriptPrices = tierDurations.map((d) => `${d}s = ${scriptCreditsForDuratio
 
 chunks.push({
   source: 'Voiceover · Script',
-  href: '/dashboard/video',
+  href: '/quiet-studio',
   title: 'Voiceover step (step 5): the script, the word budget and AI Write',
   text: clean(
     `Voiceover step (Video Generator step 5) — the script. Narration is optional: the Narrator choice offers two tiles, AI narrator and Music only; pick Music only and the reel renders with music only, and your script and language stay in place for AI Write and the AI Avatar tab. ` +
@@ -598,7 +596,7 @@ chunks.push({
 
 chunks.push({
   source: 'Voiceover · Language and voice',
-  href: '/dashboard/video',
+  href: '/quiet-studio',
   title: 'Voiceover step: choosing the language and narrator voice, and the mismatch warning',
   text: clean(
     `Voiceover step (step 5) — language and voice. Choose the Voiceover Language first: the voice cards underneath only ever offer voices that natively speak that language, and changing the language re-picks the first voice for it. Each narrated render is charged ${NARRATION_CREDITS} credit for the narration, shown on the badge beside the Narrator label. Each card carries a play button that speaks a short sample in that voice and language, and previewing is free. ` +
@@ -610,7 +608,7 @@ chunks.push({
 // 4i. The AI Avatar Video tab — what it needs and what it costs.
 chunks.push({
   source: 'AI Avatar · How it works',
-  href: '/dashboard/video',
+  href: '/quiet-studio',
   title: 'AI Avatar Video tab: what it makes and the photo it needs',
   text: clean(
     `AI Avatar Video tab — what it makes. It renders a lip-synced talking-head video of you from one headshot plus a narration script, in any of South Africa's 11 official languages. Reach it from the Avatar tab in the dashboard, or as the optional AI Avatar add-on on step 6 of the Video Generator. ` +
@@ -621,7 +619,7 @@ chunks.push({
 
 chunks.push({
   source: 'AI Avatar · Price and limits',
-  href: '/dashboard/video',
+  href: '/quiet-studio',
   title: 'AI Avatar Video: price per second, the 90-second cap, and what blocks Generate',
   text: clean(
     `AI Avatar Video — price and limits. Billing is ${FLASHHEAD_CREDITS_PER_10S} credits per 10 seconds of narration, minimum 2 credits, with a hard ${FLASHHEAD_MAX_SECONDS}-second cap (about ${Math.floor(FLASHHEAD_MAX_SECONDS * NARRATION_WORDS_PER_SEC)} words). A script past the cap is refused before anything is charged, and the tab says how long your script actually is. The Generate button carries the exact price for your script and the line beneath it shows your balance. Credits are charged when the render starts; cancelling during the render refunds them, and a failed render is refunded automatically. ` +
@@ -639,7 +637,7 @@ const twilightPresets = (IMAGE_PRESETS as Array<{ label: string; category?: stri
 
 chunks.push({
   source: 'Photos step · Tags',
-  href: '/dashboard/video',
+  href: '/quiet-studio',
   title: 'Photos step tags: "Photo is from a", "Camera move" and "Day to Twilight"',
   text: clean(
     `Photos step tags. On the AI tiers every uploaded photo gets three tags under its thumbnail. The Essential tier hides them, because it renders from the photos without AI motion, and the Budget Video wizard shows the same three tags. ` +
@@ -652,7 +650,7 @@ chunks.push({
 
 chunks.push({
   source: 'Render step · Review before assembly',
-  href: '/dashboard/video',
+  href: '/quiet-studio',
   title: 'The render finished: review every clip, then create the final video',
   text: clean(
     `When a render finishes on an AI tier, nothing is stitched yet. The Render step pauses with every generated clip listed and a panel headed "Review each clip before the final video is stitched" — the note under it says plainly that the final video only starts once you create it. ` +
@@ -665,7 +663,7 @@ chunks.push({
 
 chunks.push({
   source: 'Render step · Re-roll a clip',
-  href: '/dashboard/video',
+  href: '/quiet-studio',
   title: 'How to change one rendered clip: pick a new camera move or Day to Twilight, then re-roll it',
   text: clean(
     `Changing one clip after the render. Each clip card in the review panel carries two rows of buttons under its player. ` +
@@ -679,7 +677,7 @@ chunks.push({
 
 chunks.push({
   source: 'Photo editor · Day to Twilight',
-  href: '/dashboard/photo-editor',
+  href: '/photo-editor',
   title: 'Day to Twilight in the Photo Editor: converting a daytime exterior to dusk',
   text: clean(
     `Day to Twilight in the Photo Editor is a different tool from the Photos-step tag of the same name. The Photos-step tag changes how a clip's light drifts while the reel renders; the Photo Editor tab converts an existing daytime exterior photo into a dusk shot in one click, at 2 credits like every other photo edit. ` +

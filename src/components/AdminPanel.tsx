@@ -512,13 +512,13 @@ function AdminOverview() {
           <div className="h-[180px]" aria-label="Daily AI credits spent, video versus AI Avatar Video">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={rm.daily} margin={{ top: 4, right: 4, bottom: 0, left: -20 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.06)" />
-                <XAxis dataKey="date" tick={{ fill: '#8b8b9e', fontSize: 10 }} tickLine={false} axisLine={{ stroke: 'rgba(255,255,255,0.08)' }} />
-                <YAxis tick={{ fill: '#8b8b9e', fontSize: 10 }} tickLine={false} axisLine={false} allowDecimals={false} />
+                <CartesianGrid strokeDasharray="3 3" stroke="rgba(21,21,19,0.08)" />
+                <XAxis dataKey="date" tick={{ fill: '#77756c', fontSize: 10 }} tickLine={false} axisLine={{ stroke: 'rgba(21,21,19,0.14)' }} />
+                <YAxis tick={{ fill: '#77756c', fontSize: 10 }} tickLine={false} axisLine={false} allowDecimals={false} />
                 <RTooltip
-                  contentStyle={{ background: '#1a1a24', border: '1px solid rgba(255,255,255,0.1)', borderRadius: 8, fontSize: 12 }}
-                  labelStyle={{ color: '#c9c9d4' }}
-                  cursor={{ fill: 'rgba(255,255,255,0.04)' }}
+                  contentStyle={{ background: '#ffffff', border: '1px solid rgba(21,21,19,0.14)', borderRadius: 8, fontSize: 12 }}
+                  labelStyle={{ color: '#151513' }}
+                  cursor={{ fill: 'rgba(21,21,19,0.05)' }}
                 />
                 <Bar dataKey="videoCredits" name="Video credits" stackId="ai" fill="#7c3aed" />
                 <Bar dataKey="avatarCredits" name="AI Avatar Video credits" stackId="ai" fill="#22d3ee" />
@@ -984,12 +984,12 @@ function AdminPnl() {
               <div className="h-[240px]">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={data.series} margin={{ top: 4, right: 4, bottom: 0, left: -10 }}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.06)" />
-                    <XAxis dataKey="month" tickFormatter={(v: string) => v.slice(5)} tick={{ fill: '#8b8b9e', fontSize: 10 }} tickLine={false} axisLine={{ stroke: 'rgba(255,255,255,0.08)' }} />
-                    <YAxis tick={{ fill: '#8b8b9e', fontSize: 10 }} tickLine={false} axisLine={false} />
+                    <CartesianGrid strokeDasharray="3 3" stroke="rgba(21,21,19,0.08)" />
+                    <XAxis dataKey="month" tickFormatter={(v: string) => v.slice(5)} tick={{ fill: '#77756c', fontSize: 10 }} tickLine={false} axisLine={{ stroke: 'rgba(21,21,19,0.14)' }} />
+                    <YAxis tick={{ fill: '#77756c', fontSize: 10 }} tickLine={false} axisLine={false} />
                     <RTooltip
                       formatter={(v: any) => formatZar(Number(v))}
-                      contentStyle={{ background: '#111827', border: '1px solid rgba(255,255,255,0.1)', borderRadius: 8, fontSize: 12 }}
+                      contentStyle={{ background: '#ffffff', border: '1px solid rgba(21,21,19,0.14)', borderRadius: 8, fontSize: 12 }}
                     />
                     <Bar dataKey="revenue" name="Revenue" fill="#a855f7" radius={[3, 3, 0, 0]} />
                     <Bar dataKey="expenses" name="Expenses" fill="#f59e0b" radius={[3, 3, 0, 0]} />

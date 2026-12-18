@@ -5,7 +5,20 @@ import { deleteItem } from '../lib/db-helpers';
 import { requireOwner } from '../lib/auth';
 import { signProjectUrls, signS3Url, rawS3Url } from '../lib/s3Urls';
 import { normalizeProjectKind } from '../lib/legacySchema';
+import { normalizeCurrency } from '../lib/currencies';
 import JSZip from 'jszip';
+
+/**
+ * Project currency validation. Accepts a supported ISO code in any case;
+ * missing/blank/non-string values stay unset, and unknown codes safely fall
+ * back to ZAR (the site default) instead of storing an arbitrary 3 letters.
+ */
+export function normalizeProjectCurrency(value: unknown): string | undefined {
+  if (typeof value !== 'string') return undefined;
+  const raw = value.trim();
+  if (!raw) return undefined;
+  return normalizeCurrency(raw);
+}
 
 // Server-side history normalization (2026-10-27 avatar migration): rows
 // written before the rename carry kind 'FLASHHEAD' — every API response maps
@@ -65,6 +78,8 @@ export interface ProjectRecord {
   soldAt?: string;
   erfSize?: number;
   floorSize?: number;
+  areaUnit?: 'm²' | 'sq ft';
+  currency?: string;
   createdAt: string;
   updatedAt: string;
 }
@@ -442,6 +457,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         soldAt: typeof b.soldAt === 'string' ? b.soldAt : undefined,
         erfSize: Number(b.erfSize) || undefined,
         floorSize: Number(b.floorSize) || undefined,
+        areaUnit: b.areaUnit === 'sq ft' ? 'sq ft' : b.areaUnit === 'm²' ? 'm²' : undefined,
+        currency: normalizeProjectCurrency(b.currency),
         createdAt: now,
         updatedAt: now,
       };
@@ -470,7 +487,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       if (!existing.length) return res.status(404).json({ error: 'Project not found' });
 
       // Whitelist updatable fields
-      const allowed = ['title', 'address', 'suburb', 'city', 'province', 'price', 'bedrooms', 'bathrooms', 'garages', 'propertyType', 'features', 'status', 'kind', 'voice', 'jobId', 'creditsSpent', 'durationSeconds', 'videoTier', 'videoUrl', 'thumbnailUrl', 'folder', 'tags', 'favorite', 'photos', 'description', 'marketStatus', 'soldAt', 'erfSize', 'floorSize'] as const;
+      const allowed = ['title', 'address', 'suburb', 'city', 'province', 'price', 'bedrooms', 'bathrooms', 'garages', 'propertyType', 'features', 'status', 'kind', 'voice', 'jobId', 'creditsSpent', 'durationSeconds', 'videoTier', 'videoUrl', 'thumbnailUrl', 'folder', 'tags', 'favorite', 'photos', 'description', 'marketStatus', 'soldAt', 'erfSize', 'floorSize', 'areaUnit', 'currency'] as const;
       const clean: Record<string, any> = {};
       for (const key of allowed) {
         if (key in (updates || {})) clean[key] = updates[key];
@@ -482,6 +499,13 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       if (Array.isArray(clean.photos)) clean.photos = clean.photos.map((p: any) => rawS3Url(String(p)));
       // Avatar migration (2026-10-27): never persist the legacy kind.
       if (typeof clean.kind === 'string') clean.kind = normalizeProjectKind(clean.kind);
+      // Area unit: only the two supported measurements are stored.
+      if (typeof clean.areaUnit === 'string') clean.areaUnit = clean.areaUnit === 'sq ft' ? 'sq ft' : 'm²';
+      if ('currency' in clean) {
+        const nextCurrency = normalizeProjectCurrency(clean.currency);
+        if (nextCurrency) clean.currency = nextCurrency;
+        else delete clean.currency;
+      }
       clean.updatedAt = new Date().toISOString();
 
       // Publishing a free draft (DRAFT → ACTIVE) takes the 2-credit

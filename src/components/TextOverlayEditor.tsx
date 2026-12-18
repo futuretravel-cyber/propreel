@@ -9,12 +9,12 @@ import { TemplatesAPI, TemplateApiError } from '../lib/templatesApi';
 import {
   ANIMATIONS, ASPECT_RATIOS, ASPECT_RATIO_IDS, DEFAULT_BRAND_KIT, FONT_OPTIONS,
   MAX_TEMPLATE_LAYERS, POSITION_PRESETS, TEMPLATE_CATEGORIES, TEXT_OVERLAY_COLOR_PALETTES, VARIABLES,
-  buildRenderTextLayers, createDefaultLayer, layerContrastWarning,
+  createDefaultLayer, layerContrastWarning,
   missingVariablesForLayers, repositionLayersForAspect, resolveLayerText,
-  sanitizeLayers, type AspectRatio, type BrandKit, type CurrencyCode,
+  sanitizeLayers, type AspectRatio, type BrandKit,
   type LayerAlignment, type LayerAnimation, type LayerTimingMode, type TemplateCategory,
   type TextLayer, type TextTemplate, type UserFont, type VariableValues,
-  fontCssFamily, hexColor, hexToRgb, rgbToHex,
+  hexColor, hexToRgb, rgbToHex,
 } from '../../lib/textTemplates';
 
 export interface EditingTemplateRef { id: string; name: string }
@@ -45,10 +45,8 @@ interface TextOverlayEditorProps {
   brandKit?: BrandKit;
   duration?: number;
   clipCount?: number;
-  currency?: CurrencyCode;
   editingTemplate?: EditingTemplateRef | null;
   onEditingTemplateChange?: (t: EditingTemplateRef | null) => void;
-  onOpenTemplates?: () => void;
   onTemplateSaved?: (t: TextTemplate) => void;
 }
 
@@ -86,11 +84,6 @@ function fontName(fontId: string, uploaded: UserFont[], fallback?: string): stri
     if (f) return f.familyName;
   }
   return fallback || 'Uploaded Font';
-}
-
-function hexRgba(hex: string, alpha: number): string {
-  const h = hexColor(hex, '#000000').slice(1);
-  return `rgba(${parseInt(h.slice(0, 2), 16)}, ${parseInt(h.slice(2, 4), 16)}, ${parseInt(h.slice(4, 6), 16)}, ${alpha})`;
 }
 
 export function SaveTemplateModal({
@@ -234,10 +227,8 @@ export default function TextOverlayEditor({
   brandKit = DEFAULT_BRAND_KIT,
   duration = 30,
   clipCount = 1,
-  currency = 'ZAR',
   editingTemplate = null,
   onEditingTemplateChange,
-  onOpenTemplates,
   onTemplateSaved,
 }: TextOverlayEditorProps) {
   const toast = useToast();
@@ -508,9 +499,6 @@ export default function TextOverlayEditor({
           <p className="text-xs text-ink-400 mt-0.5">Add styled text to your video. Drag it on the preview to position it.</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          {onOpenTemplates && (
-            <button type="button" onClick={onOpenTemplates} className="btn btn-secondary min-h-[38px] px-3 text-xs">Templates</button>
-          )}
           <button type="button" onClick={() => setSaveOpen(true)} disabled={cleanLayers.length === 0}
             className="btn btn-primary min-h-[38px] px-3 text-xs">
             <Save className="w-3.5 h-3.5" /> {editingTemplate ? 'Save changes' : 'Save as Template'}

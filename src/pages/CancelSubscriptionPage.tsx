@@ -5,8 +5,10 @@ import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { formatZar } from '../lib/utils';
 import { BackendAPI } from '../lib/backendAPI';
+import { useQuietDashboardTheme } from '../lib/useQuietDashboardTheme';
 
 export default function CancelSubscriptionPage() {
+  useQuietDashboardTheme();
   const { user, refresh } = useAuth();
   const navigate = useNavigate();
   const toast = useToast();

@@ -118,7 +118,7 @@ const ROUTES: Record<string, SeoEntry> = {
 };
 
 /** Authenticated app areas — keep them out of the index. */
-const NOINDEX_PREFIXES = ['/dashboard', '/admin', '/studio', '/payment', '/2fa-setup', '/agency'];
+const NOINDEX_PREFIXES = ['/dashboard', '/admin', '/studio', '/quiet-studio', '/photo-editor', '/budget-video', '/payment', '/2fa-setup', '/agency'];
 
 function setMeta(selector: string, attr: 'name' | 'property', key: string, content: string) {
   let el = document.head.querySelector<HTMLMetaElement>(selector);

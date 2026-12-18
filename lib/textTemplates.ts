@@ -7,12 +7,15 @@
  * a 1080px-wide canvas so a template keeps its proportions across ratios.
  */
 
+import { normalizeAreaUnit, type AreaUnit } from './areaUnits';
+import { normalizeCurrency, formatMoney } from './currencies';
+
 export type AspectRatio = '9:16' | '1:1' | '4:5' | '16:9';
 export type LayerAlignment = 'left' | 'center' | 'right';
 export type LayerAnimation = 'none' | 'fade' | 'slide_up' | 'slide_left' | 'typewriter' | 'zoom';
 export type LayerTimingMode = 'entire' | 'clip' | 'custom';
 export type TemplateCategory = 'Just Listed' | 'Open House' | 'Sold' | 'Rental' | 'Luxury' | 'Custom';
-export type CurrencyCode = 'ZAR' | 'USD';
+export type CurrencyCode = string;
 
 export const ASPECT_RATIOS: Record<AspectRatio, { width: number; height: number; label: string }> = {
   '9:16': { width: 1080, height: 1920, label: '9:16 · Reels / TikTok / Status' },
@@ -272,27 +275,15 @@ export function extractVariables(text: string): string[] {
   return out;
 }
 
-/** South African Rand or US Dollar, grouped with spaces/commas: R 2 450 000. */
+/** Format a price in the selected world currency (defaults to USD). */
 export function formatPrice(value: unknown, currency: CurrencyCode = 'ZAR'): string {
-  if (value == null) return '';
-  const raw = String(value).trim();
-  if (!raw) return '';
-  const digits = raw.replace(/[^0-9.,-]/g, '').replace(/,/g, '');
-  const num = Number(digits);
-  if (raw.toLowerCase().includes('/month') || raw.toLowerCase().includes('pm')) {
-    const suffix = raw.toLowerCase().includes('/month') ? ' / month' : ' pm';
-    return num > 0 ? formatPrice(num, currency) + suffix : raw;
-  }
-  if (!Number.isFinite(num) || num <= 0) return raw;
-  const rounded = Math.round(num);
-  if (currency === 'USD') return '$ ' + rounded.toLocaleString('en-US');
-  return 'R ' + String(rounded).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+  return formatMoney(value, normalizeCurrency(currency));
 }
 
 export interface ListingFields {
   address?: string; suburb?: string; city?: string; province?: string; price?: string | number;
   bedrooms?: string | number; bathrooms?: string | number; garages?: string | number;
-  floor?: string | number; erf?: string | number; propertyType?: string; marketStatus?: string;
+  floor?: string | number; erf?: string | number; areaUnit?: string; currency?: string; propertyType?: string; marketStatus?: string;
   listingStatus?: string; beds?: string | number; baths?: string | number;
   floorSize?: string | number; erfSize?: string | number; custom_1?: string; custom_2?: string;
   description?: string; features?: string[] | string;
@@ -307,17 +298,17 @@ export interface VariableContext {
   currency?: CurrencyCode;
 }
 
-function sizeValue(v: unknown): string {
+function sizeValue(v: unknown, unit: AreaUnit): string {
   const s = String(v ?? '').trim();
   if (!s) return '';
-  if (/m²|sqm|sq\s?m/i.test(s)) return s;
+  if (/m²|sqm|sq\s?m|sq\.?\s?ft|sqft|ft²/i.test(s)) return s;
   const n = Number(s.replace(/[^0-9.]/g, ''));
-  return Number.isFinite(n) && n > 0 ? `${n} m²` : s;
+  return Number.isFinite(n) && n > 0 ? `${n} ${unit}` : s;
 }
 
 export function listingFieldsToVariables(fields: ListingFields | null | undefined, ctx: VariableContext = {}): VariableValues {
   const f = fields || {};
-  const currency = ctx.currency || 'ZAR';
+  const currency = normalizeCurrency(f.currency || ctx.currency || 'ZAR');
   const addr = String(f.address || '').trim();
   const parts = addr.split(',').map(p => p.trim()).filter(Boolean);
   // An address may be a full "Street, Suburb, City". Keep the street-only part
@@ -337,8 +328,8 @@ export function listingFieldsToVariables(fields: ListingFields | null | undefine
     beds: String(f.beds ?? f.bedrooms ?? '').trim(),
     baths: String(f.baths ?? f.bathrooms ?? '').trim(),
     garages: String(f.garages ?? '').trim(),
-    floor_size: sizeValue(f.floorSize ?? f.floor),
-    erf_size: sizeValue(f.erfSize ?? f.erf),
+    floor_size: sizeValue(f.floorSize ?? f.floor, normalizeAreaUnit(f.areaUnit)),
+    erf_size: sizeValue(f.erfSize ?? f.erf, normalizeAreaUnit(f.areaUnit)),
     property_type: String(f.propertyType || '').trim(),
     listing_status: String(f.listingStatus ?? f.marketStatus ?? '').trim(),
     agent_name: String(ctx.agentProfile?.fullName || ctx.user?.fullName || '').trim(),

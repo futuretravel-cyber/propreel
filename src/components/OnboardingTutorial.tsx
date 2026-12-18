@@ -58,7 +58,7 @@ export default function OnboardingTutorial({ onComplete }: { onComplete?: () => 
       title: 'Where Content Is Made',
       description: 'Three AI tool tabs cover everything: Photo Editor, Property Description and the AI Video Generator.',
       icon: LayoutGrid,
-      action: '/dashboard/photo-editor',
+      action: '/photo-editor',
     },
     {
       id: 'description',
@@ -72,14 +72,14 @@ export default function OnboardingTutorial({ onComplete }: { onComplete?: () => 
       title: 'AI Photo Editor',
       description: 'Upload a photo, pick a preset (day-to-dusk, sky fix, declutter…), and let AI enhance it — 2 ⚡ per render.',
       icon: Camera,
-      action: '/dashboard/photo-editor',
+      action: '/photo-editor',
     },
     {
       id: 'video',
       title: 'Create Your Property Video',
       description: 'An 8-step wizard: description, tier, photos, orientation, voiceover, optional AI Avatar, music & branding, then render.',
       icon: Video,
-      action: '/dashboard/video',
+      action: '/quiet-studio',
     },
     {
       id: 'social',
@@ -107,7 +107,6 @@ export default function OnboardingTutorial({ onComplete }: { onComplete?: () => 
     if (!path) return;
     // SPA navigation keeps the tour state alive (a full page load would
     // restart it from step 1 — the old "stuck on step 2" bug).
-    const [pathOnly] = path.split('?');
     if (location.pathname + location.search !== path) navigate(path);
   };
 

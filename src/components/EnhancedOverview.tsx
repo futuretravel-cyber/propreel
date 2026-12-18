@@ -3,6 +3,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { userHasAgencyBundle } from '../../lib/bundles';
 import { formatZar, formatRelative, formatDate, creditListZar, displayProjectTitle } from '../lib/utils';
+import { formatMoney } from '../../lib/currencies';
 import { PropReelAPI, Project, CreditReportData, ReferralStats } from '../lib/api';
 import { PLANS, RETENTION_DAYS, SIGNUP_BONUS } from '../lib/constants';
 import { IMAGE_EDIT_CREDITS, DESCRIPTION_CREDITS, SOCIAL_POST_CREDITS, FLASHHEAD_CREDITS_PER_10S, CREDIT_PACK_RAND } from '../../lib/renderPricing';
@@ -63,7 +64,7 @@ function PostSignupCreditsLine({ total }: { total: number }) {
       You have{' '}
       <span className="text-white font-semibold tabular-nums">{total} free credits</span>{' '}
       {total >= SIGNUP_BONUS && <>— enough for one Essential 30-second reel.{' '}</>}
-      <Link to="/dashboard/video" className="text-purple-400 hover:text-purple-300 underline underline-offset-2">
+      <Link to="/quiet-studio" className="text-purple-400 hover:text-purple-300 underline underline-offset-2">
         Open the Video Generator to use them
       </Link>
       {' '}— {creditListZar(total)} total.
@@ -401,10 +402,10 @@ export default function EnhancedOverview() {
                     <stop offset="95%" stopColor="#800080" stopOpacity={0} />
                   </linearGradient>
                 </defs>
-                <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" />
-                <XAxis dataKey="day" stroke="#7f8aab" fontSize={11} />
-                <YAxis stroke="#7f8aab" fontSize={12} allowDecimals={false} />
-                <Tooltip contentStyle={{ background: '#1e2338', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '12px', color: '#fff' }} />
+                <CartesianGrid strokeDasharray="3 3" stroke="rgba(21,21,19,0.06)" />
+                <XAxis dataKey="day" stroke="#77756c" fontSize={11} />
+                <YAxis stroke="#77756c" fontSize={12} allowDecimals={false} />
+                <Tooltip contentStyle={{ background: '#ffffff', border: '1px solid rgba(21,21,19,0.14)', borderRadius: '12px', color: '#151513' }} />
                 <Area type="monotone" dataKey="credits" stroke="#800080" strokeWidth={2} fill="url(#creditGradient)" />
               </AreaChart>
             </ResponsiveContainer>
@@ -427,7 +428,7 @@ export default function EnhancedOverview() {
                   <Pie data={statusData} cx="50%" cy="50%" innerRadius={40} outerRadius={65} dataKey="value" paddingAngle={3}>
                     {statusData.map((entry, i) => <Cell key={i} fill={entry.color} />)}
                   </Pie>
-                  <Tooltip contentStyle={{ background: '#1e2338', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '12px', color: '#fff' }} />
+                  <Tooltip contentStyle={{ background: '#ffffff', border: '1px solid rgba(21,21,19,0.14)', borderRadius: '12px', color: '#151513' }} />
                 </PieChart>
               </ResponsiveContainer>
               <div className="grid grid-cols-2 gap-2 mt-2">
@@ -535,7 +536,7 @@ export default function EnhancedOverview() {
           <div className="card-dark p-10 text-center">
             <p className="text-white font-medium">No projects yet</p>
             <p className="text-ink-400 text-sm mt-1 mb-4">Head to the Video Generator to create your first property video.</p>
-            <button onClick={() => navigate('/dashboard/video')} className="btn btn-primary text-sm">Open Video Generator</button>
+            <button onClick={() => navigate('/quiet-studio')} className="btn btn-primary text-sm">Open Video Generator</button>
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -560,7 +561,7 @@ export default function EnhancedOverview() {
                   <h3 className="font-semibold text-white text-sm truncate">{displayProjectTitle(p.title)}</h3>
                   <p className="text-ink-400 text-xs mt-1">{[p.suburb, p.city].filter(Boolean).join(', ')}</p>
                   <div className="flex items-center justify-between mt-3">
-                    <p className="text-purple-400 font-semibold text-sm">{p.price ? formatZar(p.price) : '—'}</p>
+                    <p className="text-purple-400 font-semibold text-sm">{p.price ? formatMoney(p.price, p.currency) : '—'}</p>
                     <p className="text-ink-500 text-xs">{formatRelative(p.createdAt)}</p>
                   </div>
                 </div>
