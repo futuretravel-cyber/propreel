@@ -14,9 +14,7 @@ interface SearchableCountrySelectProps {
 }
 
 /**
- * Searchable country picker. The list covers all ~197 countries, so typing
- * filters by country name, ISO code, or common alternate name (e.g. "USA",
- * "UK", "Holland", "Burma").
+ * Searchable country picker. On the SA site the list contains only South Africa.
  */
 export default function SearchableCountrySelect({
   value,
@@ -46,18 +44,19 @@ export default function SearchableCountrySelect({
     );
   }, [q]);
 
+  const canClear = COUNTRIES.length > 1;
   const choices = useMemo(() => {
     // Let users clear an optional country from the list (or with Backspace).
-    if (!q) return value ? [{ code: '', name: '— Clear selection —' }, ...filtered] : filtered;
+    if (!q && value && canClear) return [{ code: '', name: '— Clear selection —' }, ...filtered];
     return filtered;
-  }, [filtered, q, value]);
+  }, [filtered, q, value, canClear]);
 
   // Reset the query and focus the search box each time the picker opens.
   useEffect(() => {
     if (!open) return;
     setQuery('');
     const idx = COUNTRIES.findIndex(c => c.name === value);
-    setActive(value ? idx + 1 : Math.max(0, idx));
+    setActive(value ? idx + (canClear ? 1 : 0) : Math.max(0, idx));
     const t = window.setTimeout(() => inputRef.current?.focus(), 0);
     return () => window.clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -123,7 +122,7 @@ export default function SearchableCountrySelect({
               aria-autocomplete="list"
               aria-label="Search countries"
               className={searchClass}
-              placeholder={`Search ${COUNTRIES.length} countries…`}
+              placeholder={COUNTRIES.length === 1 ? 'Search country…' : `Search ${COUNTRIES.length} countries…`}
               value={query}
               onChange={e => setQuery(e.target.value)}
               onKeyDown={e => {
@@ -140,7 +139,7 @@ export default function SearchableCountrySelect({
                 } else if (e.key === 'Escape') {
                   e.preventDefault();
                   setOpen(false);
-                } else if (e.key === 'Backspace' && !query && value) {
+                } else if (e.key === 'Backspace' && !query && value && canClear) {
                   e.preventDefault();
                   choose('');
                 }

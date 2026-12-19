@@ -8,11 +8,11 @@ import { drainBacklog, enqueueImagesForAI, uploadStatusText, useUploadQueue } fr
 import { guardAIRender } from '../lib/aiDisclaimer';
 import FeatureChips from './FeatureChips';
 import SearchableCountrySelect from './SearchableCountrySelect';
-import { normalizeCountry } from '../lib/countries';
-import AreaUnitToggle from './AreaUnitToggle';
+import { DEFAULT_COUNTRY } from '../lib/countries';
+import CurrencyInput from './CurrencyInput';
 import CurrencySelect from './CurrencySelect';
 import { normalizeAreaUnit, convertArea, formatArea, type AreaUnit } from '../../lib/areaUnits';
-import { normalizeCurrency, formatMoneyWithCode, currencyPrompt } from '../../lib/currencies';
+import { formatMoneyWithCode, currencyPrompt } from '../../lib/currencies';
 import { useStudioDraft, studioDraftKey, dataUrlToFile } from '../lib/studioDrafts';
 import { useRepairDraftPhotos } from '../lib/repairDraftPhotos';
 import { useReorderable } from '../lib/reorder';
@@ -27,6 +27,7 @@ import { flashheadCreditsForText, narrationSecondsForText, FLASHHEAD_MAX_SECONDS
 import { pollRenderJob, pollRerender, type RenderClip } from '../lib/renderPoll';
 import ClipReviewPanel from './ClipReviewPanel';
 import { useVoicePreview } from '../lib/useVoicePreview';
+import { repositionQuietLayers } from '../lib/quietStudioLayers';
 import SearchableLanguageSelect from './SearchableLanguageSelect';
 import { type VoiceoverLanguageCheck } from '../lib/useVoiceoverLanguageCheck';
 import LanguageMismatchBanner from './LanguageMismatchBanner';
@@ -39,8 +40,10 @@ import { RENDER_ENDPOINT } from '../lib/renderEndpoint';
 import { ShareSheet } from './ui';
 import { Link } from 'react-router-dom';
 import TextOverlayEditor from './TextOverlayEditor';
+import BrandingOverlay from './BrandingOverlay';
+import type { CSSProperties } from 'react';
 import {
-  ASPECT_RATIOS, ASPECT_RATIO_IDS, DEFAULT_BRAND_KIT, PRESET_TEMPLATES, buildRenderTextLayers,
+  ASPECT_RATIOS, ASPECT_RATIO_IDS, DEFAULT_BRAND_KIT, PRESET_TEMPLATES, brandingCssVars, buildRenderTextLayers,
   getFontOption, listingFieldsToVariables, repositionLayersForAspect,
   type AspectRatio, type BrandKit, type CurrencyCode, type TextLayer,
   type UserFont,
@@ -82,6 +85,20 @@ const QUIET_OVERLAY_PRESETS: Record<QuietOverlay['template'], { label: string; d
   minimal: { label: 'Minimal', desc: 'Price and location only', presetId: 'preset_modern_minimal' },
 };
 const QUIET_ACCENTS: Record<QuietOverlay['accent'], string> = { lime: '#d6ff4b', white: '#ffffff', warm: '#ffd3b0' };
+// 16:9 is wider but shorter than the portrait preset canvases: with the full
+// width-relative font sizes the stacked layers need a little more vertical
+// room, or the price overlaps the address/specs lines. Keyed by template
+// layer index.
+const QUIET_OVERLAY_LANDSCAPE_Y: Record<string, Record<number, number>> = {
+  preset_just_listed_price_hero: { 0: 33, 1: 49, 2: 68.5, 3: 82 },
+  preset_square_feature_stack: { 0: 39.5, 1: 67, 2: 79.5 },
+  preset_open_house_bold: { 0: 41, 1: 61, 2: 72, 3: 84 },
+  preset_modern_minimal: { 0: 66, 1: 81, 2: 91 },
+};
+function quietTemplateLayers(tpl: (typeof PRESET_TEMPLATES)[number], aspect: AspectRatio): TextLayer[] {
+  const ys = aspect === '16:9' ? QUIET_OVERLAY_LANDSCAPE_Y[tpl.id] : undefined;
+  return ys ? tpl.layers.map((l, i) => (ys[i] != null ? { ...l, y: ys[i] } : l)) : tpl.layers;
+}
 const QUIET_ASPECT_COPY: Record<AspectRatio, { title: string; desc: string }> = {
   '9:16': { title: '9:16 · Portrait', desc: 'Reels, TikTok, Stories' },
   '4:5': { title: '4:5 · Social', desc: 'Instagram feed, Facebook' },
@@ -95,7 +112,7 @@ function buildQuietOverlayLayers(o: QuietOverlay, aspect: AspectRatio): TextLaye
   const meta = QUIET_OVERLAY_PRESETS[o.template] || QUIET_OVERLAY_PRESETS.just;
   const tpl = PRESET_TEMPLATES.find(t => t.id === meta.presetId);
   if (!tpl) return [];
-  const layers = tpl.layers.filter(l => {
+  const layers = quietTemplateLayers(tpl, aspect).filter(l => {
     const t = l.text;
     if (/\{\{\s*price\s*\}\}/i.test(t)) return o.showPrice;
     if (/\{\{\s*(beds|baths|garages)\s*\}\}/i.test(t)) return o.showSpecs;
@@ -104,12 +121,59 @@ function buildQuietOverlayLayers(o: QuietOverlay, aspect: AspectRatio): TextLaye
     return true;
   }).filter(l => !(o.template === 'minimal' && /\{\{\s*(beds|baths|garages)\s*\}\}/i.test(l.text)));
   const accent = QUIET_ACCENTS[o.accent] || QUIET_ACCENTS.lime;
-  return repositionLayersForAspect(layers.map(l => {
+  return repositionQuietLayers(layers.map(l => {
     const next: TextLayer = { ...l };
     if (/\{\{\s*price\s*\}\}/i.test(l.text)) next.color = accent;
     if (!/\{\{/.test(l.text) && l.background?.enabled) next.background = { ...l.background, color: accent };
     return next;
   }), tpl.aspectRatio, aspect);
+}
+
+/** Repair Quick Studio layers saved before the aspect-ratio fix: old drafts
+ *  hold the shrunken font/padding values (e.g. 12px/30px on 16:9). Only touch
+ *  layers whose ids and sizes still match a preset's old scaled output, so
+ *  custom editor changes are kept. */
+function repairLegacyQuietOverlaySizes(layers: TextLayer[], aspect: AspectRatio): TextLayer[] | null {
+  if (!layers.length) return null;
+  const dst = ASPECT_RATIOS[aspect] || ASPECT_RATIOS['9:16'];
+  for (const meta of Object.values(QUIET_OVERLAY_PRESETS)) {
+    const tpl = PRESET_TEMPLATES.find(t => t.id === meta.presetId);
+    if (!tpl) continue;
+    const src = ASPECT_RATIOS[tpl.aspectRatio] || ASPECT_RATIOS['9:16'];
+    const srcShape = src.height / src.width;
+    const dstShape = dst.height / dst.width;
+    const ratio = dstShape < srcShape ? Math.max(0.25, Math.min(1, dstShape / srcShape)) : 1;
+    if (ratio >= 0.99) continue;
+    const fixedLayers = quietTemplateLayers(tpl, aspect);
+    if (!layers.every(l => fixedLayers.some(t => t.id === l.id))) continue;
+    const looksShrunk = layers.every(l => {
+      const t = fixedLayers.find(x => x.id === l.id);
+      if (!t) return false;
+      const expected = Math.round(Math.max(12, Math.min(200, t.fontSize * ratio)));
+      return Math.abs(l.fontSize - expected) <= 1;
+    });
+    if (!looksShrunk) continue;
+    return layers.map(l => {
+      const t = fixedLayers.find(x => x.id === l.id)!;
+      return {
+        ...l,
+        x: t.x,
+        y: t.y,
+        fontSize: t.fontSize,
+        letterSpacing: t.letterSpacing,
+        background: {
+          ...l.background,
+          paddingX: t.background.paddingX,
+          paddingY: t.background.paddingY,
+          radius: t.background.radius,
+          borderWidth: t.background.borderWidth,
+        },
+        shadow: { ...l.shadow, blur: t.shadow.blur, offsetX: t.shadow.offsetX, offsetY: t.shadow.offsetY },
+        outline: { ...l.outline, width: t.outline.width },
+      };
+    });
+  }
+  return null;
 }
 
 interface VideoTabSharedProps {
@@ -157,7 +221,7 @@ export function VideoTab({ sharedScript, onScriptChange, langCheck, initialImage
     setOrientation(a === '16:9' ? 'LANDSCAPE' : 'PORTRAIT');
     if (onAspectChange) { onAspectChange(a); return; }
     setLocalAspect(a);
-    if (textLayers.length) setTextLayers(repositionLayersForAspect(textLayers, aspectRatio, a));
+    if (textLayers.length) setTextLayers(repositionQuietLayers(textLayers, aspectRatio, a));
   };
   // Narrator voices are grouped per language — keep the pick valid when the
   // language changes, and repair a stale draft's legacy pair (unknown language
@@ -194,19 +258,30 @@ export function VideoTab({ sharedScript, onScriptChange, langCheck, initialImage
   // without the agent retyping them. (The free-text Property Description
   // slot was removed — the Listing details form IS the description source.)
   const [localFields, setLocalFields] = useStudioDraft<Record<string, string>>(studioDraftKey(user?.id, 'video:listing-details'), {
-    address: '', suburb: '', city: '', price: '', currency: 'ZAR', propertyType: 'House', province: '', bedrooms: '', bathrooms: '', garages: '', erf: '', floor: '', areaUnit: 'm²', extraFeatures: '',
+    address: '', suburb: '', city: '', price: '', currency: 'ZAR', propertyType: 'House', province: DEFAULT_COUNTRY, bedrooms: '', bathrooms: '', garages: '', erf: '', floor: '', areaUnit: 'm²', extraFeatures: '',
   });
   const fields = fieldsProp ?? localFields;
   const setFields = setFieldsProp ?? setLocalFields;
   const setField = (k: string) => (e: any) => setFields(f => ({ ...f, [k]: e.target.value }));
-  const areaUnit = normalizeAreaUnit(fields.areaUnit);
-  const listingCurrency = normalizeCurrency(fields.currency);
-  const listingCountry = normalizeCountry(fields.province);
-  const changeAreaUnit = (next: AreaUnit) => setFields(f => {
-    const from = normalizeAreaUnit(f.areaUnit);
-    if (from === next) return { ...f, areaUnit: next };
-    return { ...f, areaUnit: next, erf: convertArea(f.erf, from, next), floor: convertArea(f.floor, from, next) };
-  });
+  const areaUnit: AreaUnit = 'm²';
+  const listingCurrency = 'ZAR';
+  const listingCountry = DEFAULT_COUNTRY;
+  // Lock older drafts to ZAR, square metres and South Africa.
+  useEffect(() => {
+    if (fields.currency === 'ZAR' && fields.province === DEFAULT_COUNTRY && fields.areaUnit === 'm²') return;
+    setFields(f => {
+      const wasSqFt = normalizeAreaUnit(f.areaUnit) === 'sq ft';
+      return {
+        ...f,
+        currency: 'ZAR',
+        province: DEFAULT_COUNTRY,
+        areaUnit: 'm²',
+        erf: wasSqFt ? convertArea(f.erf, 'sq ft', 'm²') : f.erf,
+        floor: wasSqFt ? convertArea(f.floor, 'sq ft', 'm²') : f.floor,
+      };
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fields.currency, fields.province, fields.areaUnit]);
   const [localSelectedFeatures, setLocalSelectedFeatures] = useStudioDraft<string[]>(studioDraftKey(user?.id, 'video:listing-features'), []);
   const selectedFeatures = selectedFeaturesProp ?? localSelectedFeatures;
   const setSelectedFeatures = setSelectedFeaturesProp ?? setLocalSelectedFeatures;
@@ -371,6 +446,8 @@ export function VideoTab({ sharedScript, onScriptChange, langCheck, initialImage
   const listingSummary = (() => {
     const facts: string[] = [];
     if ((fields.address || '').trim()) facts.push(`Address: ${fields.address.trim()}`);
+    if ((fields.suburb || '').trim()) facts.push(`Suburb: ${fields.suburb.trim()}`);
+    if ((fields.city || '').trim()) facts.push(`City: ${fields.city.trim()}`);
     if ((fields.price || '').trim()) facts.push(`Price: ${formatMoneyWithCode(fields.price, listingCurrency)}`);
     if ((fields.propertyType || '').trim()) facts.push(`Property type: ${fields.propertyType}`);
     facts.push(`Country: ${listingCountry}`);
@@ -1099,10 +1176,13 @@ export function VideoTab({ sharedScript, onScriptChange, langCheck, initialImage
   const [qShowEditor, setQShowEditor] = useState(false);
   const [qOverlay, setQOverlay] = useState<QuietOverlay>({ template: 'just', showPrice: true, showSpecs: true, showLocation: true, showBrand: true, accent: 'lime' });
   const [qMusicPlaying, setQMusicPlaying] = useState<string | null>(null);
+  const [qMusicPreviewError, setQMusicPreviewError] = useState<string | null>(null);
   const qMusicAudioRef = useRef<HTMLAudioElement | null>(null);
   const qAvatarInputRef = useRef<HTMLInputElement>(null);
   const qOverlayInitRef = useRef(false);
   const qRailRef = useRef<HTMLElement | null>(null);
+  const qLastStepRef = useRef(0);
+  const qPrefilledScriptRef = useRef<string | null>(null);
   // Per-photo camera metadata (interior/exterior + camera move) — the render
   // picks the exact per-photo prompt from it, and it gates leaving the Photos
   // step. Kept as {photoUrl: {roomType, move, dayToNight}} so a removed photo's entry is
@@ -1129,11 +1209,10 @@ export function VideoTab({ sharedScript, onScriptChange, langCheck, initialImage
   //   extra "Zoom out" move (a pull-back reveal) that INTERIOR does not get,
   //   because retreating out of an interior space exits the room. The render
   //   maps (roomType, move) to one of the eight authoritative camera prompts.
-  // 2026-10-29: ESSENTIAL is exempt — it renders on the local Ken Burns path
-  //   (the worker reads only A/B/C prompt_ids there, never roomType/move), so
-  //   the two per-photo controls are hidden and the gate is skipped for it.
-  //   The other 3 AI tiers (Social / Cinematic / Premium) keep both.
-  const needsPhotoMeta = tier !== 'ESSENTIAL';
+  // Every tier shows the per-photo tags so the Photos step stays consistent.
+  // (ESSENTIAL still renders on the local Ken Burns path and ignores the
+  // room/move tags, but agents can tag every photo the same way.)
+  const needsPhotoMeta = true;
   // "Next" stays locked while the script-language verdict is in flight —
   // advancing during "Checking the script language…" could push a mismatch
   // straight past the banner and into a paid render. The one-click
@@ -1175,10 +1254,19 @@ export function VideoTab({ sharedScript, onScriptChange, langCheck, initialImage
   const qBrandAgency = user?.agencyName || defaultBrandProfile?.profileName || '';
   const qBrandContact = [defaultBrandProfile?.phone, defaultBrandProfile?.email].filter(Boolean).join(' · ');
   const qAvatarPhoto = profileImage || defaultBrandProfile?.photoUrl || user?.avatarUrl || null;
+  const qBrandPhoto = defaultBrandProfile?.photoUrl || user?.avatarUrl || null;
+  const qBrandLogo = defaultBrandProfile?.logoUrl || null;
+  const qBrandContactLine = defaultBrandProfile
+    ? [defaultBrandProfile.fullName || user?.fullName, defaultBrandProfile.phone, defaultBrandProfile.email].filter(Boolean).join(' · ')
+    : '';
+  const qBrandInitial = (qBrandAgent || 'A').charAt(0).toUpperCase();
   const qRatio = aspectRatio === '9:16' ? 9 / 16 : aspectRatio === '4:5' ? 4 / 5 : aspectRatio === '1:1' ? 1 : 16 / 9;
-  const qReelStyle = (h: number) => (qRatio < 1
-    ? { height: `${h}px`, aspectRatio: String(qRatio) }
-    : { width: '100%', maxWidth: `${Math.round(h * qRatio)}px`, aspectRatio: String(qRatio) });
+  const qReelStyle = (h: number): CSSProperties => ({
+    width: qRatio < 1 ? `${Math.round(h * qRatio)}px` : '100%',
+    maxWidth: `${Math.round(h * qRatio)}px`,
+    aspectRatio: String(qRatio),
+    ...brandingCssVars(aspectRatio),
+  });
   const qOverlayKicker = qOverlay.template === 'open' ? 'Open house' : qOverlay.template === 'just' ? 'Just listed' : '';
   const qOverlayLabel = QUIET_OVERLAY_PRESETS[qOverlay.template]?.label || 'Just listed';
   const qExtrasSummary = [aiTalkingProfile ? 'Avatar' : '', selectedMusic ? 'Music' : '', branding ? 'Branded' : ''].filter(Boolean).join(' · ') || 'Clean';
@@ -1235,18 +1323,31 @@ export function VideoTab({ sharedScript, onScriptChange, langCheck, initialImage
     setTextLayers(buildQuietOverlayLayers(next, aspectRatio));
   };
   const stopQuietMusic = () => {
-    if (qMusicAudioRef.current) { qMusicAudioRef.current.pause(); qMusicAudioRef.current = null; }
+    if (qMusicAudioRef.current) {
+      qMusicAudioRef.current.onended = null;
+      qMusicAudioRef.current.pause();
+      qMusicAudioRef.current = null;
+    }
     setQMusicPlaying(null);
   };
   const playQuietSample = (url: string) => {
     if (qMusicPlaying === url) { stopQuietMusic(); return; }
     stopQuietMusic();
+    setQMusicPreviewError(null);
     const a = new Audio(url);
     qMusicAudioRef.current = a;
     setQMusicPlaying(url);
-    a.onended = () => setQMusicPlaying(null);
-    a.onerror = () => { setQMusicPlaying(null); toast.error('This track could not be played. Try again in a moment.'); };
-    void a.play().catch(() => setQMusicPlaying(null));
+    a.onended = () => {
+      if (qMusicAudioRef.current === a) { qMusicAudioRef.current = null; setQMusicPlaying(null); }
+    };
+    a.onerror = () => {
+      if (qMusicAudioRef.current === a) { qMusicAudioRef.current = null; setQMusicPlaying(null); }
+      setQMusicPreviewError('This track could not be played. Try again in a moment.');
+    };
+    void a.play().catch(() => {
+      if (qMusicAudioRef.current === a) { qMusicAudioRef.current = null; setQMusicPlaying(null); }
+      setQMusicPreviewError('Tap play again to hear the sample');
+    });
   };
   const onQuietAvatarFile = (file: File | null) => {
     if (!file) return;
@@ -1264,12 +1365,32 @@ export function VideoTab({ sharedScript, onScriptChange, langCheck, initialImage
     if (textLayers.length === 0) {
       const layers = buildQuietOverlayLayers(qOverlay, aspectRatio);
       if (layers.length) setTextLayers(layers);
+    } else {
+      const repaired = repairLegacyQuietOverlaySizes(textLayers, aspectRatio);
+      if (repaired) setTextLayers(repaired);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   useEffect(() => {
     if (qStep === 6) void loadMusicTracks();
     else stopQuietMusic();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [qStep]);
+  // Listing details → Voiceover Script: arriving at Step 5 pre-fills the
+  // script from the Step-1 Listing details, so the agent starts from the real
+  // facts (then edits or AI-Writes over it) instead of a blank box. Fires on
+  // ARRIVAL only; a cleared box is not resurrected while on the step, and
+  // text the agent wrote/AI-Wrote is never overwritten. An untouched prefill
+  // refreshes when the agent goes back and changes the listing details.
+  useEffect(() => {
+    if (qStep === 4 && qLastStepRef.current !== 4 && listingSummary) {
+      const untouchedPrefill = qPrefilledScriptRef.current !== null && script === qPrefilledScriptRef.current;
+      if (!script.trim() || untouchedPrefill) {
+        setScript(listingSummary);
+        qPrefilledScriptRef.current = listingSummary;
+      }
+    }
+    qLastStepRef.current = qStep;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [qStep]);
   useEffect(() => () => stopQuietMusic(), []);
@@ -1304,25 +1425,27 @@ export function VideoTab({ sharedScript, onScriptChange, langCheck, initialImage
           ? <img src={userFacingPhoto(uploadedImages[0])} alt="" className="qs-reel-art" />
           : <div className="qs-reel-art qs-reel-placeholder" />}
         <div className={`qs-reel-overlay accent-${qOverlay.accent}`}>
-          <div className="qs-ov-top">
+          <div className="qs-ov-safe">
             <div className="qs-ov-badges">
               {qOverlayKicker && <span className="qs-ov-kicker">{qOverlayKicker}</span>}
               {selectedMusic && <span className="qs-ov-music" title="Music on">♫</span>}
             </div>
-            {aiTalkingProfile && qAvatarPhoto && <img className="qs-ov-avatar" src={qAvatarPhoto} alt="" />}
-          </div>
-          <div className="qs-ov-bottom">
-            {qOverlay.showPrice && <div className="qs-ov-price">{qPriceText}</div>}
-            {qOverlay.showSpecs && qSpecsText && <div className="qs-ov-specs">{qSpecsText}</div>}
-            {qOverlay.showLocation && <div className="qs-ov-location">{qLocationText}</div>}
-            {branding && (
-              <div className="qs-ov-brand">
-                <span className="qs-ov-brand-mark">{(qBrandAgent || 'A')[0].toUpperCase()}</span>
-                <span className="qs-ov-brand-copy"><b>{qBrandAgent}</b><span>{qBrandAgency || qBrandContact || 'Agent branding'}</span></span>
-              </div>
-            )}
+            <div className="qs-ov-copy">
+              {qOverlay.showPrice && <div className="qs-ov-price">{qPriceText}</div>}
+              {qOverlay.showSpecs && qSpecsText && <div className="qs-ov-specs">{qSpecsText}</div>}
+              {qOverlay.showLocation && <div className="qs-ov-location">{qLocationText}</div>}
+            </div>
           </div>
         </div>
+        <BrandingOverlay
+          enabled={branding}
+          photoUrl={qBrandPhoto}
+          initial={qBrandInitial}
+          isAvatar={aiTalkingProfile}
+          avatarPhotoUrl={qAvatarPhoto}
+          logoUrl={qBrandLogo}
+          contactLine={qBrandContactLine}
+        />
       </div>
     );
 
@@ -1393,12 +1516,13 @@ export function VideoTab({ sharedScript, onScriptChange, langCheck, initialImage
                   <div className="qs-field full">
                     <label className="qs-label" htmlFor="qs-price">Price &amp; currency</label>
                     <div className="qs-price-wrap">
-                      <input id="qs-price" className="input" inputMode="decimal" value={fields.price || ''} onChange={setField('price')} placeholder="2450000" />
+                      <CurrencyInput id="qs-price" className="input" value={fields.price || ''} onChange={v => setFields(f => ({ ...f, price: v }))} placeholder="12,500,000" aria-label="Price" />
                       <CurrencySelect
                         id="qs-currency"
                         light
+                        only="ZAR"
                         value={listingCurrency}
-                        onChange={code => setFields(f => ({ ...f, currency: code }))}
+                        onChange={() => {}}
                         ariaLabel="Currency"
                       />
                     </div>
@@ -1414,7 +1538,7 @@ export function VideoTab({ sharedScript, onScriptChange, langCheck, initialImage
                     <SearchableCountrySelect
                       id="qs-country"
                       value={listingCountry}
-                      onChange={v => setFields(f => ({ ...f, province: v }))}
+                      onChange={() => {}}
                       placeholder="Select country…"
                       ariaLabel="Country"
                       light
@@ -1435,15 +1559,15 @@ export function VideoTab({ sharedScript, onScriptChange, langCheck, initialImage
                     <input id="qs-garages" className="input" type="number" min="0" value={fields.garages} onChange={setField('garages')} placeholder="3" />
                   </div>
                   <div className="qs-size-row">
-                    <AreaUnitToggle value={areaUnit} onChange={changeAreaUnit} light />
+                    <span className="qs-label" style={{ marginBottom: 0 }}>Area unit: m² (square metres)</span>
                   </div>
                   <div className="qs-field">
                     <label className="qs-label" htmlFor="qs-erf">Erf size ({areaUnit})</label>
-                    <input id="qs-erf" className="input" type="number" value={fields.erf} onChange={setField('erf')} placeholder={areaUnit === 'm²' ? '600' : '6,458'} />
+                    <input id="qs-erf" className="input" type="number" value={fields.erf} onChange={setField('erf')} placeholder="600" />
                   </div>
                   <div className="qs-field">
                     <label className="qs-label" htmlFor="qs-floor">Floor size ({areaUnit})</label>
-                    <input id="qs-floor" className="input" type="number" value={fields.floor} onChange={setField('floor')} placeholder={areaUnit === 'm²' ? '280' : '3,014'} />
+                    <input id="qs-floor" className="input" type="number" value={fields.floor} onChange={setField('floor')} placeholder="280" />
                   </div>
                 </div>
                 <div className="qs-section-head">
@@ -1776,7 +1900,7 @@ export function VideoTab({ sharedScript, onScriptChange, langCheck, initialImage
               {/* 06 — AI avatar */}
               {qStep === 5 && (<>
                 <h1 className="qs-h1">Put a face<br />to the listing.</h1>
-                <p className="qs-lede">Add an optional AI Avatar. It renders first, then appears in the corner of your reel and speaks your voiceover script.</p>
+                <p className="qs-lede">Add an optional AI Avatar. It renders first, then appears in the top-left corner of your reel and speaks your voiceover script.</p>
                 <div className="qs-choice-grid">
                   <button type="button" className={`qs-choice-card${!aiTalkingProfile ? ' on' : ''}`} onClick={() => setAiTalkingProfile(false)}>
                     <span className="qs-choice-icon">◌</span>
@@ -1786,7 +1910,7 @@ export function VideoTab({ sharedScript, onScriptChange, langCheck, initialImage
                     <span className="qs-choice-icon">◉</span>
                     <span>
                       <b>AI Avatar <span style={{ color: 'var(--qs-accent-600)' }}>{avatarAddonCredits != null ? `+${avatarAddonCredits} ⚡` : 'priced by script length'}</span></b>
-                      <small>Use your profile picture as a talking presenter in the corner of the reel.</small>
+                      <small>Use your profile picture as a talking presenter in the top-left corner of the reel.</small>
                     </span>
                   </button>
                 </div>
@@ -1817,42 +1941,56 @@ export function VideoTab({ sharedScript, onScriptChange, langCheck, initialImage
                 {aiTalkingProfile && avatarAddonCredits == null && (
                   <div className="qs-callout warn"><b>Script too long for the avatar.</b> Narration is capped at {FLASHHEAD_MAX_SECONDS}s (~{Math.floor(FLASHHEAD_MAX_SECONDS * NARRATION_WORDS_PER_SEC)} words). Shorten the script on the Voiceover step, or switch the AI Avatar off.</div>
                 )}
-                <div className="qs-callout"><b>How the render works:</b> the avatar clip renders first, then the main reel renders with the avatar placed in the corner. If you cancel, the unused credits come back.</div>
+                <div className="qs-callout"><b>How the render works:</b> the avatar clip renders first, then the main reel renders with the avatar placed in the top-left corner. If you cancel, the unused credits come back.</div>
               </>)}
 
               {/* 07 — Music */}
               {qStep === 6 && (<>
                 <h1 className="qs-h1">Set the<br />mood.</h1>
-                <p className="qs-lede">Choose a soundtrack to sit under the narration. Preview any track before you render.</p>
-                <div className="qs-music-grid">
-                  <button type="button" className={`qs-music-card${!selectedMusic ? ' on' : ''}`} onClick={() => { stopQuietMusic(); setSelectedMusic(null); }}>
-                    <span className="qs-music-icon">—</span>
-                    <span className="qs-music-info"><b>No music</b><small>Clean voiceover only</small></span>
-                    <span style={{ width: 32 }} />
-                  </button>
-                  {musicTracks.map(t => (
-                    <div
-                      key={t.id}
-                      role="button"
-                      tabIndex={0}
-                      className={`qs-music-card${selectedMusic === t.url ? ' on' : ''}`}
-                      onClick={() => { stopQuietMusic(); setSelectedMusic(t.url); }}
-                      onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); stopQuietMusic(); setSelectedMusic(t.url); } }}
-                    >
-                      <span className="qs-music-icon">♪</span>
-                      <span className="qs-music-info"><b>{t.name}</b><small>{t.genre}</small></span>
-                      <button
-                        type="button"
-                        className={`qs-music-play${qMusicPlaying === t.url ? ' on' : ''}`}
-                        onClick={e => { e.stopPropagation(); playQuietSample(t.url); }}
-                        aria-label={`Preview ${t.name}`}
+                <p className="qs-lede">Choose a soundtrack to sit under the narration. Tap play to hear a sample before you render.</p>
+                <div className="qs-section-head"><span className="h">Choose a track</span><span className="muted">Tap play for a sample</span></div>
+                <div className="qs-voice-list" role="radiogroup" aria-label="Background music">
+                  <div
+                    role="radio"
+                    aria-checked={!selectedMusic}
+                    tabIndex={0}
+                    className={`qs-voice-card${!selectedMusic ? ' on' : ''}`}
+                    onClick={() => { stopQuietMusic(); setSelectedMusic(null); setQMusicPreviewError(null); }}
+                    onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); stopQuietMusic(); setSelectedMusic(null); setQMusicPreviewError(null); } }}
+                  >
+                    <span className="qs-voice-ava">∅</span>
+                    <span className="qs-voice-info"><b>No music</b><small>Clean voiceover only</small></span>
+                  </div>
+                  {musicTracks.map(t => {
+                    const selected = selectedMusic === t.url;
+                    const playing = qMusicPlaying === t.url;
+                    return (
+                      <div
+                        key={t.id}
+                        role="radio"
+                        aria-checked={selected}
+                        tabIndex={0}
+                        className={`qs-voice-card${selected ? ' on' : ''}${playing ? ' playing' : ''}`}
+                        onClick={() => { setSelectedMusic(t.url); setQMusicPreviewError(null); }}
+                        onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setSelectedMusic(t.url); setQMusicPreviewError(null); } }}
                       >
-                        {qMusicPlaying === t.url ? '■' : '▶'}
-                      </button>
-                    </div>
-                  ))}
+                        <span className="qs-voice-ava">{(t.name[0] || 'M').toUpperCase()}</span>
+                        <span className="qs-voice-info"><b>{t.name}</b><small>{t.genre}</small></span>
+                        <span className="qs-wave" aria-hidden="true"><i /><i /><i /><i /><i /><i /><i /><i /></span>
+                        <button
+                          type="button"
+                          className="qs-voice-sample"
+                          onClick={e => { e.stopPropagation(); playQuietSample(t.url); }}
+                          aria-label={`Preview ${t.name}`}
+                        >
+                          {playing ? '■ Stop' : '▶ Sample'}
+                        </button>
+                      </div>
+                    );
+                  })}
                 </div>
                 {musicTracks.length === 0 && <p className="qs-hint" style={{ marginTop: 10 }}>No music tracks are available right now.</p>}
+                {qMusicPreviewError && <p className="qs-hint" style={{ marginTop: 8, color: '#b91c1c' }}>{qMusicPreviewError}</p>}
                 <div className="qs-callout"><b>Music plays under the narration.</b> Choose “No music” for a clean voiceover, or leave it on for warmth.</div>
               </>)}
 
@@ -1968,6 +2106,16 @@ export function VideoTab({ sharedScript, onScriptChange, langCheck, initialImage
                       brandKit={brandKit}
                       duration={selectedConfig.duration}
                       clipCount={uploadedImages.length || selectedConfig.images}
+                      preserveLayerSizesOnAspectChange
+                      brandingOverlay={{
+                        enabled: branding,
+                        photoUrl: qBrandPhoto,
+                        logoUrl: qBrandLogo,
+                        contactLine: qBrandContactLine,
+                        useAvatar: aiTalkingProfile,
+                        avatarPhotoUrl: qAvatarPhoto,
+                        initial: qBrandInitial,
+                      }}
                     />
                   </div>
                 )}

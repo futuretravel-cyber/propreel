@@ -1,9 +1,7 @@
-// International narrator catalogue — the Narakeet languages list
-// (https://www.narakeet.com/languages/): 105 languages, 394 voices, plus the
-// 10 official South African language codes the worker keeps for legacy
-// selections (115 languages, 421 voices total).
-// Voice ids are Narakeet voice ids. Preview MP3s live in the RAW bucket
-// under voice-samples/<language>_<voice>.mp3 (never in the 30-day outputs bucket).
+// Narakeet narrator catalogue, plus the South African official-language
+// subset shown on the SA site. Voice ids are Narakeet voice ids. Preview
+// MP3s live in the RAW bucket under voice-samples/<language>_<voice>.mp3
+// (never in the 30-day outputs bucket).
 
 export interface StudioVoice {
   id: string;
@@ -1126,6 +1124,16 @@ export const NARRATOR_LANGUAGES: VoiceLanguage[] = [
   },
 ];
 
+/** The 11 official South African languages shown on the SA site, in display order. */
+export const SA_OFFICIAL_LANGUAGE_IDS = [
+  'af-ZA', 'en-ZA', 'nso-ZA', 'st-ZA', 'tn-ZA', 'ven-ZA',
+  'xh-ZA', 'zu-ZA', 'ssw-ZA', 'tso-ZA', 'nr-ZA',
+] as const;
+const SA_OFFICIAL_LANGUAGE_SET = new Set<string>(SA_OFFICIAL_LANGUAGE_IDS);
+export const SA_LANGUAGES: VoiceLanguage[] = SA_OFFICIAL_LANGUAGE_IDS
+  .map(id => NARRATOR_LANGUAGES.find(l => l.id === id))
+  .filter((l): l is VoiceLanguage => Boolean(l));
+
 export const DEFAULT_VOICE_LANGUAGE = 'en-ZA';
 export const DEFAULT_VOICE_ID = 'aletta';
 
@@ -1136,10 +1144,10 @@ const LEGACY_SA_EN_VOICE_IDS = new Set([
   'aletta', 'charlize', 'piet', 'riaan', 'amy', 'spencer', 'linda', 'sarah', 'raymond', 'tom',
 ]);
 
-/** Return a known language id, falling back to American English. */
+/** Return one of South Africa's official language ids, falling back to SA English. */
 export function normalizeLanguageId(languageId: string | null | undefined): string {
   const id = (languageId || '').trim();
-  if (NARRATOR_LANGUAGES.some(l => l.id === id)) return id;
+  if (SA_OFFICIAL_LANGUAGE_SET.has(id)) return id;
   return DEFAULT_VOICE_LANGUAGE;
 }
 
@@ -1154,10 +1162,10 @@ export function resolveNarratorSelection(
 ): { language: string; voice: string } {
   const rawLang = (languageId || '').trim();
   const rawVoice = (voiceId || '').trim();
-  const voicesOf = (id: string) => NARRATOR_LANGUAGES.find(l => l.id === id)?.voices ?? [];
+  const voicesOf = (id: string) => SA_LANGUAGES.find(l => l.id === id)?.voices ?? [];
   let language = rawLang;
-  if (!NARRATOR_LANGUAGES.some(l => l.id === language)) {
-    const owner = NARRATOR_LANGUAGES.find(l => l.voices.some(v => v.id === rawVoice));
+  if (!SA_OFFICIAL_LANGUAGE_SET.has(language)) {
+    const owner = SA_LANGUAGES.find(l => l.voices.some(v => v.id === rawVoice));
     language = owner?.id ?? DEFAULT_VOICE_LANGUAGE;
   }
   let voices = voicesOf(language);
@@ -1177,5 +1185,5 @@ export function resolveNarratorSelection(
 /** Voices valid for a language — unknown ids fall back to English. */
 export function voicesForLanguage(languageId: string): StudioVoice[] {
   const id = normalizeLanguageId(languageId);
-  return NARRATOR_LANGUAGES.find(l => l.id === id)?.voices ?? [];
+  return SA_LANGUAGES.find(l => l.id === id)?.voices ?? [];
 }

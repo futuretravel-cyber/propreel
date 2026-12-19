@@ -19,10 +19,9 @@ import { DESCRIPTION_CREDITS as DESCRIPTION_RENDER_COST } from '../../lib/render
 import CostHeader from './CostHeader';
 import { creditListZar } from '../lib/utils';
 import { queueVideoRender } from '../lib/videoPrefill';
-import AreaUnitToggle from './AreaUnitToggle';
 import CurrencySelect from './CurrencySelect';
-import { normalizeAreaUnit, convertArea, areaUnitPrompt, type AreaUnit } from '../../lib/areaUnits';
-import { normalizeCurrency, formatMoneyWithCode, currencyPrompt } from '../../lib/currencies';
+import { areaUnitPrompt, type AreaUnit } from '../../lib/areaUnits';
+import { formatMoneyWithCode, currencyPrompt } from '../../lib/currencies';
 import { DEFAULT_COUNTRY } from '../lib/countries';
 import { Video, Image, Check, X, Sparkles, Download, RefreshCw, MapPin, FileText } from 'lucide-react';
 import CreditAmount, { creditText } from './CreditAmount';
@@ -43,14 +42,9 @@ export function DescriptionTab() {
   const [description, setDescription] = useState('');
   const [loading, setLoading] = useState(false);
   const [fields, setFields] = useState({ address: '', province: DEFAULT_COUNTRY, price: '', currency: 'ZAR', bedrooms: '', bathrooms: '', garages: '', propertyType: 'House', erf: '', floor: '', areaUnit: 'm²' as AreaUnit, extraFeatures: '' });
-  const currency = normalizeCurrency(fields.currency);
+  const currency = 'ZAR';
+  const areaUnit: AreaUnit = 'm²';
   const setField = (k: string) => (e: any) => setFields(f => ({ ...f, [k]: e.target.value }));
-  const areaUnit = normalizeAreaUnit(fields.areaUnit);
-  const changeAreaUnit = (next: AreaUnit) => setFields(f => {
-    const from = normalizeAreaUnit(f.areaUnit);
-    if (from === next) return { ...f, areaUnit: next };
-    return { ...f, areaUnit: next, erf: convertArea(f.erf, from, next), floor: convertArea(f.floor, from, next) };
-  });
   const [selectedFeatures, setSelectedFeatures] = useState<string[]>([]);
   const toggleFeature = (f: string) =>
     setSelectedFeatures(prev => (prev.includes(f) ? prev.filter(x => x !== f) : [...prev, f]));
@@ -170,7 +164,7 @@ export function DescriptionTab() {
           bathrooms: fields.bathrooms,
           garages: fields.garages,
           propertyType: fields.propertyType,
-          province: fields.province,
+          province: DEFAULT_COUNTRY,
           area_unit: areaUnitPrompt(areaUnit),
           erf_size: fields.erf ? `${fields.erf} ${areaUnit}` : '',
           floor_size: fields.floor ? `${fields.floor} ${areaUnit}` : '',
@@ -218,7 +212,7 @@ export function DescriptionTab() {
   const privatePropertyText = () => {
     const rows = [
       fields.propertyType && `Property type: ${fields.propertyType}`,
-      fields.province && `Country: ${fields.province}`,
+      `Country: ${DEFAULT_COUNTRY}`,
       fields.price && `Price: ${formatMoneyWithCode(fields.price, currency)}`,
       fields.bedrooms && `Bedrooms: ${fields.bedrooms}`,
       fields.bathrooms && `Bathrooms: ${fields.bathrooms}`,
@@ -299,7 +293,7 @@ export function DescriptionTab() {
         <div><label className="label">Price ({currency})</label><CurrencyInput className="input" value={fields.price} onChange={v => setFields(f => ({ ...f, price: v }))} placeholder="12,500,000" aria-label={`Price in ${currency}`} /></div>
         <div>
           <label className="label" htmlFor="description-currency">Currency</label>
-          <CurrencySelect id="description-currency" light value={currency} onChange={code => setFields(f => ({ ...f, currency: code }))} />
+          <CurrencySelect id="description-currency" light only="ZAR" value={currency} onChange={() => {}} />
         </div>
         <div>
           <label className="label">Property Type</label>
@@ -311,8 +305,8 @@ export function DescriptionTab() {
           <label className="label" htmlFor="description-country">Country</label>
           <SearchableCountrySelect
             id="description-country"
-            value={fields.province || ''}
-            onChange={v => setFields(f => ({ ...f, province: v }))}
+            value={DEFAULT_COUNTRY}
+            onChange={() => {}}
             placeholder="Select country…"
             ariaLabel="Country"
             light
@@ -323,10 +317,10 @@ export function DescriptionTab() {
         <div><label className="label">Garages</label><input className="input" type="number" value={fields.garages} onChange={setField('garages')} placeholder="3" /></div>
         <div className="md:col-span-2 flex items-center justify-between gap-3 pt-1">
           <span className="label mb-0">Property Size</span>
-          <AreaUnitToggle value={areaUnit} onChange={changeAreaUnit} light />
+          <span className="text-xs text-ink-400">Square metres (m²)</span>
         </div>
-        <div><label className="label">Erf Size ({areaUnit})</label><input className="input" type="number" value={fields.erf} onChange={setField('erf')} placeholder={areaUnit === 'm²' ? '600' : '6,458'} /></div>
-        <div><label className="label">Floor Size ({areaUnit})</label><input className="input" type="number" value={fields.floor} onChange={setField('floor')} placeholder={areaUnit === 'm²' ? '280' : '3,014'} /></div>
+        <div><label className="label">Erf Size ({areaUnit})</label><input className="input" type="number" value={fields.erf} onChange={setField('erf')} placeholder="600" /></div>
+        <div><label className="label">Floor Size ({areaUnit})</label><input className="input" type="number" value={fields.floor} onChange={setField('floor')} placeholder="280" /></div>
       </div>
 
       <div>
@@ -435,7 +429,7 @@ export function DescriptionTab() {
                     price: fields.price,
                     currency,
                     propertyType: fields.propertyType,
-                    province: fields.province,
+                    province: DEFAULT_COUNTRY,
                     bedrooms: fields.bedrooms,
                     bathrooms: fields.bathrooms,
                     garages: fields.garages,

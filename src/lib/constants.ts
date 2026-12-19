@@ -31,18 +31,11 @@ export const ORIENTATION_PHOTO_TIP: Record<string, string> = {
   PORTRAIT: 'Best photos: portrait shots in 9:16, about 1080×1920 or larger. Landscape photos get heavily cropped at the sides here — a 4:3 shot loses only a little, 16:9 loses most of the frame.',
 };
 
-import { NARRATOR_LANGUAGES, type VoiceLanguage } from './narratorLanguages';
 export type { StudioVoice, VoiceLanguage } from './narratorLanguages';
 export {
-  DEFAULT_VOICE_LANGUAGE, voicesForLanguage,
+  SA_LANGUAGES, DEFAULT_VOICE_LANGUAGE, voicesForLanguage,
   normalizeLanguageId, resolveNarratorSelection,
 } from './narratorLanguages';
-
-/**
- * Full Narakeet narrator catalogue (105 languages, 394 voices).
- * Voice ids match the worker NARAKEET_VOICES.
- */
-export const SA_LANGUAGES: VoiceLanguage[] = NARRATOR_LANGUAGES;
 
 /**
  * Platform caption limits.

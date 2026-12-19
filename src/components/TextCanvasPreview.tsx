@@ -5,6 +5,7 @@ import {
   fontCssFamily,
   loadCuratedFontFaces,
   loadUploadedFontFace,
+  brandingLayoutFor,
   resolveLayerText,
   safeZoneFor,
   hexToRgb,
@@ -45,6 +46,16 @@ function animName(a: string): string | null {
   }
 }
 
+export interface BrandingOverlayConfig {
+  enabled: boolean;
+  photoUrl?: string | null;
+  logoUrl?: string | null;
+  contactLine?: string;
+  useAvatar?: boolean;
+  avatarPhotoUrl?: string | null;
+  initial?: string;
+}
+
 export interface TextCanvasPreviewProps {
   layers: TextLayer[];
   aspectRatio: AspectRatio;
@@ -58,6 +69,7 @@ export interface TextCanvasPreviewProps {
   animateKey?: number;
   compact?: boolean;
   className?: string;
+  brandingOverlay?: BrandingOverlayConfig;
 }
 
 /**
@@ -78,9 +90,16 @@ export default function TextCanvasPreview({
   animateKey,
   compact = false,
   className = '',
+  brandingOverlay,
 }: TextCanvasPreviewProps) {
   const dims = ASPECT_RATIOS[aspectRatio] || ASPECT_RATIOS['9:16'];
   const zone = safeZoneFor(aspectRatio);
+  const brandLayout = brandingLayoutFor(aspectRatio);
+  const showAvatar = !!brandingOverlay?.useAvatar;
+  const showProfile = !!brandingOverlay && (brandingOverlay.enabled || showAvatar);
+  const profileSrc = showAvatar
+    ? (brandingOverlay?.avatarPhotoUrl || brandingOverlay?.photoUrl || null)
+    : (brandingOverlay?.photoUrl || null);
   const boxRef = useRef<HTMLDivElement>(null);
   const [dragging, setDragging] = useState(false);
   const [guides, setGuides] = useState<{ v: number | null; h: number | null }>({ v: null, h: null });
@@ -271,6 +290,69 @@ export default function TextCanvasPreview({
           </div>
         );
       })}
+
+      {brandingOverlay && (
+        <>
+          {showProfile && (
+            <div
+              className="absolute rounded-full flex items-center justify-center font-extrabold text-white pointer-events-none"
+              style={{
+                top: `${brandLayout.cornerInsetCqw}cqw`,
+                left: `${brandLayout.cornerInsetCqw}cqw`,
+                width: `${showAvatar ? brandLayout.avatarOuterCqw : brandLayout.photoOuterCqw}cqw`,
+                height: `${showAvatar ? brandLayout.avatarOuterCqw : brandLayout.photoOuterCqw}cqw`,
+                boxSizing: 'border-box',
+                border: `${brandLayout.ringCqw}cqw solid rgba(255, 255, 255, 0.92)`,
+                background: 'rgba(21, 21, 19, 0.72)',
+                fontSize: `${showAvatar ? brandLayout.avatarFontCqw : brandLayout.photoFontCqw}cqw`,
+                lineHeight: 1,
+                overflow: 'hidden',
+                zIndex: 5,
+              }}
+            >
+              {profileSrc
+                ? <img src={profileSrc} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
+                : <span>{brandingOverlay.initial || 'A'}</span>}
+            </div>
+          )}
+          {brandingOverlay.enabled && brandingOverlay.logoUrl && (
+            <img
+              src={brandingOverlay.logoUrl}
+              alt=""
+              className="absolute pointer-events-none"
+              style={{
+                top: `${brandLayout.logoInsetCqw}cqw`,
+                right: `${brandLayout.logoInsetCqw}cqw`,
+                height: `${brandLayout.logoHeightCqw}cqw`,
+                maxWidth: `${brandLayout.logoMaxWidthCqw}cqw`,
+                width: 'auto',
+                objectFit: 'contain',
+                display: 'block',
+                zIndex: 5,
+              }}
+            />
+          )}
+          {brandingOverlay.enabled && brandingOverlay.contactLine && (
+            <div
+              className="absolute pointer-events-none flex items-center justify-center font-bold text-white whitespace-nowrap overflow-hidden"
+              style={{
+                left: 0,
+                right: 0,
+                bottom: 0,
+                height: `${brandLayout.contactBarCqw}cqw`,
+                background: 'rgba(8, 6, 18, 0.75)',
+                fontSize: `${brandLayout.contactFontCqw}cqw`,
+                lineHeight: 1.1,
+                padding: `0 ${brandLayout.marginCqw}cqw`,
+                textOverflow: 'ellipsis',
+                zIndex: 5,
+              }}
+            >
+              {brandingOverlay.contactLine}
+            </div>
+          )}
+        </>
+      )}
 
       {showSafeZone && (
         <div

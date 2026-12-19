@@ -1,6 +1,8 @@
 import { Link } from 'react-router-dom';
 import { ShareSheet } from './ui';
-import { useState, useEffect, useRef } from 'react';
+import BrandingOverlay from './BrandingOverlay';
+import { brandingCssVars, type AspectRatio } from '../../lib/textTemplates';
+import { useState, useEffect, useRef, type CSSProperties } from 'react';
 import { useCredit } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { ORIENTATIONS, RETENTION_DAYS, ORIENTATION_PHOTO_TIP } from '../lib/constants';
@@ -78,6 +80,8 @@ export function BudgetVideoTab() {
 
   const [musicPreviewError, setMusicPreviewError] = useState<string | null>(null);
   const musicRetryRef = useRef(false);
+  const [musicPlaying, setMusicPlaying] = useState<string | null>(null);
+  const musicAudioRef = useRef<HTMLAudioElement | null>(null);
 
   const loadMusicTracks = async () => {
     try {
@@ -96,6 +100,42 @@ export function BudgetVideoTab() {
     } catch {
       setMusicTracks([]);
     }
+  };
+
+  const stopMusicSample = () => {
+    if (musicAudioRef.current) {
+      musicAudioRef.current.onended = null;
+      musicAudioRef.current.onerror = null;
+      musicAudioRef.current.pause();
+      musicAudioRef.current = null;
+    }
+    setMusicPlaying(null);
+  };
+  const playMusicSample = (url: string) => {
+    if (musicPlaying === url) { stopMusicSample(); return; }
+    stopMusicSample();
+    setMusicPreviewError(null);
+    musicRetryRef.current = false;
+    const a = new Audio(url);
+    musicAudioRef.current = a;
+    setMusicPlaying(url);
+    a.onended = () => {
+      if (musicAudioRef.current === a) { musicAudioRef.current = null; setMusicPlaying(null); }
+    };
+    a.onerror = () => {
+      if (musicAudioRef.current === a) { musicAudioRef.current = null; setMusicPlaying(null); }
+      if (musicRetryRef.current) {
+        setMusicPreviewError('This track could not be played. Pick another track, or try again in a moment.');
+        return;
+      }
+      musicRetryRef.current = true;
+      setMusicPreviewError('Refreshing the preview link…');
+      void loadMusicTracks().then(() => setMusicPreviewError('Preview link refreshed — press play again.'));
+    };
+    void a.play().catch(() => {
+      if (musicAudioRef.current === a) { musicAudioRef.current = null; setMusicPlaying(null); }
+      setMusicPreviewError('Tap play again to hear the sample');
+    });
   };
 
   useEffect(() => {
@@ -602,6 +642,11 @@ export function BudgetVideoTab() {
     { id: 'render', label: 'Render' },
   ];
   const [step, setStep] = useState(0);
+  useEffect(() => {
+    if (step !== 3) stopMusicSample();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [step]);
+  useEffect(() => () => stopMusicSample(), []);
   // Every photo must carry room type + camera move before rendering, same
   // gate as the main wizard — the gentle prompts are per-photo by design.
   // Missing tags mean the visible defaults (Interior, Zoom in, Day → Night),
@@ -622,6 +667,23 @@ export function BudgetVideoTab() {
   // preview and dock as the main Quiet Studio.
   const qStep = WIZARD_STEPS[step];
     const qArc = orientation === 'PORTRAIT' ? '9 / 16' : orientation === 'SQUARE' ? '1 / 1' : '16 / 9';
+    const qAspect: AspectRatio = orientation === 'PORTRAIT' ? '9:16' : orientation === 'SQUARE' ? '1:1' : '16:9';
+    const budgetBrandProfile = user?.agentProfiles?.find(p => p.isDefault) || user?.agentProfiles?.[0];
+    const budgetBrandAgent = budgetBrandProfile?.fullName || user?.fullName || 'Your name';
+    const budgetBrandPhoto = budgetBrandProfile?.photoUrl || user?.avatarUrl || null;
+    const budgetBrandLogo = budgetBrandProfile?.logoUrl || null;
+    const budgetBrandContact = budgetBrandProfile
+      ? [budgetBrandProfile.fullName || user?.fullName, budgetBrandProfile.phone, budgetBrandProfile.email].filter(Boolean).join(' · ')
+      : '';
+    const budgetBrandInitial = (budgetBrandAgent || 'A').charAt(0).toUpperCase();
+    const budgetRatio = qAspect === '9:16' ? 9 / 16 : qAspect === '1:1' ? 1 : 16 / 9;
+    const budgetReelStyle: CSSProperties = {
+      aspectRatio: qArc,
+      maxHeight: 300,
+      width: budgetRatio < 1 ? `${Math.round(300 * budgetRatio)}px` : '100%',
+      maxWidth: `${Math.round(300 * budgetRatio)}px`,
+      ...brandingCssVars(qAspect),
+    };
     const qNextLabel = ['Continue to orientation', 'Continue to photos', 'Continue to extras', 'Continue to render'];
     const lowCredits = (user?.credits ?? 0) < selectedConfig.credits && !((user?.agencyPoolCredits ?? 0) > 0);
     return (
@@ -835,63 +897,9 @@ export function BudgetVideoTab() {
                 <h1 className="qs-h1">Add music and<br />your brand.</h1>
                 <p className="qs-lede">Both are optional. Budget reels have no voiceover, so the track you pick plays under the whole reel.</p>
                 <div className="qs-section-head">
-                  <span className="h">Background music</span>
-                  <span className="muted">{selectedMusic ? 'One track · optional' : 'Optional'}</span>
-                </div>
-                {musicTracks.length === 0 ? (
-                  <p className="qs-hint">No music tracks available yet — your administrator can upload tracks in Admin → Music Library.</p>
-                ) : (
-                  <div className="qs-music-grid">
-                    <button
-                      type="button"
-                      aria-pressed={!selectedMusic}
-                      onClick={() => { setSelectedMusic(null); setMusicPreviewError(null); }}
-                      className={`qs-music-card${!selectedMusic ? ' on' : ''}`}
-                    >
-                      <span className="qs-music-icon" aria-hidden="true">∅</span>
-                      <span className="qs-music-info"><b>No music</b><small>Silent reel</small></span>
-                    </button>
-                    {musicTracks.map(t => (
-                      <button
-                        key={t.id}
-                        type="button"
-                        aria-pressed={selectedMusic === t.url}
-                        onClick={() => { setSelectedMusic(t.url); setMusicPreviewError(null); musicRetryRef.current = false; }}
-                        className={`qs-music-card${selectedMusic === t.url ? ' on' : ''}`}
-                      >
-                        <span className="qs-music-icon" aria-hidden="true">♫</span>
-                        <span className="qs-music-info"><b>{t.name}</b><small>{t.genre}</small></span>
-                      </button>
-                    ))}
-                  </div>
-                )}
-                {selectedMusic && musicTracks.some(t => t.url === selectedMusic) && (
-                  <div style={{ marginTop: 10 }}>
-                    <audio
-                      key={selectedMusic}
-                      controls
-                      preload="none"
-                      src={selectedMusic}
-                      onError={() => {
-                        if (musicRetryRef.current) {
-                          setMusicPreviewError('This track could not be played. Pick another track, or try again in a moment.');
-                          return;
-                        }
-                        musicRetryRef.current = true;
-                        setMusicPreviewError('Refreshing the preview link…');
-                        void loadMusicTracks().then(() => setMusicPreviewError('Preview link refreshed — press play again.'));
-                      }}
-                      aria-label="Preview the selected background music"
-                      className="w-full"
-                    />
-                    {musicPreviewError && <p className="qs-hint" style={{ color: '#b45309', marginTop: 4 }}>{musicPreviewError}</p>}
-                  </div>
-                )}
-                <p className="qs-hint" style={{ marginTop: 8 }}>The selected track plays under the whole reel. Music tracks are managed by administrators.</p>
-                <div className="qs-section-head" style={{ marginTop: 18 }}>
                   <span className="h">Enhancements</span>
                   {(branding || selectedMusic) && (
-                    <button type="button" className="qs-tiny-link" onClick={() => { setBranding(false); setSelectedMusic(null); }}>Clear both</button>
+                    <button type="button" className="qs-tiny-link" onClick={() => { setBranding(false); setSelectedMusic(null); stopMusicSample(); }}>Clear both</button>
                   )}
                 </div>
                 <div className="qs-choice-grid">
@@ -915,6 +923,56 @@ export function BudgetVideoTab() {
                     <span><b>Background music</b><small>{musicTracks.length ? 'A calm track plays under the whole reel.' : 'No tracks available yet.'}</small></span>
                   </button>
                 </div>
+                <div className="qs-section-head" style={{ marginTop: 18 }}>
+                  <span className="h">Background music</span>
+                  <span className="muted">Tap play for a sample</span>
+                </div>
+                {musicTracks.length === 0 ? (
+                  <p className="qs-hint">No music tracks available yet — your administrator can upload tracks in Admin → Music Library.</p>
+                ) : (
+                  <div className="qs-voice-list" role="radiogroup" aria-label="Background music">
+                    <div
+                      role="radio"
+                      aria-checked={!selectedMusic}
+                      tabIndex={0}
+                      className={`qs-voice-card${!selectedMusic ? ' on' : ''}`}
+                      onClick={() => { stopMusicSample(); setSelectedMusic(null); setMusicPreviewError(null); }}
+                      onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); stopMusicSample(); setSelectedMusic(null); setMusicPreviewError(null); } }}
+                    >
+                      <span className="qs-voice-ava">∅</span>
+                      <span className="qs-voice-info"><b>No music</b><small>Silent reel</small></span>
+                    </div>
+                    {musicTracks.map(t => {
+                      const selected = selectedMusic === t.url;
+                      const playing = musicPlaying === t.url;
+                      return (
+                        <div
+                          key={t.id}
+                          role="radio"
+                          aria-checked={selected}
+                          tabIndex={0}
+                          className={`qs-voice-card${selected ? ' on' : ''}${playing ? ' playing' : ''}`}
+                          onClick={() => { setSelectedMusic(t.url); setMusicPreviewError(null); musicRetryRef.current = false; }}
+                          onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setSelectedMusic(t.url); setMusicPreviewError(null); musicRetryRef.current = false; } }}
+                        >
+                          <span className="qs-voice-ava">{(t.name[0] || 'M').toUpperCase()}</span>
+                          <span className="qs-voice-info"><b>{t.name}</b><small>{t.genre}</small></span>
+                          <span className="qs-wave" aria-hidden="true"><i /><i /><i /><i /><i /><i /><i /><i /></span>
+                          <button
+                            type="button"
+                            className="qs-voice-sample"
+                            onClick={e => { e.stopPropagation(); playMusicSample(t.url); }}
+                            aria-label={`Preview ${t.name}`}
+                          >
+                            {playing ? '■ Stop' : '▶ Sample'}
+                          </button>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+                {musicPreviewError && <p className="qs-hint" style={{ marginTop: 8, color: '#b91c1c' }}>{musicPreviewError}</p>}
+                <p className="qs-hint" style={{ marginTop: 8 }}>The selected track plays under the whole reel. Music tracks are managed by administrators.</p>
               </>)}
 
               {/* 05 — Render */}
@@ -999,28 +1057,24 @@ export function BudgetVideoTab() {
               <p className="qs-side-sub">Updates as you choose. Your first photo shows as the first frame.</p>
               <div className="qs-reel-frame">
                 <div className="qs-reel-shell" style={{ width: '100%' }}>
-                  <div className="qs-reel" style={{ aspectRatio: qArc, maxHeight: 300, width: '100%' }}>
+                  <div className="qs-reel" style={budgetReelStyle}>
                     {uploadedImages[0]
                       ? <img className="qs-reel-art" src={userFacingPhoto(uploadedImages[0])} alt="" />
                       : <div className="qs-reel-art qs-reel-placeholder" />}
                     <div className="qs-reel-overlay">
-                      <div className="qs-ov-top">
+                      <div className="qs-ov-safe">
                         <div className="qs-ov-badges">
                           {selectedMusic && <span className="qs-ov-music" title="Music on">♫</span>}
                         </div>
                       </div>
-                      <div className="qs-ov-bottom">
-                        {branding && (
-                          <div className="qs-ov-brand">
-                            <span className="qs-ov-brand-mark">{(user?.fullName || 'A')[0].toUpperCase()}</span>
-                            <span className="qs-ov-brand-copy">
-                              <b>{user?.fullName || 'Agent branding'}</b>
-                              <span>{selectedConfig.resolution} · {selectedConfig.duration}s gentle reel</span>
-                            </span>
-                          </div>
-                        )}
-                      </div>
                     </div>
+                    <BrandingOverlay
+                      enabled={branding}
+                      photoUrl={budgetBrandPhoto}
+                      initial={budgetBrandInitial}
+                      logoUrl={budgetBrandLogo}
+                      contactLine={budgetBrandContact}
+                    />
                   </div>
                 </div>
               </div>

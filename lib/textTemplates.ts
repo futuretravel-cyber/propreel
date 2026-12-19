@@ -563,13 +563,146 @@ export function sanitizeBrandKit(raw: any): BrandKit {
   };
 }
 
-/** Safe zones as percentages of the canvas (platform UI overlays). */
+/**
+ * Old-studio agent branding geometry, scaled from the same 1080p reference
+ * the render worker uses: agent photo top-left (Ø150 landscape / Ø250
+ * portrait with a 5px white ring), AI avatar in the same corner (even-rounded
+ * 246px headshot + ring = 256px outer), agency logo top-right (230px high,
+ * max 340px wide, 16px inset), and a 96px contact bar at the bottom. All cqw
+ * values are relative to the canvas width so previews keep the exact
+ * dimensions and placement of the burned-in render.
+ */
+export interface BrandingLayout {
+  width: number;
+  height: number;
+  scale: number;
+  margin: number;
+  photoDiameter: number;
+  photoRing: number;
+  avatarSide: number;
+  avatarRing: number;
+  avatarOuter: number;
+  logoHeight: number;
+  logoMaxWidth: number;
+  logoInset: number;
+  contactBarHeight: number;
+  contactFont: number;
+  staticTopReservePct: number;
+  avatarTopReservePct: number;
+  contactBarReservePct: number;
+  cornerInsetCqw: number;
+  photoOuterCqw: number;
+  photoDiameterCqw: number;
+  avatarSideCqw: number;
+  avatarOuterCqw: number;
+  ringCqw: number;
+  marginCqw: number;
+  logoHeightCqw: number;
+  logoMaxWidthCqw: number;
+  logoInsetCqw: number;
+  contactBarCqw: number;
+  contactFontCqw: number;
+  photoFontCqw: number;
+  avatarFontCqw: number;
+}
+
+export function brandingLayoutFor(aspect: AspectRatio): BrandingLayout {
+  const dims = ASPECT_RATIOS[aspect] || ASPECT_RATIOS['9:16'];
+  const { width, height } = dims;
+  const scale = Math.min(width, height) / 1080;
+  const portrait = height > width;
+  const photoDiameter = Math.floor((portrait ? 250 : 150) * scale);
+  const photoRing = Math.max(3, Math.floor(5 * scale));
+  const margin = Math.floor(36 * scale);
+  const avatarRing = Math.max(3, Math.floor(5 * scale));
+  const avatarSide = Math.max(64, Math.floor(190 * scale * 1.3) & ~1);
+  const avatarOuter = avatarSide + 2 * avatarRing;
+  const logoHeight = Math.floor(230 * scale);
+  const logoInset = Math.max(2, Math.floor(16 * scale));
+  const logoGap = Math.floor(24 * scale);
+  const cornerOccupantR = margin + Math.max(photoDiameter + photoRing, avatarOuter);
+  const rowRoomW = Math.max(1, width - margin - cornerOccupantR - logoGap);
+  const logoMaxWidth = Math.max(1, Math.min(rowRoomW, Math.floor(340 * scale)));
+  const contactBarHeight = Math.floor(96 * scale);
+  const contactFont = Math.floor(40 * scale);
+  const staticTopPx = Math.max(margin + photoDiameter + photoRing, logoInset + logoHeight);
+  const avatarTopPx = Math.max(margin + avatarSide + avatarRing, logoInset + logoHeight);
+  const toCqw = (px: number) => Math.round(((px / width) * 100) * 100) / 100;
+  const pct = (px: number, total: number) => Math.round(((px / total) * 100) * 100) / 100;
+  return {
+    width,
+    height,
+    scale,
+    margin,
+    photoDiameter,
+    photoRing,
+    avatarSide,
+    avatarRing,
+    avatarOuter,
+    logoHeight,
+    logoMaxWidth,
+    logoInset,
+    contactBarHeight,
+    contactFont,
+    staticTopReservePct: pct(staticTopPx, height),
+    avatarTopReservePct: pct(avatarTopPx, height),
+    contactBarReservePct: pct(contactBarHeight, height),
+    cornerInsetCqw: toCqw(margin - photoRing),
+    photoOuterCqw: toCqw(photoDiameter + 2 * photoRing),
+    photoDiameterCqw: toCqw(photoDiameter),
+    avatarSideCqw: toCqw(avatarSide),
+    avatarOuterCqw: toCqw(avatarOuter),
+    ringCqw: toCqw(photoRing),
+    marginCqw: toCqw(margin),
+    logoHeightCqw: toCqw(logoHeight),
+    logoMaxWidthCqw: toCqw(logoMaxWidth),
+    logoInsetCqw: toCqw(logoInset),
+    contactBarCqw: toCqw(contactBarHeight),
+    contactFontCqw: toCqw(contactFont),
+    photoFontCqw: toCqw(photoDiameter * 0.42),
+    avatarFontCqw: toCqw(avatarSide * 0.42),
+  };
+}
+
+/** Safe zones as percentages of the canvas: clear of agent branding and platform UI. */
 export function safeZoneFor(aspect: AspectRatio): { top: number; bottom: number; left: number; right: number; label: string } {
-  switch (aspect) {
-    case '9:16': return { top: 10, bottom: 20, left: 6, right: 12, label: 'Safe zone · Reels/TikTok/Status' };
-    case '4:5': return { top: 8, bottom: 14, left: 6, right: 6, label: 'Safe zone · Instagram/Facebook' };
-    default: return { top: 6, bottom: 6, left: 6, right: 6, label: 'Safe zone' };
-  }
+  const platform = (() => {
+    switch (aspect) {
+      case '9:16': return { top: 10, bottom: 20, left: 6, right: 12, label: 'Safe zone · Reels/TikTok/Status' };
+      case '4:5': return { top: 8, bottom: 14, left: 6, right: 6, label: 'Safe zone · Instagram/Facebook' };
+      default: return { top: 6, bottom: 6, left: 6, right: 6, label: 'Safe zone' };
+    }
+  })();
+  const brand = brandingLayoutFor(aspect);
+  return {
+    ...platform,
+    top: Math.max(platform.top, Math.round((brand.avatarTopReservePct + 1.5) * 10) / 10),
+    bottom: Math.max(platform.bottom, Math.round((brand.contactBarReservePct + 1.5) * 10) / 10),
+  };
+}
+
+/** CSS custom properties shared by both live studio previews. */
+export function brandingCssVars(aspect: AspectRatio): Record<string, string> {
+  const layout = brandingLayoutFor(aspect);
+  const zone = safeZoneFor(aspect);
+  return {
+    '--qs-safe-top': `${zone.top}%`,
+    '--qs-safe-bottom': `${zone.bottom}%`,
+    '--qs-safe-left': `${zone.left}%`,
+    '--qs-safe-right': `${zone.right}%`,
+    '--qs-brand-corner': `${layout.cornerInsetCqw}cqw`,
+    '--qs-brand-ring': `${layout.ringCqw}cqw`,
+    '--qs-brand-photo': `${layout.photoOuterCqw}cqw`,
+    '--qs-brand-avatar': `${layout.avatarOuterCqw}cqw`,
+    '--qs-brand-photo-font': `${layout.photoFontCqw}cqw`,
+    '--qs-brand-avatar-font': `${layout.avatarFontCqw}cqw`,
+    '--qs-brand-logo-h': `${layout.logoHeightCqw}cqw`,
+    '--qs-brand-logo-max-w': `${layout.logoMaxWidthCqw}cqw`,
+    '--qs-brand-logo-inset': `${layout.logoInsetCqw}cqw`,
+    '--qs-brand-bar-h': `${layout.contactBarCqw}cqw`,
+    '--qs-brand-contact-font': `${layout.contactFontCqw}cqw`,
+    '--qs-brand-margin': `${layout.marginCqw}cqw`,
+  };
 }
 
 export const POSITION_PRESETS: Array<{ id: string; label: string; x: number; y: number }> = [

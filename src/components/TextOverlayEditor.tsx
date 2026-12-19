@@ -4,7 +4,8 @@ import {
   Copy, Eye, Italic, Loader2, Palette, Play, Plus, Trash2, Type, Upload,
 } from 'lucide-react';
 import { useToast } from '../context/ToastContext';
-import TextCanvasPreview from './TextCanvasPreview';
+import TextCanvasPreview, { type BrandingOverlayConfig } from './TextCanvasPreview';
+import { restoreLayerSizes } from '../lib/quietStudioLayers';
 import { TemplatesAPI } from '../lib/templatesApi';
 import {
   ANIMATIONS, ASPECT_RATIO_IDS, DEFAULT_BRAND_KIT, FONT_OPTIONS,
@@ -43,6 +44,8 @@ interface TextOverlayEditorProps {
   brandKit?: BrandKit;
   duration?: number;
   clipCount?: number;
+  brandingOverlay?: BrandingOverlayConfig;
+  preserveLayerSizesOnAspectChange?: boolean;
 }
 
 function usePhotoBackdrop(photoUrl?: string): string {
@@ -130,6 +133,8 @@ export default function TextOverlayEditor({
   brandKit = DEFAULT_BRAND_KIT,
   duration = 30,
   clipCount = 1,
+  brandingOverlay,
+  preserveLayerSizesOnAspectChange = false,
 }: TextOverlayEditorProps) {
   const toast = useToast();
   const [selectedId, setSelectedId] = useState<string>(layers[0]?.id || '');
@@ -266,7 +271,7 @@ export default function TextOverlayEditor({
   const changeAspect = (nextAspect: AspectRatio) => {
     if (nextAspect === aspectRatio) return;
     const moved = repositionLayersForAspect(cleanLayers, aspectRatio, nextAspect);
-    commit(moved);
+    commit(preserveLayerSizesOnAspectChange ? restoreLayerSizes(moved, cleanLayers) : moved);
     onAspectChange(nextAspect);
   };
 
@@ -390,6 +395,7 @@ export default function TextOverlayEditor({
               onSelectLayer={id => setSelectedId(id || '')}
               onMoveLayer={(id, x, y) => patchLayer(id, { x, y }, `${id}:drag`)}
               animateKey={animKey}
+              brandingOverlay={brandingOverlay}
             />
           </div>
           <div className="flex flex-wrap items-center gap-1.5">
@@ -401,7 +407,7 @@ export default function TextOverlayEditor({
               </button>
             ))}
           </div>
-          <p className="text-[11px] text-ink-500">Yellow guides snap to the centre, safe-zone edges and other layers. Safe-zone guides show where Reels/TikTok/Status and Instagram/Facebook UI may cover text.</p>
+          <p className="text-[11px] text-ink-500">Yellow guides snap to the centre, safe-zone edges and other layers. Safe-zone guides show where the agent profile, agency logo, contact bar and Reels/TikTok/Status or Instagram/Facebook UI may cover text.</p>
         </div>
 
         {/* Controls */}

@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { Camera, Download, Loader2, RefreshCw, Zap } from 'lucide-react';
 import { useImageEdit } from '../lib/useImageEdit';
 import { useRenderProgress, TYPICAL_IMAGE_EDIT_SECONDS } from '../lib/useRenderProgress';
@@ -36,6 +36,10 @@ interface ImageWorkbenchProps {
   ctaLabel: string;
   emptyHint: string;
   accept?: string;
+  /** Content shown after the upload area and before Before/After (for the Enhance flow). */
+  presetsSlot?: ReactNode;
+  /** Content shown after Before/After and before the Enhance action. */
+  promptSlot?: ReactNode;
 }
 
 /**
@@ -43,7 +47,7 @@ interface ImageWorkbenchProps {
  * Renders via Modal (openai/gpt-image-2.5/flare/edit) and deducts 1 ⚡
  * (every category — staging included — prices at the base edit rate).
  */
-export default function ImageWorkbench({ presetId, draftSlot, strength, guidanceScale, customPrompt, ctaLabel, emptyHint, accept = 'image/*' }: ImageWorkbenchProps) {
+export default function ImageWorkbench({ presetId, draftSlot, strength, guidanceScale, customPrompt, ctaLabel, emptyHint, accept = 'image/*', presetsSlot, promptSlot }: ImageWorkbenchProps) {
   const { user } = useCredit() as any;
   const confirm = useConfirm();
   // The picked image and its render result persist across full page reloads —
@@ -154,9 +158,11 @@ export default function ImageWorkbench({ presetId, draftSlot, strength, guidance
     setBatchRunning(false);
   };
 
+  const uploadFirst = presetsSlot !== undefined || promptSlot !== undefined;
+
   return (
     <div className="qs-workbench space-y-4">
-      {!preview ? (
+      {(uploadFirst || !preview) && (
         <>
           {/* The input lives OUTSIDE the clickable zone: nesting it inside
               re-dispatches its click back up to the zone's handler, which
@@ -185,46 +191,66 @@ export default function ImageWorkbench({ presetId, draftSlot, strength, guidance
             aria-label="Upload image"
           >
             <Camera className="w-8 h-8 text-ink-400 mx-auto mb-2" />
-            <p className="text-ink-400 text-sm">Drop image here or click to upload</p>
+            <p className="text-ink-400 text-sm">{preview ? 'Drop a new image here or click to replace' : 'Drop image here or click to upload'}</p>
             <p className="text-ink-500 text-xs mt-1">{emptyHint}</p>
           </div>
         </>
-      ) : (
-        <div className="qs-compare-grid">
-          <div>
-            <p className="text-xs text-ink-400 mb-1.5 font-medium">Before</p>
-            <div className="relative">
-              {/* Natural aspect, full width: the whole photo stays visible —
-                  the old aspect-square + object-cover cropped landscape shots
-                  and upscaled them (cut off + soft). Click opens full size. */}
-              <a href={preview || undefined} target="_blank" rel="noopener" title="Open full size" className="block">
-                <img src={preview} alt="Original" className="w-full h-auto rounded-xl border border-white/10" />
-              </a>
-              {/* The image stays exactly where it is (survives tab switches)
-                  until the user removes it or the render finishes */}
-              <button
-                onClick={() => { setFile(null); setPreview(null); setResultUrl(null); setError(null); }}
-                className="absolute top-2 right-2 w-8 h-8 rounded-full bg-black/60 text-white flex items-center justify-center hover:bg-red-600 transition"
-                aria-label="Remove image"
-                disabled={busy}
-              >
-                ✕
-              </button>
+      )}
+      {uploadFirst && presetsSlot}
+      {(uploadFirst || preview) && (
+        preview ? (
+          <div className="qs-compare-grid">
+            <div>
+              <p className="text-xs text-ink-400 mb-1.5 font-medium">Before</p>
+              <div className="relative">
+                {/* Natural aspect, full width: the whole photo stays visible —
+                    the old aspect-square + object-cover cropped landscape shots
+                    and upscaled them (cut off + soft). Click opens full size. */}
+                <a href={preview || undefined} target="_blank" rel="noopener" title="Open full size" className="block">
+                  <img src={preview} alt="Original" className="w-full h-auto rounded-xl border border-white/10" />
+                </a>
+                {/* The image stays exactly where it is (survives tab switches)
+                    until the user removes it or the render finishes */}
+                <button
+                  onClick={() => { setFile(null); setPreview(null); setResultUrl(null); setError(null); }}
+                  className="absolute top-2 right-2 w-8 h-8 rounded-full bg-black/60 text-white flex items-center justify-center hover:bg-red-600 transition"
+                  style={{ color: '#fff' }}
+                  aria-label="Remove image"
+                  disabled={busy}
+                >
+                  ✕
+                </button>
+              </div>
+            </div>
+            <div>
+              <p className="text-xs text-ink-400 mb-1.5 font-medium">After</p>
+              {resultUrl ? (
+                <a href={resultUrl} target="_blank" rel="noopener" title="Open full size" className="block">
+                  <img src={resultUrl} alt="AI result" className="w-full h-auto rounded-xl border border-purple-500/30" />
+                </a>
+              ) : (
+                <div className="w-full aspect-square rounded-xl border border-dashed border-white/10 flex items-center justify-center text-ink-500 text-xs">
+                  {busy ? <Loader2 className="w-5 h-5 animate-spin text-purple-400" /> : 'Awaiting render'}
+                </div>
+              )}
             </div>
           </div>
-          <div>
-            <p className="text-xs text-ink-400 mb-1.5 font-medium">After</p>
-            {resultUrl ? (
-              <a href={resultUrl} target="_blank" rel="noopener" title="Open full size" className="block">
-                <img src={resultUrl} alt="AI result" className="w-full h-auto rounded-xl border border-purple-500/30" />
-              </a>
-            ) : (
-              <div className="w-full aspect-square rounded-xl border border-dashed border-white/10 flex items-center justify-center text-ink-500 text-xs">
-                {busy ? <Loader2 className="w-5 h-5 animate-spin text-purple-400" /> : 'Awaiting render'}
+        ) : (
+          <div className="qs-compare-grid">
+            <div>
+              <p className="text-xs text-ink-400 mb-1.5 font-medium">Before</p>
+              <div className="w-full aspect-square rounded-xl border border-dashed border-white/10 flex items-center justify-center text-ink-500 text-xs text-center px-3">
+                Your uploaded photo appears here
               </div>
-            )}
+            </div>
+            <div>
+              <p className="text-xs text-ink-400 mb-1.5 font-medium">After</p>
+              <div className="w-full aspect-square rounded-xl border border-dashed border-white/10 flex items-center justify-center text-ink-500 text-xs text-center px-3">
+                Awaiting render
+              </div>
+            </div>
           </div>
-        </div>
+        )
       )}
 
       {error && (
@@ -233,6 +259,8 @@ export default function ImageWorkbench({ presetId, draftSlot, strength, guidance
           <button onClick={() => setError(null)} aria-label="Dismiss error" className="text-red-400 hover:text-red-300 min-h-[24px] min-w-[24px]">×</button>
         </div>
       )}
+
+      {uploadFirst && promptSlot}
 
       {preview && (
         <div className="space-y-3">
@@ -348,6 +376,7 @@ export default function ImageWorkbench({ presetId, draftSlot, strength, guidance
                     onClick={() => setBatch(prev => prev.filter((_, idx) => idx !== i))}
                     disabled={batchRunning || item.status === 'running'}
                     className="absolute top-1 right-1 w-6 h-6 rounded-full bg-black/70 text-white flex items-center justify-center hover:bg-red-600 transition disabled:opacity-40"
+                    style={{ color: '#fff' }}
                     aria-label={`Remove ${item.file.name} from batch`}
                   >
                     ✕

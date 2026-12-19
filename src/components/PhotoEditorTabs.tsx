@@ -56,17 +56,6 @@ export function PhotoEditorTab() {
 
   return (
     <div className="space-y-5">
-      <PresetGrid label="Enhancement preset" presets={photoPresets} selected={selectedPreset} onPick={pickPreset} />
-      <div className="qs-field">
-        <label className="qs-label" htmlFor="photo-custom-prompt">Custom prompt (optional — overrides the preset)</label>
-        <textarea
-          id="photo-custom-prompt"
-          className="textarea"
-          value={customPrompt}
-          onChange={e => setCustomPrompt(e.target.value)}
-          placeholder="Describe a custom enhancement…"
-        />
-      </div>
       <ImageWorkbench
         presetId={selectedPreset || photoPresets[0]?.id || ''}
         draftSlot="photo"
@@ -75,6 +64,19 @@ export function PhotoEditorTab() {
         customPrompt={customPrompt.trim() ? customPrompt : undefined}
         ctaLabel={`Enhance (${IMAGE_EDIT_CREDITS} ⚡)`}
         emptyHint="JPEG, PNG, WEBP up to 25MB"
+        presetsSlot={<PresetGrid label="Enhancement preset" presets={photoPresets} selected={selectedPreset} onPick={pickPreset} />}
+        promptSlot={(
+          <div className="qs-field">
+            <label className="qs-label" htmlFor="photo-custom-prompt">Custom prompt (optional — overrides the preset)</label>
+            <textarea
+              id="photo-custom-prompt"
+              className="textarea"
+              value={customPrompt}
+              onChange={e => setCustomPrompt(e.target.value)}
+              placeholder="Describe a custom enhancement…"
+            />
+          </div>
+        )}
       />
     </div>
   );
@@ -88,23 +90,6 @@ export function StagingTab() {
 
   return (
     <div className="space-y-5">
-      <div>
-        <div className="qs-section-head"><span className="h">Room type</span></div>
-        <div className="qs-pill-group" role="group" aria-label="Room type">
-          {ROOM_TYPES.map(r => (
-            <button
-              key={r.id}
-              type="button"
-              aria-pressed={room === r.id}
-              onClick={() => setRoom(r.id)}
-              className={`qs-pill${room === r.id ? ' on' : ''}`}
-            >
-              {r.label}
-            </button>
-          ))}
-        </div>
-      </div>
-      <PresetGrid label="Furniture style" presets={stagingPresets} selected={style} onPick={setStyle} />
       <ImageWorkbench
         presetId={style}
         draftSlot="staging"
@@ -112,6 +97,27 @@ export function StagingTab() {
         guidanceScale={selectedPreset?.guidanceScale.default}
         ctaLabel={`Stage Room (${STAGING_EDIT_CREDITS} ⚡)`}
         emptyHint="Upload an empty room photo — JPEG/PNG/WEBP up to 25MB"
+        presetsSlot={(
+          <>
+            <div>
+              <div className="qs-section-head"><span className="h">Room type</span></div>
+              <div className="qs-pill-group" role="group" aria-label="Room type">
+                {ROOM_TYPES.map(r => (
+                  <button
+                    key={r.id}
+                    type="button"
+                    aria-pressed={room === r.id}
+                    onClick={() => setRoom(r.id)}
+                    className={`qs-pill${room === r.id ? ' on' : ''}`}
+                  >
+                    {r.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <PresetGrid label="Furniture style" presets={stagingPresets} selected={style} onPick={setStyle} />
+          </>
+        )}
       />
     </div>
   );
@@ -124,7 +130,6 @@ export function RemovalTab() {
 
   return (
     <div className="space-y-5">
-      <PresetGrid label="Removal mode" presets={removalPresets} selected={mode} onPick={setMode} />
       <ImageWorkbench
         presetId={mode}
         draftSlot="removal"
@@ -132,6 +137,7 @@ export function RemovalTab() {
         guidanceScale={selectedPreset?.guidanceScale.default}
         ctaLabel={`Remove (${IMAGE_EDIT_CREDITS} ⚡)`}
         emptyHint="Upload a photo with furniture or clutter to remove"
+        presetsSlot={<PresetGrid label="Removal mode" presets={removalPresets} selected={mode} onPick={setMode} />}
       />
     </div>
   );
@@ -144,7 +150,6 @@ export function TwilightTab() {
 
   return (
     <div className="space-y-5">
-      <PresetGrid label="Twilight style" presets={twilightPresets} selected={style} onPick={setStyle} />
       <ImageWorkbench
         presetId={style}
         draftSlot="twilight"
@@ -152,6 +157,7 @@ export function TwilightTab() {
         guidanceScale={selectedPreset?.guidanceScale.default}
         ctaLabel={`Convert to Twilight (${IMAGE_EDIT_CREDITS} ⚡)`}
         emptyHint="Upload a daytime exterior photo — best results on clear shots of the full property"
+        presetsSlot={<PresetGrid label="Twilight style" presets={twilightPresets} selected={style} onPick={setStyle} />}
       />
     </div>
   );

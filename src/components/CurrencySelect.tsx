@@ -3,9 +3,8 @@ import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { CURRENCIES, normalizeCurrency, currencyName } from '../../lib/currencies';
 
 /**
- * Searchable currency picker. The list covers every world currency in
- * lib/currencies.ts, so typing filters by ISO code or currency name
- * (e.g. "ZAR", "rand", "euro").
+ * Searchable currency picker. Pass `only` to lock a single currency on the
+ * South African site (for example ZAR on video, description and social forms).
  */
 export default function CurrencySelect({
   value,
@@ -14,6 +13,7 @@ export default function CurrencySelect({
   id,
   className = '',
   ariaLabel = 'Currency',
+  only,
 }: {
   value: string;
   onChange: (code: string) => void;
@@ -21,8 +21,9 @@ export default function CurrencySelect({
   id?: string;
   className?: string;
   ariaLabel?: string;
+  only?: string;
 }) {
-  const current = normalizeCurrency(value);
+  const current = only ? normalizeCurrency(only) : normalizeCurrency(value);
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [active, setActive] = useState(0);
@@ -82,6 +83,22 @@ export default function CurrencySelect({
   };
 
   const fieldClass = light ? 'input-light' : 'input';
+  if (only) {
+    const fixed = normalizeCurrency(only);
+    return (
+      <div ref={rootRef} className={`relative ${className}`}>
+        <div
+          id={id}
+          role="textbox"
+          aria-readonly="true"
+          aria-label={ariaLabel}
+          className={`${fieldClass} flex w-full items-center justify-between gap-2 text-left`}
+        >
+          <span className="truncate">{fixed} — {currencyName(fixed)}</span>
+        </div>
+      </div>
+    );
+  }
   const menuClass = light
     ? 'absolute right-0 z-50 mt-2 w-[min(19rem,calc(100vw-2rem))] rounded-xl border border-ink-200 bg-white p-2 text-ink-900 shadow-2xl'
     : 'absolute right-0 z-50 mt-2 w-[min(19rem,calc(100vw-2rem))] rounded-xl border border-white/10 bg-[#151527] p-2 text-ink-100 shadow-2xl';

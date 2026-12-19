@@ -44,14 +44,14 @@ export function ToastProvider({ children }: { children: ReactNode }) {
           <div
             key={toast.id}
             className={`animate-fade-up rounded-xl border p-4 shadow-lg backdrop-blur-xl ${
-              toast.type === 'success' ? 'border-green-500/30 bg-green-950/90 text-green-100' :
-              toast.type === 'error' ? 'border-red-500/30 bg-red-950/90 text-red-100' :
-              toast.type === 'warning' ? 'border-yellow-500/30 bg-yellow-950/90 text-yellow-100' :
-              'border-blue-500/30 bg-blue-950/90 text-blue-100'
+              toast.type === 'success' ? 'border-green-500/40 bg-green-950/95 text-green-300' :
+              toast.type === 'error' ? 'border-red-500/40 bg-red-950/95 text-red-300' :
+              toast.type === 'warning' ? 'border-yellow-500/40 bg-yellow-950/95 text-yellow-300' :
+              'border-blue-500/40 bg-blue-950/95 text-blue-300'
             }`}
           >
             {toast.title && <p className="font-semibold text-sm mb-1">{toast.title}</p>}
-            <p className="text-sm opacity-90">{toast.message}</p>
+            <p className="text-sm">{toast.message}</p>
           </div>
         ))}
       </div>

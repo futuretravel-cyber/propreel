@@ -8,7 +8,7 @@ import { guardAIRender } from '../lib/aiDisclaimer';
 import FeatureChips from './FeatureChips';
 import CurrencyInput from './CurrencyInput';
 import CurrencySelect from './CurrencySelect';
-import { normalizeCurrency, formatMoneyWithCode, currencyPrompt } from '../../lib/currencies';
+import { formatMoneyWithCode, currencyPrompt } from '../../lib/currencies';
 import { useStudioDraft, studioDraftKey } from '../lib/studioDrafts';
 import { useRepairDraftPhotos } from '../lib/repairDraftPhotos';
 import { useReorderable } from '../lib/reorder';
@@ -41,7 +41,7 @@ export function SocialTab() {
     suburb: '', propertyType: 'House', price: '', currency: 'ZAR', bedrooms: '', bathrooms: '', garages: '', features: '',
   });
   const setSf = (k: string) => (e: any) => setSocialFields(f => ({ ...f, [k]: e.target.value }));
-  const currency = normalizeCurrency(socialFields.currency);
+  const currency = 'ZAR';
   const [selectedFeatures, setSelectedFeatures] = useState<string[]>([]);
   const toggleFeature = (f: string) =>
     setSelectedFeatures(prev => (prev.includes(f) ? prev.filter(x => x !== f) : [...prev, f]));
@@ -279,7 +279,7 @@ export function SocialTab() {
           <div><label className="label">Price ({currency})</label><CurrencyInput className="input" value={socialFields.price} onChange={v => setSocialFields(f => ({ ...f, price: v }))} placeholder="12,500,000" aria-label={`Price in ${currency}`} /></div>
           <div>
             <label className="label" htmlFor="social-currency">Currency</label>
-            <CurrencySelect id="social-currency" light value={currency} onChange={code => setSocialFields(f => ({ ...f, currency: code }))} />
+            <CurrencySelect id="social-currency" light only="ZAR" value={currency} onChange={() => {}} />
           </div>
           <div>
             <label className="label">Property Type</label>

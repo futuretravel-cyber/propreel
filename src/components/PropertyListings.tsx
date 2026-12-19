@@ -20,11 +20,10 @@ import {
 } from 'lucide-react';
 import { useCredit } from '../context/AuthContext';
 import { queueVideoRender, listingFieldsFromProject } from '../lib/videoPrefill';
-import AreaUnitToggle from './AreaUnitToggle';
 import CurrencySelect from './CurrencySelect';
 import { normalizeAreaUnit, convertArea, areaUnitPrompt, type AreaUnit } from '../../lib/areaUnits';
-import { normalizeCurrency, formatMoney, formatMoneyWithCode, currencyPrompt } from '../../lib/currencies';
-import { DEFAULT_COUNTRY, normalizeCountry } from '../lib/countries';
+import { formatMoney, formatMoneyWithCode, currencyPrompt } from '../../lib/currencies';
+import { DEFAULT_COUNTRY } from '../lib/countries';
 import { useToast } from '../context/ToastContext';
 import { useConfirm } from '../context/ConfirmContext';
 import { PropReelAPI, useUploadWait, type Project } from '../lib/api';
@@ -261,26 +260,21 @@ export function ListingWizard({ onClose, onSaved, initial }: { onClose: () => vo
     street: initial.address || '',
     suburb: initial.suburb || '',
     city: initial.city || '',
-    province: normalizeCountry(initial.province),
+    province: DEFAULT_COUNTRY,
     propertyType: initial.propertyType || 'House',
     beds: initial.bedrooms != null ? String(initial.bedrooms) : '',
     baths: initial.bathrooms != null ? String(initial.bathrooms) : '',
     garages: initial.garages != null ? String(initial.garages) : '',
-    erf: initial.erfSize ? String(initial.erfSize) : '',
-    floor: initial.floorSize ? String(initial.floorSize) : '',
-    areaUnit: normalizeAreaUnit(initial.areaUnit),
+    erf: initial.erfSize ? convertArea(String(initial.erfSize), normalizeAreaUnit(initial.areaUnit), 'm²') : '',
+    floor: initial.floorSize ? convertArea(String(initial.floorSize), normalizeAreaUnit(initial.areaUnit), 'm²') : '',
+    areaUnit: 'm²',
     price: initial.price ? String(initial.price) : '',
-    currency: normalizeCurrency(initial.currency),
+    currency: 'ZAR',
     features: initial.features || [],
   } : emptyDraft);
   const set = (k: keyof DraftDetails) => (e: any) => setD(prev => ({ ...prev, [k]: e.target.value }));
-  const areaUnit = normalizeAreaUnit(d.areaUnit);
-  const currency = normalizeCurrency(d.currency);
-  const changeAreaUnit = (next: AreaUnit) => setD(prev => {
-    const from = normalizeAreaUnit(prev.areaUnit);
-    if (from === next) return { ...prev, areaUnit: next };
-    return { ...prev, areaUnit: next, erf: convertArea(prev.erf, from, next), floor: convertArea(prev.floor, from, next) };
-  });
+  const areaUnit: AreaUnit = 'm²';
+  const currency = 'ZAR';
 
   // Step 1 extras — address verification (OSM geocode + amenities)
   const [verifying, setVerifying] = useState(false);
@@ -384,6 +378,7 @@ export function ListingWizard({ onClose, onSaved, initial }: { onClose: () => vo
         {
           tone,
           address: fullAddress || `${d.suburb}, ${d.city}`,
+          province: DEFAULT_COUNTRY,
           price: d.price ? formatMoneyWithCode(d.price, currency) : '',
           currency: currencyPrompt(currency),
           currency_code: currency,
@@ -484,7 +479,7 @@ export function ListingWizard({ onClose, onSaved, initial }: { onClose: () => vo
           address: d.street,
           suburb: d.suburb,
           city: d.city,
-          province: d.province,
+          province: DEFAULT_COUNTRY,
           price: Number(d.price) || 0,
           bedrooms: Number(d.beds) || 0,
           bathrooms: Number(d.baths) || 0,
@@ -496,8 +491,8 @@ export function ListingWizard({ onClose, onSaved, initial }: { onClose: () => vo
           ...(complete ? (publishDraft ? { marketStatus: 'ACTIVE' as const } : {}) : { marketStatus: 'DRAFT' as const }),
           ...(Number(d.erf) ? { erfSize: Number(d.erf) } : {}),
           ...(Number(d.floor) ? { floorSize: Number(d.floor) } : {}),
-          areaUnit: d.areaUnit,
-          currency: d.currency,
+          areaUnit: 'm²',
+          currency: 'ZAR',
         } as any);
         if (publishDraft && initial.listingFeeCharged === false) await refresh(); // fee taken server-side
         toast.success(publishDraft ? 'Draft published to your portfolio' : 'Listing updated');
@@ -523,7 +518,7 @@ export function ListingWizard({ onClose, onSaved, initial }: { onClose: () => vo
         address: d.street,
         suburb: d.suburb,
         city: d.city,
-        province: d.province,
+        province: DEFAULT_COUNTRY,
         price: Number(d.price) || 0,
         bedrooms: Number(d.beds) || 0,
         bathrooms: Number(d.baths) || 0,
@@ -535,8 +530,8 @@ export function ListingWizard({ onClose, onSaved, initial }: { onClose: () => vo
         marketStatus: 'ACTIVE' as const,
         ...(Number(d.erf) ? { erfSize: Number(d.erf) } : {}),
         ...(Number(d.floor) ? { floorSize: Number(d.floor) } : {}),
-        areaUnit: d.areaUnit,
-        currency: d.currency,
+        areaUnit: 'm²',
+        currency: 'ZAR',
       } as any;
       if (draftId) {
         // The draft was saved free — the server takes the 2-credit fee on
@@ -568,7 +563,7 @@ export function ListingWizard({ onClose, onSaved, initial }: { onClose: () => vo
         address: d.street,
         suburb: d.suburb,
         city: d.city,
-        province: d.province,
+        province: DEFAULT_COUNTRY,
         price: Number(d.price) || 0,
         bedrooms: Number(d.beds) || 0,
         bathrooms: Number(d.baths) || 0,
@@ -580,8 +575,8 @@ export function ListingWizard({ onClose, onSaved, initial }: { onClose: () => vo
         marketStatus: 'DRAFT' as const,
         ...(Number(d.erf) ? { erfSize: Number(d.erf) } : {}),
         ...(Number(d.floor) ? { floorSize: Number(d.floor) } : {}),
-        areaUnit: d.areaUnit,
-        currency: d.currency,
+        areaUnit: 'm²',
+        currency: 'ZAR',
       } as any;
       const rowId = initial?.id ?? draftId;
       if (rowId) {
@@ -638,8 +633,8 @@ export function ListingWizard({ onClose, onSaved, initial }: { onClose: () => vo
               <input className={inputCls} placeholder="Suburb *" value={d.suburb} onChange={set('suburb')} />
               <input className={inputCls} placeholder="City" value={d.city} onChange={set('city')} />
               <SearchableCountrySelect
-                value={d.province || ''}
-                onChange={v => setD(prev => ({ ...prev, province: v }))}
+                value={DEFAULT_COUNTRY}
+                onChange={() => {}}
                 placeholder="Select country…"
                 ariaLabel="Country"
                 light
@@ -675,12 +670,12 @@ export function ListingWizard({ onClose, onSaved, initial }: { onClose: () => vo
               <div><label className="label-light">Garages</label><input type="number" min="0" className={inputCls} value={d.garages} onChange={set('garages')} /></div>
               <div className="col-span-2 md:col-span-3 flex items-center justify-between gap-3">
                 <span className="label-light mb-0">Property Size</span>
-                <AreaUnitToggle light value={areaUnit} onChange={changeAreaUnit} />
+                <span className="text-xs text-ink-600">Square metres (m²)</span>
               </div>
-              <div><label className="label-light">Erf Size ({areaUnit})</label><input type="number" min="0" className={inputCls} value={d.erf} onChange={set('erf')} placeholder={areaUnit === 'm²' ? '600' : '6,458'} /></div>
-              <div><label className="label-light">Floor Size ({areaUnit})</label><input type="number" min="0" className={inputCls} value={d.floor} onChange={set('floor')} placeholder={areaUnit === 'm²' ? '280' : '3,014'} /></div>
+              <div><label className="label-light">Erf Size ({areaUnit})</label><input type="number" min="0" className={inputCls} value={d.erf} onChange={set('erf')} placeholder="600" /></div>
+              <div><label className="label-light">Floor Size ({areaUnit})</label><input type="number" min="0" className={inputCls} value={d.floor} onChange={set('floor')} placeholder="280" /></div>
               <div><label className="label-light">Asking Price ({currency}) *</label><CurrencyInput className={inputCls} value={d.price} onChange={v => setD(prev => ({ ...prev, price: v }))} placeholder="3,500,000" aria-label={`Asking price in ${currency}`} /></div>
-              <div><label className="label-light" htmlFor="listing-wizard-currency">Currency</label><CurrencySelect id="listing-wizard-currency" light value={currency} onChange={code => setD(prev => ({ ...prev, currency: code }))} /></div>
+              <div><label className="label-light" htmlFor="listing-wizard-currency">Currency</label><CurrencySelect id="listing-wizard-currency" light only="ZAR" value={currency} onChange={() => {}} /></div>
             </div>
           </div>
 
