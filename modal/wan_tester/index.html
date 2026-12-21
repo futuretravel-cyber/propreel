@@ -1,0 +1,1940 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Wan Lab — Wan2.2 Image-to-Video Tester</title>
+<style>
+  :root {
+    --bg: #090a0e;
+    --panel: #13141b;
+    --panel-soft: #191b24;
+    --field: #0c0d12;
+    --line: rgba(255, 255, 255, 0.09);
+    --line-strong: rgba(255, 255, 255, 0.16);
+    --text: #f4f1ea;
+    --muted: #9b9baa;
+    --muted-2: #6f7080;
+    --accent: #ff8248;
+    --accent-2: #ffc15a;
+    --mint: #5fe3b6;
+    --danger: #ff7a7a;
+    --radius-xl: 24px;
+    --radius-lg: 16px;
+    --radius-md: 12px;
+    --font: "Inter", "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+    --mono: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+  }
+
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+
+  html { min-height: 100%; background: var(--bg); }
+
+  body {
+    margin: 0;
+    min-height: 100vh;
+    color: var(--text);
+    font-family: var(--font);
+    font-size: 15px;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+    background:
+      radial-gradient(900px 560px at 8% -8%, rgba(255, 122, 69, 0.16), transparent 62%),
+      radial-gradient(820px 520px at 98% 2%, rgba(95, 227, 182, 0.09), transparent 58%),
+      radial-gradient(760px 540px at 58% 112%, rgba(93, 104, 255, 0.11), transparent 64%),
+      var(--bg);
+    background-attachment: fixed;
+  }
+
+  button, input, textarea, select { font: inherit; }
+  button { -webkit-tap-highlight-color: transparent; }
+  button:focus-visible, input:focus-visible, textarea:focus-visible, summary:focus-visible, [tabindex]:focus-visible {
+    outline: 2px solid var(--accent-2);
+    outline-offset: 2px;
+  }
+
+  .topbar {
+    width: 100%;
+    max-width: 1300px;
+    margin: 0 auto;
+    padding: 24px 32px 0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+  }
+
+  .brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 11px;
+    text-decoration: none;
+    color: var(--text);
+  }
+
+  .brand-mark {
+    width: 38px;
+    height: 38px;
+    border-radius: 12px;
+    display: grid;
+    place-items: center;
+    color: #1b0f08;
+    background: linear-gradient(135deg, var(--accent-2), var(--accent) 72%);
+    box-shadow: 0 8px 26px rgba(255, 130, 72, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.4);
+  }
+  .brand-mark svg { width: 21px; height: 21px; display: block; }
+  .brand-copy { display: flex; flex-direction: column; line-height: 1.08; }
+  .brand-copy strong { font-size: 15px; font-weight: 700; letter-spacing: 0.16em; }
+  .brand-copy span { font-size: 11px; color: var(--muted); letter-spacing: 0.04em; margin-top: 4px; }
+
+  .top-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; justify-content: flex-end; }
+
+  .relay-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 34px;
+    padding: 7px 12px;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: rgba(15, 16, 22, 0.72);
+    color: #c9c8d3;
+    font-size: 12.5px;
+    font-weight: 500;
+    backdrop-filter: blur(12px);
+  }
+  .relay-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #7a7c8d;
+    flex: none;
+    transition: background 0.2s, box-shadow 0.2s;
+  }
+  .relay-pill[data-state="connecting"] .relay-dot { background: var(--accent-2); box-shadow: 0 0 0 4px rgba(255, 193, 90, 0.12); animation: pulse 1.2s ease-in-out infinite; }
+  .relay-pill[data-state="ready"] .relay-dot { background: var(--mint); box-shadow: 0 0 0 4px rgba(95, 227, 182, 0.13); }
+  .relay-pill[data-state="warn"] .relay-dot { background: var(--accent-2); box-shadow: 0 0 0 4px rgba(255, 193, 90, 0.16); }
+  .relay-pill[data-state="offline"] .relay-dot { background: var(--danger); box-shadow: 0 0 0 4px rgba(255, 122, 122, 0.12); }
+
+  .ghost-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    min-height: 34px;
+    padding: 7px 12px;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: rgba(255, 255, 255, 0.035);
+    color: #d9d8e1;
+    font-size: 12.5px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: border-color 0.18s, background 0.18s, color 0.18s;
+  }
+  .ghost-btn:hover { border-color: var(--line-strong); background: rgba(255, 255, 255, 0.075); color: #fff; }
+  .ghost-btn svg { width: 14px; height: 14px; }
+
+  .shell {
+    width: 100%;
+    max-width: 1300px;
+    margin: 0 auto;
+    padding: 30px 32px 60px;
+  }
+
+  .intro {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 28px;
+    margin-bottom: 28px;
+  }
+  .intro-copy { max-width: 760px; }
+  .eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 9px;
+    margin-bottom: 13px;
+    color: var(--accent-2);
+    font-size: 11.5px;
+    font-weight: 700;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+  }
+  .eyebrow::before { content: ""; width: 22px; height: 1px; background: currentColor; opacity: 0.7; }
+  h1 {
+    margin: 0;
+    font-size: clamp(34px, 4.7vw, 58px);
+    line-height: 1.02;
+    letter-spacing: -0.045em;
+    font-weight: 700;
+    text-wrap: balance;
+  }
+  h1 em {
+    font-style: normal;
+    background: linear-gradient(100deg, var(--accent-2), var(--accent) 70%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+  .lede {
+    margin: 16px 0 0;
+    max-width: 650px;
+    color: #b3b2be;
+    font-size: 15.5px;
+    line-height: 1.62;
+    text-wrap: pretty;
+  }
+
+  .intro-specs {
+    display: grid;
+    grid-template-columns: repeat(3, auto);
+    gap: 8px;
+    flex: none;
+  }
+  .spec-tile {
+    min-width: 82px;
+    padding: 11px 13px;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    background: rgba(16, 17, 24, 0.62);
+    backdrop-filter: blur(10px);
+  }
+  .spec-tile strong { display: block; font-size: 15px; font-weight: 650; letter-spacing: -0.02em; }
+  .spec-tile span { display: block; margin-top: 2px; color: var(--muted-2); font-size: 10.5px; letter-spacing: 0.08em; text-transform: uppercase; }
+
+  .workspace {
+    display: grid;
+    grid-template-columns: minmax(350px, 438px) minmax(0, 1fr);
+    gap: 20px;
+    align-items: start;
+  }
+
+  .panel {
+    border: 1px solid var(--line);
+    border-radius: var(--radius-xl);
+    background: linear-gradient(180deg, rgba(25, 27, 36, 0.92), rgba(16, 17, 24, 0.94));
+    box-shadow: 0 28px 80px rgba(0, 0, 0, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.04);
+    backdrop-filter: blur(18px);
+  }
+  .controls { padding: 24px; }
+  .preview-panel { padding: 18px 18px 16px; position: sticky; top: 18px; }
+
+  .step + .step { margin-top: 22px; padding-top: 22px; border-top: 1px solid var(--line); }
+
+  .step-head {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    margin-bottom: 11px;
+  }
+  .step-num {
+    width: 23px;
+    height: 23px;
+    flex: none;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    border: 1px solid rgba(255, 193, 90, 0.28);
+    background: rgba(255, 193, 90, 0.07);
+    color: var(--accent-2);
+    font-family: var(--mono);
+    font-size: 11px;
+    font-weight: 700;
+  }
+  .step-head h2 {
+    margin: 0;
+    font-size: 12px;
+    font-weight: 650;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: #e9e6df;
+  }
+  .text-btn {
+    margin-left: auto;
+    padding: 3px 2px;
+    border: 0;
+    background: none;
+    color: var(--accent-2);
+    font-size: 12.5px;
+    font-weight: 500;
+    cursor: pointer;
+    border-bottom: 1px dashed rgba(255, 193, 90, 0.35);
+    line-height: 1.3;
+    transition: color 0.18s, border-color 0.18s;
+  }
+  .text-btn:hover { color: #ffe0a6; border-bottom-color: #ffe0a6; }
+  .text-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+  textarea {
+    display: block;
+    width: 100%;
+    min-height: 184px;
+    resize: vertical;
+    padding: 14px 15px;
+    border-radius: 14px;
+    border: 1px solid var(--line);
+    background: var(--field);
+    color: var(--text);
+    font-size: 14.5px;
+    line-height: 1.58;
+    transition: border-color 0.18s, box-shadow 0.18s;
+  }
+  textarea::placeholder { color: #636576; }
+  textarea:hover { border-color: rgba(255, 255, 255, 0.15); }
+  textarea:focus { outline: none; border-color: rgba(255, 130, 72, 0.7); box-shadow: 0 0 0 4px rgba(255, 130, 72, 0.11); }
+
+  .field-foot {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 12px;
+    margin-top: 8px;
+    color: var(--muted-2);
+    font-size: 11.5px;
+    line-height: 1.45;
+  }
+  .field-foot .count { flex: none; font-family: var(--mono); font-size: 11px; margin-top: 1px; }
+  .field-foot .count.is-near { color: var(--accent-2); }
+
+  .upload-zone {
+    position: relative;
+    border: 1.5px dashed rgba(255, 255, 255, 0.15);
+    border-radius: var(--radius-lg);
+    background: rgba(255, 255, 255, 0.02);
+    cursor: pointer;
+    overflow: hidden;
+    transition: border-color 0.18s, background 0.18s;
+  }
+  .upload-zone:hover, .upload-zone.is-dragging { border-color: rgba(255, 130, 72, 0.62); background: rgba(255, 130, 72, 0.055); }
+  .upload-zone.is-processing { opacity: 0.6; pointer-events: none; }
+
+  .drop-empty {
+    display: flex;
+    align-items: center;
+    gap: 13px;
+    min-height: 92px;
+    padding: 16px;
+    text-align: left;
+  }
+  .upload-icon {
+    width: 42px;
+    height: 42px;
+    flex: none;
+    display: grid;
+    place-items: center;
+    border-radius: 12px;
+    border: 1px solid var(--line);
+    background: rgba(255, 255, 255, 0.04);
+    color: var(--accent-2);
+  }
+  .upload-icon svg { width: 19px; height: 19px; }
+  .drop-empty strong { display: block; font-size: 14px; font-weight: 600; }
+  .drop-empty span { display: block; margin-top: 3px; color: var(--muted); font-size: 12px; line-height: 1.45; }
+
+  .drop-preview { display: flex; align-items: center; gap: 13px; padding: 12px; text-align: left; }
+  .drop-preview img {
+    width: 122px;
+    height: 86px;
+    flex: none;
+    object-fit: cover;
+    border-radius: 11px;
+    border: 1px solid var(--line);
+    background: #08090c;
+  }
+  .preview-meta { min-width: 0; padding-right: 22px; }
+  .preview-meta strong { display: block; font-size: 13.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .preview-meta span { display: block; margin-top: 4px; color: var(--muted); font-size: 11.5px; line-height: 1.45; }
+  .preview-meta em { display: inline-block; margin-top: 7px; font-style: normal; color: var(--accent-2); font-size: 11.5px; font-weight: 500; }
+  .remove-btn {
+    position: absolute;
+    top: 9px;
+    right: 9px;
+    z-index: 2;
+    width: 27px;
+    height: 27px;
+    display: grid;
+    place-items: center;
+    padding: 0;
+    border: 1px solid var(--line);
+    border-radius: 50%;
+    background: rgba(10, 11, 15, 0.88);
+    color: #d8d6df;
+    font-size: 17px;
+    line-height: 1;
+    cursor: pointer;
+    transition: background 0.18s, color 0.18s;
+  }
+  .remove-btn:hover { background: #2a2c38; color: #fff; }
+  .remove-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+  .model-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
+  .model-option {
+    position: relative;
+    display: flex;
+    align-items: flex-start;
+    gap: 9px;
+    padding: 11px 11px 10px;
+    border: 1px solid var(--line);
+    border-radius: 13px;
+    background: var(--field);
+    cursor: pointer;
+    transition: border-color 0.18s, background 0.18s, box-shadow 0.18s;
+    min-width: 0;
+  }
+  .model-option:hover { border-color: var(--line-strong); }
+  .model-option input { position: absolute; opacity: 0; pointer-events: none; }
+  .model-option:has(input:checked) {
+    border-color: rgba(255, 130, 72, 0.66);
+    background: rgba(255, 130, 72, 0.075);
+    box-shadow: inset 0 0 0 1px rgba(255, 130, 72, 0.16);
+  }
+  .model-option:has(input:focus-visible) { outline: 2px solid var(--accent-2); outline-offset: 2px; }
+  .model-option:has(input:disabled) { opacity: 0.6; cursor: not-allowed; }
+  .model-radio {
+    position: relative;
+    width: 16px;
+    height: 16px;
+    flex: none;
+    margin-top: 2px;
+    border: 1.5px solid #4e5062;
+    border-radius: 50%;
+    transition: border-color 0.18s;
+  }
+  .model-option:has(input:checked) .model-radio { border-color: var(--accent); }
+  .model-option:has(input:checked) .model-radio::after {
+    content: "";
+    position: absolute;
+    inset: 3px;
+    border-radius: 50%;
+    background: var(--accent);
+  }
+  .model-copy { min-width: 0; }
+  .model-copy strong { display: flex; align-items: center; gap: 6px; font-size: 13.5px; font-weight: 650; line-height: 1.25; }
+  .model-copy small { display: block; margin-top: 4px; color: var(--muted); font-size: 11px; line-height: 1.4; }
+  .mini-tag {
+    flex: none;
+    padding: 2px 5px;
+    border-radius: 5px;
+    background: rgba(255, 193, 90, 0.12);
+    color: var(--accent-2);
+    font-size: 9px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  .audio-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    margin-top: 10px;
+    padding: 10px 12px;
+    border: 1px solid var(--line);
+    border-radius: 13px;
+    background: rgba(255, 255, 255, 0.022);
+    cursor: pointer;
+  }
+  .audio-row strong { display: block; font-size: 13px; font-weight: 550; }
+  .audio-row small { display: block; margin-top: 2px; color: var(--muted-2); font-size: 11.5px; line-height: 1.4; }
+  .audio-row input { position: absolute; opacity: 0; pointer-events: none; }
+  .switch {
+    position: relative;
+    width: 38px;
+    height: 22px;
+    flex: none;
+    border-radius: 999px;
+    background: #343643;
+    transition: background 0.18s;
+  }
+  .switch::after {
+    content: "";
+    position: absolute;
+    top: 3px;
+    left: 3px;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: #d8d6df;
+    transition: transform 0.18s, background 0.18s;
+  }
+  .audio-row:has(input:checked) .switch { background: var(--accent); }
+  .audio-row:has(input:checked) .switch::after { transform: translateX(16px); background: #1c0f08; }
+  .audio-row:has(input:focus-visible) { outline: 2px solid var(--accent-2); outline-offset: 2px; }
+  .audio-row:has(input:disabled) { opacity: 0.6; cursor: not-allowed; }
+  .audio-row.is-static { cursor: default; }
+
+  .action-block { margin-top: 22px; padding-top: 20px; border-top: 1px solid var(--line); }
+
+  .generate-btn {
+    width: 100%;
+    min-height: 53px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    padding: 13px 18px;
+    border: 0;
+    border-radius: 15px;
+    background: linear-gradient(135deg, #ffc15a 0%, #ff8a4b 52%, #ff6f3f 100%);
+    color: #1c1008;
+    font-size: 15px;
+    font-weight: 750;
+    letter-spacing: -0.01em;
+    cursor: pointer;
+    box-shadow: 0 14px 34px rgba(255, 122, 69, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.36);
+    transition: transform 0.18s, filter 0.18s, box-shadow 0.18s, opacity 0.18s;
+  }
+  .generate-btn:hover:not(:disabled) { transform: translateY(-1px); filter: brightness(1.05); box-shadow: 0 18px 40px rgba(255, 122, 69, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.4); }
+  .generate-btn:active:not(:disabled) { transform: translateY(0); filter: brightness(0.98); }
+  .generate-btn:disabled { opacity: 0.44; cursor: not-allowed; box-shadow: none; }
+  .generate-btn svg { width: 18px; height: 18px; flex: none; }
+  .btn-spinner {
+    width: 17px;
+    height: 17px;
+    flex: none;
+    border-radius: 50%;
+    border: 2px solid rgba(28, 16, 8, 0.24);
+    border-top-color: #1c1008;
+    animation: spin 0.8s linear infinite;
+  }
+
+  .cost-note {
+    margin: 11px 0 0;
+    text-align: center;
+    color: var(--muted-2);
+    font-size: 12px;
+    line-height: 1.45;
+  }
+  .cost-note strong { color: #d8d5ce; font-weight: 600; }
+
+  .alert {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    margin-top: 14px;
+    padding: 11px 12px;
+    border: 1px solid rgba(255, 193, 90, 0.26);
+    border-radius: 12px;
+    background: rgba(255, 193, 90, 0.075);
+    color: #ffe0ad;
+    font-size: 12.5px;
+    line-height: 1.5;
+  }
+  .alert > span { flex: 1; min-width: 0; }
+  .alert-btn {
+    flex: none;
+    margin-left: auto;
+    padding: 5px 10px;
+    border: 1px solid rgba(255, 224, 173, 0.3);
+    border-radius: 8px;
+    background: rgba(255, 255, 255, 0.08);
+    color: #fff2dc;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.18s;
+  }
+  .alert-btn:hover { background: rgba(255, 255, 255, 0.16); }
+
+  .stage-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 2px 5px 13px;
+  }
+  .stage-head h2 {
+    margin: 0;
+    font-size: 12px;
+    font-weight: 650;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: #e9e6df;
+  }
+  .stage-spec {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    color: var(--muted-2);
+    font-family: var(--mono);
+    font-size: 10.5px;
+    letter-spacing: 0.04em;
+  }
+  .stage-spec i { width: 3px; height: 3px; border-radius: 50%; background: #565869; }
+
+  .stage {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    border: 1px solid var(--line);
+    border-radius: 18px;
+    background: #06070a;
+    overflow: hidden;
+    isolation: isolate;
+  }
+  .stage::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 4;
+    pointer-events: none;
+    border-radius: inherit;
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.035), inset 0 -70px 80px rgba(0, 0, 0, 0.22);
+  }
+
+  .stage-empty {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 28px;
+    text-align: center;
+    background:
+      radial-gradient(360px 220px at 50% 38%, rgba(255, 130, 72, 0.11), transparent 74%),
+      linear-gradient(rgba(255, 255, 255, 0.025) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255, 255, 255, 0.025) 1px, transparent 1px),
+      #0a0b10;
+    background-size: auto, 38px 38px, 38px 38px, auto;
+    transition: opacity 0.3s ease;
+  }
+  .stage.is-loading .stage-empty, .stage.is-done .stage-empty { opacity: 0; pointer-events: none; }
+
+  .empty-orb {
+    position: relative;
+    width: 68px;
+    height: 68px;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    border: 1px solid rgba(255, 193, 90, 0.28);
+    background: radial-gradient(circle at 32% 24%, rgba(255, 193, 90, 0.24), rgba(255, 122, 69, 0.06) 62%, rgba(255, 255, 255, 0.02));
+    color: var(--accent-2);
+    box-shadow: 0 0 0 10px rgba(255, 193, 90, 0.035), 0 0 0 22px rgba(255, 193, 90, 0.018);
+  }
+  .empty-orb svg { width: 26px; height: 26px; margin-left: 3px; }
+  .stage-empty h3 { margin: 22px 0 6px; font-size: clamp(17px, 2vw, 21px); font-weight: 600; letter-spacing: -0.025em; }
+  .stage-empty p { margin: 0; max-width: 390px; color: var(--muted); font-size: 13px; line-height: 1.55; text-wrap: pretty; }
+  .stage-empty .empty-steps { display: flex; flex-wrap: wrap; justify-content: center; gap: 7px; margin-top: 17px; }
+  .empty-step {
+    padding: 5px 9px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: rgba(15, 16, 22, 0.66);
+    color: #a9a8b6;
+    font-size: 10.5px;
+    letter-spacing: 0.04em;
+  }
+
+  .stage-backdrop {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    opacity: 0;
+    transform: scale(1.14);
+    filter: blur(24px) brightness(0.36) saturate(1.15);
+    transition: opacity 0.5s ease;
+  }
+  .stage.is-loading .stage-backdrop { opacity: 1; }
+
+  .stage-loading {
+    position: absolute;
+    inset: 0;
+    z-index: 3;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 22px;
+    text-align: center;
+    background: linear-gradient(180deg, rgba(7, 8, 12, 0.22), rgba(7, 8, 12, 0.78));
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.3s ease;
+  }
+  .stage.is-loading .stage-loading { opacity: 1; pointer-events: auto; }
+
+  .loader-ring {
+    width: 54px;
+    height: 54px;
+    border-radius: 50%;
+    background: conic-gradient(from 0deg, rgba(255, 193, 90, 0) 0 22%, var(--accent-2) 62%, var(--accent) 88%, rgba(255, 130, 72, 0) 100%);
+    -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 5px), #000 calc(100% - 4px));
+    mask: radial-gradient(farthest-side, transparent calc(100% - 5px), #000 calc(100% - 4px));
+    animation: spin 1s linear infinite;
+    filter: drop-shadow(0 0 12px rgba(255, 130, 72, 0.35));
+  }
+  .loading-title { margin: 16px 0 5px; font-size: clamp(16px, 1.9vw, 19px); font-weight: 600; letter-spacing: -0.02em; }
+  .loading-sub { margin: 0; max-width: 420px; color: #b9b8c5; font-size: 12.5px; line-height: 1.52; }
+  .elapsed { margin-top: 10px; color: #d5d2cb; font-family: var(--mono); font-size: 11.5px; letter-spacing: 0.03em; }
+
+  .progress-steps { display: flex; flex-wrap: wrap; justify-content: center; gap: 13px; margin-top: 17px; }
+  .progress-step { display: inline-flex; align-items: center; gap: 6px; color: #757788; font-size: 10px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; transition: color 0.2s; }
+  .progress-step i { width: 6px; height: 6px; border-radius: 50%; background: #3f4150; transition: background 0.2s, box-shadow 0.2s; }
+  .progress-step.is-done { color: #b9b7c2; }
+  .progress-step.is-done i { background: var(--mint); }
+  .progress-step.is-active { color: #fff4e4; }
+  .progress-step.is-active i { background: var(--accent); box-shadow: 0 0 0 4px rgba(255, 130, 72, 0.17); }
+
+  .stage video {
+    position: relative;
+    z-index: 2;
+    display: none;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    background: #000;
+  }
+  .stage.is-done video { display: block; }
+
+  .result-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-top: 13px;
+  }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    max-width: 100%;
+    padding: 6px 10px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.032);
+    color: #c2c1cd;
+    font-size: 11.5px;
+    line-height: 1.25;
+    white-space: nowrap;
+  }
+  .chip strong { color: #f4f1ea; font-weight: 600; }
+  .chip.is-model { border-color: rgba(255, 193, 90, 0.25); background: rgba(255, 193, 90, 0.07); color: var(--accent-2); font-weight: 600; }
+  .chip.is-task { font-family: var(--mono); font-size: 10.5px; color: var(--muted); }
+
+  .download-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    flex: none;
+    min-height: 38px;
+    padding: 9px 14px;
+    border: 0;
+    border-radius: 11px;
+    background: #f4f1ea;
+    color: #14130f;
+    font-size: 13px;
+    font-weight: 650;
+    cursor: pointer;
+    transition: background 0.18s, transform 0.18s;
+  }
+  .download-btn:hover:not(:disabled) { background: #fff; transform: translateY(-1px); }
+  .download-btn:disabled { opacity: 0.6; cursor: wait; }
+  .download-btn svg { width: 15px; height: 15px; }
+
+  .error-box {
+    display: flex;
+    align-items: flex-start;
+    gap: 11px;
+    margin-top: 13px;
+    padding: 13px 14px;
+    border: 1px solid rgba(255, 122, 122, 0.28);
+    border-radius: 14px;
+    background: rgba(255, 122, 122, 0.075);
+    color: #ffd0d0;
+  }
+  .error-box > svg { width: 18px; height: 18px; flex: none; margin-top: 2px; color: #ff9292; }
+  .error-copy { min-width: 0; }
+  .error-copy strong { display: block; font-size: 13.5px; font-weight: 650; color: #ffe4e4; }
+  .error-copy p { margin: 4px 0 0; font-size: 12.5px; line-height: 1.52; overflow-wrap: anywhere; }
+  .error-copy .error-hint { color: #eab4b4; }
+
+  .tips {
+    margin-top: 22px;
+    border: 1px solid var(--line);
+    border-radius: 18px;
+    background: rgba(17, 18, 25, 0.68);
+    backdrop-filter: blur(12px);
+    overflow: hidden;
+  }
+  .tips summary {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    padding: 15px 18px;
+    cursor: pointer;
+    list-style: none;
+    color: #e4e1da;
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+  }
+  .tips summary::-webkit-details-marker { display: none; }
+  .tips summary .tip-spark { color: var(--accent-2); font-size: 15px; line-height: 1; }
+  .tips summary .tip-caret { margin-left: auto; color: var(--muted); transition: transform 0.2s; }
+  .tips summary .tip-caret svg { width: 15px; height: 15px; display: block; }
+  .tips[open] summary .tip-caret { transform: rotate(180deg); }
+  .tips-body {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 1px;
+    border-top: 1px solid var(--line);
+    background: var(--line);
+  }
+  .tip {
+    padding: 15px 18px 17px;
+    background: #12131a;
+  }
+  .tip strong { display: block; margin-bottom: 5px; font-size: 12.5px; font-weight: 650; color: #eeebe4; }
+  .tip p { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.55; }
+
+  .footer {
+    display: flex;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 7px 14px;
+    margin-top: 26px;
+    color: #626474;
+    font-size: 11.5px;
+    text-align: center;
+  }
+  .footer span { display: inline-flex; align-items: center; gap: 6px; }
+  .footer i { width: 3px; height: 3px; border-radius: 50%; background: #4f5160; }
+
+  /* Access key dialog */
+  dialog {
+    width: min(430px, calc(100vw - 32px));
+    padding: 0;
+    border: 1px solid var(--line-strong);
+    border-radius: 20px;
+    background: linear-gradient(180deg, #1a1c26, #12131a);
+    color: var(--text);
+    box-shadow: 0 36px 100px rgba(0, 0, 0, 0.65);
+  }
+  dialog::backdrop { background: rgba(4, 5, 8, 0.74); backdrop-filter: blur(7px); }
+  .dialog-body { padding: 23px 23px 21px; }
+  .dialog-icon {
+    width: 40px;
+    height: 40px;
+    display: grid;
+    place-items: center;
+    margin-bottom: 14px;
+    border: 1px solid rgba(255, 193, 90, 0.26);
+    border-radius: 12px;
+    background: rgba(255, 193, 90, 0.08);
+    color: var(--accent-2);
+  }
+  .dialog-icon svg { width: 19px; height: 19px; }
+  .dialog-body h2 { margin: 0; font-size: 19px; font-weight: 650; letter-spacing: -0.025em; }
+  .dialog-body p { margin: 7px 0 16px; color: var(--muted); font-size: 13px; line-height: 1.55; }
+  .dialog-body code {
+    padding: 2px 5px;
+    border: 1px solid var(--line);
+    border-radius: 5px;
+    background: rgba(255, 255, 255, 0.045);
+    color: #dedbd4;
+    font-family: var(--mono);
+    font-size: 11.5px;
+    white-space: nowrap;
+  }
+  .dialog-body input {
+    width: 100%;
+    padding: 12px 13px;
+    border: 1px solid var(--line);
+    border-radius: 11px;
+    background: var(--field);
+    color: var(--text);
+    font-family: var(--mono);
+    font-size: 13px;
+  }
+  .dialog-body input:focus { outline: none; border-color: rgba(255, 130, 72, 0.7); box-shadow: 0 0 0 4px rgba(255, 130, 72, 0.11); }
+  .dialog-error { margin: 9px 0 0; color: #ffb3b3; font-size: 12.5px; line-height: 1.45; }
+  .dialog-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 17px; }
+  .dialog-btn {
+    min-height: 38px;
+    padding: 9px 14px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.04);
+    color: #dcd9d2;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.18s, border-color 0.18s;
+  }
+  .dialog-btn:hover { background: rgba(255, 255, 255, 0.09); border-color: var(--line-strong); }
+  .dialog-btn.is-primary { border-color: transparent; background: linear-gradient(135deg, #ffc15a, #ff8248); color: #1c1008; }
+  .dialog-btn.is-primary:hover { filter: brightness(1.05); background: linear-gradient(135deg, #ffc15a, #ff8248); }
+
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.45; } }
+
+  @media (max-width: 1080px) {
+    .intro { align-items: flex-start; flex-direction: column; gap: 18px; }
+    .intro-specs { grid-template-columns: repeat(3, minmax(0, 1fr)); width: 100%; max-width: 360px; }
+    .tips-body { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+
+  @media (max-width: 940px) {
+    .workspace { grid-template-columns: 1fr; }
+    .preview-panel { position: static; }
+    .controls { padding: 22px 20px; }
+    .preview-panel { padding: 16px 14px 14px; }
+  }
+
+  @media (max-width: 640px) {
+    .topbar { padding: 17px 16px 0; align-items: flex-start; }
+    .brand-copy span { display: none; }
+    .brand-mark { width: 34px; height: 34px; border-radius: 10px; }
+    .top-actions { gap: 7px; }
+    .relay-pill { padding: 6px 10px; font-size: 11.5px; min-height: 32px; }
+    .ghost-btn { min-height: 32px; padding: 6px 10px; font-size: 11.5px; }
+    .shell { padding: 24px 15px 46px; }
+    h1 { font-size: clamp(32px, 10vw, 44px); }
+    .lede { font-size: 14.5px; }
+    .intro { margin-bottom: 22px; gap: 15px; }
+    .intro-specs { max-width: none; }
+    .spec-tile { padding: 9px 11px; min-width: 0; }
+    .spec-tile strong { font-size: 14px; }
+    .model-grid { grid-template-columns: 1fr; }
+    .stage { aspect-ratio: 4 / 3; border-radius: 15px; }
+    .stage-empty { padding: 20px 16px; }
+    .empty-orb { width: 54px; height: 54px; box-shadow: 0 0 0 7px rgba(255, 193, 90, 0.035), 0 0 0 15px rgba(255, 193, 90, 0.018); }
+    .stage-empty h3 { margin-top: 17px; }
+    .progress-steps { gap: 9px; }
+    .stage-loading { padding: 16px; }
+    .stage-loading .loading-sub { max-width: 300px; }
+    .result-bar { align-items: stretch; flex-direction: column; }
+    .download-btn { justify-content: center; }
+    .tips-body { grid-template-columns: 1fr; }
+    .drop-preview img { width: 96px; height: 76px; }
+    .field-foot { flex-direction: column; gap: 4px; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <a class="brand" href="#" aria-label="Wan Lab home" id="brandLink">
+    <span class="brand-mark" aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="none"><path d="M8.5 6.2v11.6L18 12 8.5 6.2Z" fill="currentColor"/></svg>
+    </span>
+    <span class="brand-copy">
+      <strong>WAN LAB</strong>
+      <span>Wan2.2 image-to-video lab</span>
+    </span>
+  </a>
+  <div class="top-actions">
+    <div class="relay-pill" id="relayPill" data-state="connecting" role="status" aria-live="polite">
+      <span class="relay-dot" aria-hidden="true"></span>
+      <span id="relayText">Waking relay…</span>
+    </div>
+    <button type="button" class="ghost-btn" id="accessKeyBtn" title="Change the access key">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="15" r="3.2"/><path d="M10.4 12.6 19 4m-3 3 2.2 2.2M14 9l1.8 1.8"/></svg>
+      <span>Access key</span>
+    </button>
+  </div>
+</header>
+
+<main class="shell">
+  <section class="intro" aria-labelledby="pageTitle">
+    <div class="intro-copy">
+      <div class="eyebrow">Wan2.2 on a Modal L40S</div>
+      <h1 id="pageTitle">Give your still photo <em>five seconds of motion.</em></h1>
+      <p class="lede">Test Wan2.2 TI2V-5B image-to-video on a Modal L40S GPU. Upload a photo, describe the motion, and watch a 5-second, 720p clip. Runs on your $30 monthly Modal credit.</p>
+    </div>
+    <div class="intro-specs" aria-label="Test settings">
+      <div class="spec-tile"><strong>5 sec</strong><span>Duration</span></div>
+      <div class="spec-tile"><strong>720p</strong><span>Output</span></div>
+      <div class="spec-tile"><strong>L40S</strong><span>GPU</span></div>
+    </div>
+  </section>
+
+  <div class="workspace">
+    <section class="panel controls" aria-label="Prompt and inputs">
+      <div class="step">
+        <div class="step-head">
+          <span class="step-num" aria-hidden="true">1</span>
+          <h2 id="promptLabel">Write the prompt</h2>
+          <button type="button" class="text-btn" id="exampleBtn" data-lock-while-busy>Load example</button>
+        </div>
+        <textarea id="promptInput" maxlength="4000" spellcheck="true" placeholder="A slow push-in toward the balcony. Curtains drift in the breeze. Warm golden-hour light." aria-labelledby="promptLabel"></textarea>
+        <div class="field-foot">
+          <span>Describe the action, camera move, light and mood in one paragraph.</span>
+          <span class="count" id="charCount">0 / 4,000</span>
+        </div>
+      </div>
+
+      <div class="step">
+        <div class="step-head">
+          <span class="step-num" aria-hidden="true">2</span>
+          <h2 id="uploadLabel">Add the photo</h2>
+        </div>
+        <div class="upload-zone" id="uploadZone" role="button" tabindex="0" aria-labelledby="uploadLabel uploadPrompt" aria-describedby="uploadHint">
+          <input type="file" id="fileInput" accept="image/jpeg,image/png,image/webp" hidden>
+          <div class="drop-empty" id="dropEmpty">
+            <span class="upload-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V5m0 0L7.5 9.5M12 5l4.5 4.5"/><path d="M5 15.5v2.2A1.8 1.8 0 0 0 6.8 19.5h10.4a1.8 1.8 0 0 0 1.8-1.8v-2.2"/></svg>
+            </span>
+            <span>
+              <strong id="uploadPrompt">Drop a photo here, or click to upload</strong>
+              <span id="uploadHint">JPG, PNG or WEBP · up to 30 MB · resized to 1280 px in your browser</span>
+            </span>
+          </div>
+          <div class="drop-preview" id="dropPreview" hidden>
+            <img id="previewImg" alt="First-frame photo preview">
+            <div class="preview-meta">
+              <strong id="fileName">photo.jpg</strong>
+              <span id="fileMeta"></span>
+              <em>Click to replace photo</em>
+            </div>
+          </div>
+          <button type="button" class="remove-btn" id="removeImage" aria-label="Remove photo" title="Remove photo" hidden data-lock-while-busy>×</button>
+        </div>
+      </div>
+
+      <div class="step">
+        <div class="step-head">
+          <span class="step-num" aria-hidden="true">3</span>
+          <h2>Choose the output shape</h2>
+        </div>
+        <div class="model-grid" role="radiogroup" aria-label="Output shape">
+          <label class="model-option">
+            <input type="radio" name="shape" value="auto" checked data-lock-while-busy>
+            <span class="model-radio" aria-hidden="true"></span>
+            <span class="model-copy">
+              <strong>Auto <span class="mini-tag">Fit</span></strong>
+              <small>Best fit for your photo</small>
+            </span>
+          </label>
+          <label class="model-option">
+            <input type="radio" name="shape" value="landscape" data-lock-while-busy>
+            <span class="model-radio" aria-hidden="true"></span>
+            <span class="model-copy">
+              <strong>Landscape</strong>
+              <small>1280 × 704 · 16:9</small>
+            </span>
+          </label>
+          <label class="model-option">
+            <input type="radio" name="shape" value="portrait" data-lock-while-busy>
+            <span class="model-radio" aria-hidden="true"></span>
+            <span class="model-copy">
+              <strong>Portrait</strong>
+              <small>704 × 1280 · 9:16</small>
+            </span>
+          </label>
+        </div>
+        <div class="audio-row is-static" role="note">
+          <span>
+            <strong>Silent clip</strong>
+            <small>Wan2.2 generates the picture only. There is no audio track.</small>
+          </span>
+          <span class="mini-tag">No audio</span>
+        </div>
+      </div>
+
+      <div class="action-block">
+        <button type="button" class="generate-btn" id="generateBtn" disabled>
+          <span class="btn-spinner" id="generateSpinner" hidden aria-hidden="true"></span>
+          <svg id="generateIcon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M8.2 5.8v12.4L19 12 8.2 5.8Z" fill="currentColor"/></svg>
+          <span id="generateLabel">Generate 5-second clip</span>
+        </button>
+        <p class="cost-note" id="costNote">Runs on a Modal <strong>L40S GPU</strong> · billed per second from your $30 monthly credit</p>
+        <div class="alert" id="relayAlert" role="status" hidden></div>
+      </div>
+    </section>
+
+    <section class="panel preview-panel" aria-label="Video preview">
+      <div class="stage-head">
+        <h2>Preview</h2>
+        <span class="stage-spec"><span>5.0s</span><i aria-hidden="true"></i><span>24 fps</span><i aria-hidden="true"></i><span>Silent</span></span>
+      </div>
+
+      <div class="stage" id="stage">
+        <img class="stage-backdrop" id="stageBackdrop" alt="" aria-hidden="true">
+        <div class="stage-empty" id="stageEmpty">
+          <div class="empty-orb" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none"><path d="M8.5 6.2v11.6L18 12 8.5 6.2Z" fill="currentColor"/></svg>
+          </div>
+          <h3>Your 5-second clip will play here</h3>
+          <p>Write a prompt, add a photo, then press Generate. Wan2.2 animates the still photo on an L40S GPU. The clip is silent.</p>
+          <div class="empty-steps" aria-hidden="true">
+            <span class="empty-step">Prompt</span>
+            <span class="empty-step">Photo</span>
+            <span class="empty-step">Generate</span>
+            <span class="empty-step">Watch</span>
+          </div>
+        </div>
+
+        <div class="stage-loading" id="stageLoading">
+          <div class="loader-ring" aria-hidden="true"></div>
+          <div class="loading-title" id="loadingTitle">Sending your prompt and photo…</div>
+          <p class="loading-sub" id="loadingSub">Submitting to the Modal relay.</p>
+          <div class="elapsed" id="elapsed">0:00 elapsed</div>
+          <div class="progress-steps" aria-hidden="true">
+            <span class="progress-step is-active"><i></i>Submit</span>
+            <span class="progress-step"><i></i>Load model</span>
+            <span class="progress-step"><i></i>Render</span>
+            <span class="progress-step"><i></i>Ready</span>
+          </div>
+        </div>
+
+        <video id="resultVideo" controls playsinline preload="metadata" aria-label="Generated Wan2.2 video"></video>
+      </div>
+
+      <div class="result-bar" id="resultBar" hidden>
+        <div class="chips">
+          <span class="chip is-model" id="metaModel">Wan2.2</span>
+          <span class="chip" id="metaSpec">5s · 24 fps</span>
+          <span class="chip" id="metaRatio">silent</span>
+          <span class="chip" id="metaTime">0s</span>
+          <span class="chip is-task" id="metaTask">job</span>
+        </div>
+        <button type="button" class="download-btn" id="downloadBtn">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11m0 0 4.2-4.2M12 15l-4.2-4.2"/><path d="M5 19.5h14"/></svg>
+          <span id="downloadLabel">Download MP4</span>
+        </button>
+      </div>
+
+      <div class="error-box" id="errorBox" role="alert" hidden>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 8.2v5.2"/><circle cx="12" cy="16.8" r="0.7" fill="currentColor" stroke="none"/><path d="M10.3 3.9 2.7 17.1A1.9 1.9 0 0 0 4.35 20h15.3a1.9 1.9 0 0 0 1.65-2.9L13.7 3.9a1.95 1.95 0 0 0-3.4 0Z"/></svg>
+        <div class="error-copy">
+          <strong id="errorTitle">Could not generate the video</strong>
+          <p id="errorMessage"></p>
+          <p class="error-hint" id="errorHint" hidden></p>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <details class="tips">
+    <summary>
+      <span class="tip-spark" aria-hidden="true">✦</span>
+      Prompt tips for cleaner Wan2.2 tests
+      <span class="tip-caret" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+      </span>
+    </summary>
+    <div class="tips-body">
+      <div class="tip">
+        <strong>Describe the motion</strong>
+        <p>Start with what moves and how. Add the camera move and the mood. “A slow push-in” works better than listing objects.</p>
+      </div>
+      <div class="tip">
+        <strong>Protect the photo</strong>
+        <p>Ask Wan2.2 to keep the layout, furniture, faces and view unchanged. This reduces unwanted warping.</p>
+      </div>
+      <div class="tip">
+        <strong>Choose the right shape</strong>
+        <p>Wan2.2 TI2V-5B works best at 16:9 (1280 × 704) or 9:16 (704 × 1280). Auto picks one from your photo.</p>
+      </div>
+      <div class="tip">
+        <strong>Change one thing at a time</strong>
+        <p>Keep the photo fixed and change one prompt idea at a time. The seed is random, so small changes are normal.</p>
+      </div>
+    </div>
+  </details>
+
+  <div class="footer" aria-label="Technical notes">
+    <span>Wan2.2 TI2V-5B · Apache 2.0</span>
+    <i aria-hidden="true"></i>
+    <span>CPU-only web relay</span>
+    <i aria-hidden="true"></i>
+    <span>Modal L40S GPU</span>
+    <i aria-hidden="true"></i>
+    <span>5.04 s · 24 fps · silent</span>
+  </div>
+</main>
+
+<dialog id="keyDialog" aria-labelledby="keyDialogTitle">
+  <form id="keyForm" class="dialog-body" novalidate>
+    <div class="dialog-icon" aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="15" r="3.2"/><path d="M10.4 12.6 19 4m-3 3 2.2 2.2M14 9l1.8 1.8"/></svg>
+    </div>
+    <h2 id="keyDialogTitle">Enter the access key</h2>
+    <p>This keeps the relay closed to other people. The key is in <code>modal/wan_tester/access-key.txt</code>. It stays in this browser only.</p>
+    <label for="keyInput" class="sr-only" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;">Access key</label>
+    <input id="keyInput" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Paste access key">
+    <p class="dialog-error" id="keyError" role="alert" hidden></p>
+    <div class="dialog-actions">
+      <button type="button" class="dialog-btn" id="keyCancel">Cancel</button>
+      <button type="submit" class="dialog-btn is-primary">Save key</button>
+    </div>
+  </form>
+</dialog>
+
+<script>
+(function () {
+  'use strict';
+
+  var API_BASE = 'https://idrivemzansi--wan22-prompt-lab-web.us-east.modal.run';
+  var STORAGE_KEY = 'wanlab.accessKey';
+  var STORAGE_SHAPE = 'wanlab.shape';
+
+  var EXAMPLE_PROMPT = [
+    'A slow, smooth push-in moves from the living room toward the open balcony doors of a modern coastal apartment at golden hour. Sheer curtains drift gently in the breeze, warm sunlight glides across the linen sofa, and the calm ocean shimmers beyond the railing. Keep the room layout, furniture and view unchanged.'
+  ].join('\n');
+
+  var $ = function (id) { return document.getElementById(id); };
+
+  var els = {
+    brandLink: $('brandLink'),
+    relayPill: $('relayPill'),
+    relayText: $('relayText'),
+    accessKeyBtn: $('accessKeyBtn'),
+    promptInput: $('promptInput'),
+    exampleBtn: $('exampleBtn'),
+    charCount: $('charCount'),
+    uploadZone: $('uploadZone'),
+    fileInput: $('fileInput'),
+    dropEmpty: $('dropEmpty'),
+    dropPreview: $('dropPreview'),
+    previewImg: $('previewImg'),
+    fileName: $('fileName'),
+    fileMeta: $('fileMeta'),
+    removeImage: $('removeImage'),
+    generateBtn: $('generateBtn'),
+    generateSpinner: $('generateSpinner'),
+    generateIcon: $('generateIcon'),
+    generateLabel: $('generateLabel'),
+    costNote: $('costNote'),
+    relayAlert: $('relayAlert'),
+    stage: $('stage'),
+    stageBackdrop: $('stageBackdrop'),
+    loadingTitle: $('loadingTitle'),
+    loadingSub: $('loadingSub'),
+    elapsed: $('elapsed'),
+    progressSteps: Array.prototype.slice.call(document.querySelectorAll('.progress-step')),
+    resultVideo: $('resultVideo'),
+    resultBar: $('resultBar'),
+    metaModel: $('metaModel'),
+    metaSpec: $('metaSpec'),
+    metaRatio: $('metaRatio'),
+    metaTime: $('metaTime'),
+    metaTask: $('metaTask'),
+    downloadBtn: $('downloadBtn'),
+    downloadLabel: $('downloadLabel'),
+    errorBox: $('errorBox'),
+    errorTitle: $('errorTitle'),
+    errorMessage: $('errorMessage'),
+    errorHint: $('errorHint'),
+    keyDialog: $('keyDialog'),
+    keyForm: $('keyForm'),
+    keyInput: $('keyInput'),
+    keyError: $('keyError'),
+    keyCancel: $('keyCancel')
+  };
+
+  var state = {
+    accessKey: '',
+    relay: 'connecting',
+    weightsReady: false,
+    busy: false,
+    imageDataUrl: null,
+    imageInfo: null,
+    timer: null,
+    startedAt: 0,
+    currentTaskId: null,
+    videoUrl: ''
+  };
+
+  var connectSeq = 0;
+
+  function safeGet(key) {
+    try { return window.localStorage.getItem(key); } catch (err) { return null; }
+  }
+  function safeSet(key, value) {
+    try { window.localStorage.setItem(key, value); } catch (err) { /* storage can be blocked */ }
+  }
+  function safeRemove(key) {
+    try { window.localStorage.removeItem(key); } catch (err) { /* storage can be blocked */ }
+  }
+
+  function formatBytes(bytes) {
+    if (bytes < 1024 * 1024) return Math.max(1, Math.round(bytes / 1024)) + ' KB';
+    return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
+  }
+
+  function formatDuration(seconds) {
+    var total = Math.max(0, Math.round(seconds));
+    if (total < 60) return total + 's';
+    return Math.floor(total / 60) + 'm ' + String(total % 60).padStart(2, '0') + 's';
+  }
+
+  function sleep(ms) {
+    return new Promise(function (resolve) { window.setTimeout(resolve, ms); });
+  }
+
+  function selectedShape() {
+    var checked = document.querySelector('input[name="shape"]:checked');
+    return checked ? checked.value : 'auto';
+  }
+
+  function updateCharCount() {
+    var length = els.promptInput.value.length;
+    els.charCount.textContent = length.toLocaleString('en-US') + ' / 4,000';
+    els.charCount.classList.toggle('is-near', length > 3600);
+  }
+
+  function setRelay(kind, text) {
+    els.relayPill.dataset.state = kind;
+    els.relayText.textContent = text;
+  }
+
+  function updateGenerateState() {
+    var disabled = state.busy || state.relay !== 'ready' || !state.accessKey;
+    els.generateBtn.disabled = disabled;
+    els.generateBtn.setAttribute('aria-busy', state.busy ? 'true' : 'false');
+    els.generateLabel.textContent = state.busy ? 'Generating…' : 'Generate 5-second clip';
+    els.generateSpinner.hidden = !state.busy;
+    els.generateIcon.hidden = state.busy;
+    var lockable = document.querySelectorAll('[data-lock-while-busy]');
+    for (var i = 0; i < lockable.length; i += 1) lockable[i].disabled = state.busy;
+  }
+
+  function showAlert(message, withRecheck) {
+    els.relayAlert.innerHTML = '';
+    var span = document.createElement('span');
+    span.textContent = message;
+    els.relayAlert.appendChild(span);
+    if (withRecheck) {
+      var button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'alert-btn';
+      button.textContent = 'Recheck';
+      button.addEventListener('click', function () { connectRelay(); });
+      els.relayAlert.appendChild(button);
+    }
+    els.relayAlert.hidden = false;
+  }
+
+  function hideAlert() {
+    els.relayAlert.hidden = true;
+    els.relayAlert.innerHTML = '';
+  }
+
+  function showError(title, message, hint) {
+    els.errorTitle.textContent = title || 'Something went wrong';
+    els.errorMessage.textContent = message || 'Please try again.';
+    if (hint) {
+      els.errorHint.textContent = hint;
+      els.errorHint.hidden = false;
+    } else {
+      els.errorHint.textContent = '';
+      els.errorHint.hidden = true;
+    }
+    els.errorBox.hidden = false;
+    if (els.errorBox.scrollIntoView) {
+      els.errorBox.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+  }
+
+  function hideError() {
+    els.errorBox.hidden = true;
+  }
+
+  function setStage(mode) {
+    els.stage.classList.toggle('is-loading', mode === 'loading');
+    els.stage.classList.toggle('is-done', mode === 'done');
+  }
+
+  function setBackdrop(src) {
+    if (src) {
+      els.stageBackdrop.src = src;
+    } else {
+      els.stageBackdrop.removeAttribute('src');
+    }
+  }
+
+  function setStep(activeIndex) {
+    els.progressSteps.forEach(function (step, index) {
+      step.classList.toggle('is-done', index < activeIndex);
+      step.classList.toggle('is-active', index === activeIndex);
+    });
+  }
+
+  function setLoadingCopy(title, sub) {
+    els.loadingTitle.textContent = title;
+    els.loadingSub.textContent = sub;
+  }
+
+  function updateElapsed() {
+    var seconds = Math.floor((window.performance.now() - state.startedAt) / 1000);
+    els.elapsed.textContent = Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0') + ' elapsed';
+  }
+
+  function startTimer() {
+    stopTimer();
+    state.startedAt = window.performance.now();
+    updateElapsed();
+    state.timer = window.setInterval(updateElapsed, 250);
+  }
+
+  function stopTimer() {
+    if (state.timer !== null) {
+      window.clearInterval(state.timer);
+      state.timer = null;
+    }
+  }
+
+  function scrollStageIntoView() {
+    if (window.innerWidth <= 940 && els.stage.scrollIntoView) {
+      els.stage.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+  }
+
+  async function fetchJSON(path, options) {
+    var opts = options || {};
+    var controller = new AbortController();
+    var timeout = opts.timeout || 60000;
+    var timer = window.setTimeout(function () { controller.abort(); }, timeout);
+    var headers = { 'Accept': 'application/json' };
+    if (opts.auth !== false && state.accessKey) headers['X-WAN-Key'] = state.accessKey;
+    if (opts.body !== undefined) headers['Content-Type'] = 'application/json';
+    var response;
+    try {
+      response = await fetch(API_BASE + path, {
+        method: opts.method || 'GET',
+        headers: headers,
+        body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
+        signal: controller.signal
+      });
+    } catch (err) {
+      window.clearTimeout(timer);
+      if (err && err.name === 'AbortError') throw new Error('The request timed out. Please try again.');
+      throw new Error('Network error. Check your internet connection and try again.');
+    }
+    window.clearTimeout(timer);
+
+    var text = '';
+    try { text = await response.text(); } catch (err) { text = ''; }
+    var data = null;
+    try { data = text ? JSON.parse(text) : null; } catch (err) { data = null; }
+
+    if (!response.ok) {
+      var detail = data && data.detail;
+      if (Array.isArray(detail)) {
+        detail = detail.map(function (item) { return item && item.msg ? item.msg : JSON.stringify(item); }).join('; ');
+      } else if (detail && typeof detail === 'object') {
+        detail = JSON.stringify(detail);
+      }
+      var error = new Error(detail || ('Request failed (HTTP ' + response.status + ').'));
+      error.status = response.status;
+      throw error;
+    }
+    return data;
+  }
+
+  function openKeyDialog(message) {
+    els.keyError.textContent = message || '';
+    els.keyError.hidden = !message;
+    els.keyInput.value = '';
+    if (els.keyDialog && typeof els.keyDialog.showModal === 'function') {
+      if (!els.keyDialog.open) els.keyDialog.showModal();
+      window.setTimeout(function () { els.keyInput.focus(); }, 30);
+    } else {
+      var value = window.prompt(message || 'Enter the access key');
+      if (value && value.trim()) {
+        els.keyInput.value = value.trim();
+        els.keyForm.requestSubmit();
+      }
+    }
+  }
+
+  function clearAccessKey(message) {
+    state.accessKey = '';
+    state.relay = 'offline';
+    state.weightsReady = false;
+    safeRemove(STORAGE_KEY);
+    setRelay('offline', 'Access key needed');
+    hideAlert();
+    updateGenerateState();
+    openKeyDialog(message || '');
+  }
+
+  async function connectRelay() {
+    var seq = ++connectSeq;
+    state.relay = 'connecting';
+    setRelay('connecting', 'Waking relay…');
+    updateGenerateState();
+
+    try {
+      var health = await fetchJSON('/health', { auth: false, timeout: 75000 });
+      if (seq !== connectSeq) return;
+      state.weightsReady = !!(health && health.weights_ready);
+
+      if (!state.accessKey) {
+        state.relay = 'offline';
+        setRelay('offline', 'Access key needed');
+        showAlert('Enter the access key to start. It is saved in modal/wan_tester/access-key.txt.');
+        updateGenerateState();
+        openKeyDialog();
+        return;
+      }
+
+      var warm;
+      try {
+        warm = await fetchJSON('/v1/warm', { method: 'POST', auth: true, timeout: 75000 });
+      } catch (err) {
+        if (err && err.status === 401 && /access key/i.test(err.message || '')) {
+          clearAccessKey('That access key was not accepted. Check the key and try again.');
+          return;
+        }
+        throw err;
+      }
+      if (seq !== connectSeq) return;
+
+      state.weightsReady = !!(warm && warm.weights_ready);
+      state.relay = 'ready';
+      setRelay('ready', 'Worker ready');
+      if (!state.weightsReady) {
+        showAlert('Model weights are not downloaded yet. The first clip downloads about 34 GB and can take a few minutes. Later clips are faster.');
+      } else {
+        hideAlert();
+      }
+    } catch (err) {
+      if (seq !== connectSeq) return;
+      state.relay = 'offline';
+      state.weightsReady = false;
+      setRelay('offline', 'Relay unreachable');
+      showAlert('Could not reach the Modal relay. Check your connection, then click Recheck.', true);
+    }
+    updateGenerateState();
+  }
+
+  function blobToDataUrl(blob) {
+    return new Promise(function (resolve, reject) {
+      var reader = new FileReader();
+      reader.onload = function () { resolve(String(reader.result)); };
+      reader.onerror = function () { reject(new Error('Could not read the prepared image.')); };
+      reader.readAsDataURL(blob);
+    });
+  }
+
+  async function prepareImage(file) {
+    var allowed = ['image/jpeg', 'image/png', 'image/webp'];
+    if (allowed.indexOf((file.type || '').toLowerCase()) === -1) {
+      throw new Error('Use a JPG, PNG or WEBP file.');
+    }
+    if (file.size > 30 * 1024 * 1024) {
+      throw new Error('That file is larger than 30 MB. Choose a smaller photo.');
+    }
+
+    var source = null;
+    var objectUrl = null;
+    try {
+      if ('createImageBitmap' in window) {
+        try {
+          source = await createImageBitmap(file, { imageOrientation: 'from-image' });
+        } catch (err) {
+          source = await createImageBitmap(file);
+        }
+      } else {
+        objectUrl = URL.createObjectURL(file);
+        source = await new Promise(function (resolve, reject) {
+          var img = new Image();
+          img.onload = function () { resolve(img); };
+          img.onerror = function () { reject(new Error('This image could not be decoded. Try a JPG or PNG.')); };
+          img.src = objectUrl;
+        });
+      }
+
+      var width = source.width || source.naturalWidth;
+      var height = source.height || source.naturalHeight;
+      if (!width || !height) throw new Error('This image has no readable dimensions.');
+      if (Math.min(width, height) < 256) throw new Error('The photo is too small. Use at least 256 px on the short side.');
+      var ratio = width / height;
+      if (ratio < 0.4 || ratio > 2.5) {
+        throw new Error('Use a photo with an aspect ratio between 2:5 and 5:2 (for example 4:3, 16:9 or 3:4).');
+      }
+
+      var scale = Math.min(1, 1280 / Math.max(width, height));
+      var outW = Math.max(1, Math.round(width * scale));
+      var outH = Math.max(1, Math.round(height * scale));
+      var canvas = document.createElement('canvas');
+      canvas.width = outW;
+      canvas.height = outH;
+      var ctx = canvas.getContext('2d');
+      if (!ctx) throw new Error('Your browser could not prepare this image.');
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, outW, outH);
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(source, 0, 0, outW, outH);
+
+      var blob = await new Promise(function (resolve) { canvas.toBlob(resolve, 'image/jpeg', 0.92); });
+      if (!blob) throw new Error('Your browser could not compress this image.');
+      if (blob.size > 12 * 1024 * 1024) throw new Error('The prepared photo is too large. Use a smaller image.');
+      var dataUrl = await blobToDataUrl(blob);
+      return { dataUrl: dataUrl, width: outW, height: outH, bytes: blob.size };
+    } finally {
+      if (source && typeof source.close === 'function') source.close();
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    }
+  }
+
+  async function handleImageFile(file) {
+    if (!file || state.busy) return;
+    hideError();
+    els.uploadZone.classList.add('is-processing');
+    try {
+      var prepared = await prepareImage(file);
+      state.imageDataUrl = prepared.dataUrl;
+      state.imageInfo = prepared;
+      els.previewImg.src = prepared.dataUrl;
+      els.previewImg.alt = 'First-frame preview: ' + file.name;
+      els.fileName.textContent = file.name;
+      els.fileMeta.textContent = prepared.width + ' × ' + prepared.height + ' px · ' + formatBytes(prepared.bytes) + ' · ready to animate';
+      els.dropEmpty.hidden = true;
+      els.dropPreview.hidden = false;
+      els.removeImage.hidden = false;
+      els.uploadZone.setAttribute('aria-label', 'Replace first-frame photo');
+    } catch (err) {
+      showError('Could not use that photo', err && err.message ? err.message : 'Choose another image.');
+    } finally {
+      els.uploadZone.classList.remove('is-processing');
+    }
+  }
+
+  function clearImage() {
+    state.imageDataUrl = null;
+    state.imageInfo = null;
+    els.previewImg.removeAttribute('src');
+    els.dropEmpty.hidden = false;
+    els.dropPreview.hidden = true;
+    els.removeImage.hidden = true;
+    els.fileInput.value = '';
+    els.uploadZone.setAttribute('aria-label', 'Upload a first-frame photo');
+  }
+
+  function openFilePicker() {
+    if (state.busy) return;
+    els.fileInput.click();
+  }
+
+  function loadExample() {
+    els.promptInput.value = EXAMPLE_PROMPT;
+    updateCharCount();
+    hideError();
+    els.promptInput.focus();
+    els.promptInput.setSelectionRange(0, 0);
+    els.promptInput.scrollTop = 0;
+  }
+
+  function handleError(err, title) {
+    var message = err && err.message ? err.message : 'Something went wrong. Please try again.';
+    if (err && err.status === 401 && /access key/i.test(message)) {
+      clearAccessKey('That access key was not accepted. Check the key and try again.');
+      return;
+    }
+    var hint = '';
+    if (/out of memory/i.test(message)) {
+      hint = 'Try again. If it repeats, choose another photo or check the Modal logs.';
+    } else if (/model files are missing|could not download/i.test(message)) {
+      hint = 'Run the prepare_models command, check the Modal logs, then click Recheck.';
+    } else if (/did not finish within/i.test(message)) {
+      hint = 'Check the Modal logs for the worker. The job may still be running.';
+    } else if (/network|timed out|could not reach/i.test(message)) {
+      hint = 'Check your internet connection and try again.';
+    }
+    showError(title || 'Could not generate the video', message, hint);
+  }
+
+  async function pollJob(jobId) {
+    var delay = 2500;
+    var first = true;
+    var failures = 0;
+    var started = window.performance.now();
+    while (true) {
+      if (!first) await sleep(delay);
+      first = false;
+      if ((window.performance.now() - started) / 1000 > 20 * 60) {
+        throw new Error('The worker did not finish within 20 minutes. Check the Modal logs and try again.');
+      }
+
+      var job;
+      try {
+        job = await fetchJSON('/v1/jobs/' + encodeURIComponent(jobId), { timeout: 45000 });
+        failures = 0;
+      } catch (err) {
+        if (err && err.status === 401) throw err;
+        failures += 1;
+        if (failures >= 5) throw err;
+        delay = Math.min(delay * 2, 10000);
+        continue;
+      }
+      var status = String((job && job.status) || '').toLowerCase();
+
+      if (status === 'done') {
+        stopTimer();
+        state.busy = false;
+        updateGenerateState();
+        showVideo(jobId, job);
+        return;
+      }
+      if (status === 'error') {
+        throw new Error((job && job.error) || 'The worker could not render this clip.');
+      }
+      var message = (job && job.message) ? String(job.message) : '';
+      if (status === 'queued') {
+        setStep(1);
+        setLoadingCopy('Queued for the L40S worker…', 'The GPU worker starts when a slot is free. Cold starts can take a few minutes.');
+      } else if (status === 'loading') {
+        setStep(1);
+        var title = message || 'Loading Wan2.2 TI2V-5B on the L40S GPU…';
+        var sub = /downloading/i.test(message)
+          ? 'The first run downloads about 34 GB of weights to a Modal Volume. Keep this tab open.'
+          : 'A cold start loads Wan2.2 onto the GPU. This can take a couple of minutes.';
+        setLoadingCopy(title, sub);
+      } else {
+        setStep(2);
+        var runSub = (message && /step/i.test(message))
+          ? message + ' 24 fps at 720p on an L40S GPU. Keep this tab open.'
+          : 'Wan2.2 runs 30 denoising steps on an L40S GPU. Keep this tab open.';
+        setLoadingCopy('Rendering your 5-second clip…', runSub);
+      }
+      delay = 3000;
+    }
+  }
+
+  function showVideo(jobId, job) {
+    var url = API_BASE + '/v1/jobs/' + encodeURIComponent(jobId) + '/video?key=' + encodeURIComponent(state.accessKey);
+    state.currentTaskId = jobId;
+    state.videoUrl = url;
+
+    els.resultVideo.pause();
+    els.resultVideo.removeAttribute('src');
+    els.resultVideo.load();
+    els.resultVideo.src = url;
+    els.resultVideo.load();
+
+    setStep(4);
+    setStage('done');
+    els.resultBar.hidden = false;
+    els.metaModel.textContent = 'Wan2.2';
+    var dims = (job && job.width && job.height) ? job.width + '×' + job.height : '720p';
+    els.metaSpec.textContent = '5s · ' + dims + ' · 24 fps';
+    els.metaRatio.textContent = (job && job.seed != null) ? 'silent · seed ' + job.seed : 'silent';
+    var seconds = job && (job.total_seconds || job.render_seconds);
+    els.metaTime.textContent = seconds ? 'render ' + formatDuration(seconds) : formatDuration((window.performance.now() - state.startedAt) / 1000);
+    els.metaTask.textContent = 'job ' + (jobId.length > 14 ? '…' + jobId.slice(-10) : jobId);
+    els.metaTask.title = jobId;
+
+    var playPromise = els.resultVideo.play();
+    if (playPromise && typeof playPromise.catch === 'function') playPromise.catch(function () { /* autoplay may be blocked */ });
+    scrollStageIntoView();
+  }
+
+  async function generateVideo() {
+    if (state.busy) return;
+    hideError();
+
+    var prompt = els.promptInput.value.trim();
+    if (!prompt) {
+      showError('Add a prompt first.', 'Describe the action, camera move, lighting and sound you want.');
+      els.promptInput.focus();
+      return;
+    }
+    if (!state.imageDataUrl) {
+      showError('Add a photo first.', 'Upload the still photo you want Wan2.2 to animate.');
+      if (els.uploadZone.scrollIntoView) els.uploadZone.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      return;
+    }
+    if (state.relay !== 'ready') {
+      showError('The relay is not ready.', 'Check the status message on the left, then try again.');
+      return;
+    }
+
+    var shape = selectedShape();
+
+    state.busy = true;
+    state.currentTaskId = null;
+    state.videoUrl = '';
+    els.resultBar.hidden = true;
+    updateGenerateState();
+
+    setStage('loading');
+    setBackdrop(state.imageDataUrl);
+    setStep(0);
+    setLoadingCopy('Sending your prompt and photo…', 'Submitting to the Modal relay.');
+    startTimer();
+    scrollStageIntoView();
+
+    try {
+      var created = await fetchJSON('/v1/generate', {
+        method: 'POST',
+        timeout: 120000,
+        body: {
+          prompt: prompt,
+          image_data_url: state.imageDataUrl,
+          shape: shape
+        }
+      });
+      state.currentTaskId = created.job_id;
+      setStep(1);
+      setLoadingCopy('Queued for the L40S worker…', 'Your job was accepted. Waiting for the GPU worker.');
+      await pollJob(created.job_id);
+    } catch (err) {
+      state.busy = false;
+      stopTimer();
+      setStage('empty');
+      updateGenerateState();
+      handleError(err, 'Could not generate the video');
+    }
+  }
+
+  async function downloadVideo() {
+    if (!state.videoUrl) return;
+    var label = els.downloadLabel.textContent;
+    els.downloadBtn.disabled = true;
+    els.downloadLabel.textContent = 'Preparing…';
+    try {
+      var response = await fetch(state.videoUrl);
+      if (!response.ok) throw new Error('Download failed');
+      var blob = await response.blob();
+      var blobUrl = URL.createObjectURL(blob);
+      var link = document.createElement('a');
+      link.href = blobUrl;
+      link.download = 'wan2.2-' + (state.currentTaskId || 'clip') + '.mp4';
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(function () { URL.revokeObjectURL(blobUrl); }, 30000);
+    } catch (err) {
+      showError('Could not download the MP4 automatically.', 'Open the video in a new tab, then use your browser’s save option.');
+      window.open(state.videoUrl, '_blank', 'noopener');
+    } finally {
+      els.downloadBtn.disabled = false;
+      els.downloadLabel.textContent = label;
+    }
+  }
+
+  // Saved preferences
+  state.accessKey = safeGet(STORAGE_KEY) || '';
+  var savedShape = safeGet(STORAGE_SHAPE);
+  if (['auto', 'landscape', 'portrait'].indexOf(savedShape) !== -1) {
+    var shapeRadio = document.querySelector('input[name="shape"][value="' + savedShape + '"]');
+    if (shapeRadio) shapeRadio.checked = true;
+  }
+
+  // Prompt
+  els.promptInput.addEventListener('input', function () {
+    updateCharCount();
+    hideError();
+  });
+  els.exampleBtn.addEventListener('click', loadExample);
+
+  // Photo upload
+  els.uploadZone.addEventListener('click', function (event) {
+    if (event.target.closest && event.target.closest('#removeImage')) return;
+    openFilePicker();
+  });
+  els.uploadZone.addEventListener('keydown', function (event) {
+    if (event.target !== els.uploadZone) return;
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault();
+      openFilePicker();
+    }
+  });
+  els.fileInput.addEventListener('change', function () {
+    var file = els.fileInput.files && els.fileInput.files[0];
+    els.fileInput.value = '';
+    if (file) handleImageFile(file);
+  });
+  ['dragenter', 'dragover'].forEach(function (name) {
+    els.uploadZone.addEventListener(name, function (event) {
+      event.preventDefault();
+      if (!state.busy) els.uploadZone.classList.add('is-dragging');
+    });
+  });
+  ['dragleave', 'drop'].forEach(function (name) {
+    els.uploadZone.addEventListener(name, function (event) {
+      event.preventDefault();
+      els.uploadZone.classList.remove('is-dragging');
+    });
+  });
+  els.uploadZone.addEventListener('drop', function (event) {
+    var file = event.dataTransfer && event.dataTransfer.files && event.dataTransfer.files[0];
+    if (file && !state.busy) handleImageFile(file);
+  });
+  els.removeImage.addEventListener('click', function (event) {
+    event.stopPropagation();
+    if (state.busy) return;
+    clearImage();
+    hideError();
+  });
+
+  // Output shape preference
+  var shapeInputs = Array.prototype.slice.call(document.querySelectorAll('input[name="shape"]'));
+  shapeInputs.forEach(function (input) {
+    input.addEventListener('change', function () {
+      if (input.checked) safeSet(STORAGE_SHAPE, input.value);
+    });
+  });
+
+  // Main action
+  els.generateBtn.addEventListener('click', generateVideo);
+  els.downloadBtn.addEventListener('click', downloadVideo);
+  els.brandLink.addEventListener('click', function (event) { event.preventDefault(); });
+
+  els.resultVideo.addEventListener('error', function () {
+    if (!state.videoUrl) return;
+    showError('The video finished, but it could not load here.', 'Press Download MP4 to save it, or wait a moment and try again.');
+  });
+
+  // Access key dialog
+  els.accessKeyBtn.addEventListener('click', function () {
+    els.keyInput.value = state.accessKey || '';
+    els.keyError.hidden = true;
+    els.keyError.textContent = '';
+    if (els.keyDialog && typeof els.keyDialog.showModal === 'function') {
+      if (!els.keyDialog.open) els.keyDialog.showModal();
+      window.setTimeout(function () { els.keyInput.focus(); els.keyInput.select(); }, 30);
+    }
+  });
+  els.keyCancel.addEventListener('click', function () {
+    if (els.keyDialog && els.keyDialog.open) els.keyDialog.close();
+  });
+  els.keyForm.addEventListener('submit', function (event) {
+    event.preventDefault();
+    var value = els.keyInput.value.trim();
+    if (!value) {
+      els.keyError.textContent = 'Paste the access key first.';
+      els.keyError.hidden = false;
+      return;
+    }
+    state.accessKey = value;
+    safeSet(STORAGE_KEY, value);
+    if (els.keyDialog && els.keyDialog.open) els.keyDialog.close();
+    connectRelay();
+  });
+
+  // Boot
+  updateCharCount();
+  setStep(0);
+  setStage('empty');
+  updateGenerateState();
+  connectRelay();
+})();
+</script>
+</body>
+</html>

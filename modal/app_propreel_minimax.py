@@ -43,6 +43,10 @@ from camera_prompts import CAMERA_PROMPTS
 FLASHVSR_APP = "propreel-flashvsr"
 FLASHVSR_FN = "flashvsr_upscale_video"
 
+# Self-hosted avatar lip-sync (modal/app_flashhead_gpu.py, separate GPU app).
+AVATAR_GPU_APP = "propreel-avatar-gpu"
+AVATAR_GPU_FN = "render_lip_sync"
+
 
 def _flashvsr_enabled() -> bool:
     return os.environ.get("FLASHVSR_UPSCALE", "").strip().lower() in ("1", "true", "yes", "on")
@@ -62,10 +66,10 @@ from fastapi.middleware.cors import CORSMiddleware
 # allow_origins=["*"] invited ANY site to fire calls with a stolen token and
 # was an invalid combination with allow_credentials=True per the CORS spec.
 _ALLOWED_ORIGINS = [
+    "https://propreel.net",             # international site (canonical)
     "https://www.propreel.co.za",       # SA site (canonical)
     "https://propreel.co.za",
-    "https://propreel.net",             # international site (canonical)
-    "https://propreel-xi.vercel.app",   # canonical Vercel production alias
+    "https://propreel-xi.vercel.app",   # SA Vercel alias
     "http://localhost:3000",            # vite dev (npm run dev, strictPort 3000)
     "http://127.0.0.1:3000",
 ]
@@ -395,6 +399,10 @@ def _friendly_fal_error(e: Exception, context: str = "Image edit") -> str:
         lines = [l.strip() for l in msg.splitlines() if l.strip()]
         msg = lines[-1] if lines else msg
     msg = _scrub_models(msg)
+    # Already converted for this context (a plain worker error crossing another
+    # Modal boundary): keep the message as-is instead of stacking prefixes.
+    if msg.startswith(f"{context} failed:") or msg.startswith(f"{context} is temporarily unavailable"):
+        return msg[:400]
     lowered = msg.lower()
     if "Exhausted balance" in msg or "User is locked" in msg:
         return f"{context} failed: the AI service is temporarily unavailable (account balance) — please try again later."
@@ -863,9 +871,8 @@ def _finish_edit_job(edit_id: str, status: str, extra: dict):
 
 # Credit cost per image render — ECHO ONLY, for the credits_used field in
 # job status. The charge is minted server-side from lib/renderPricing
-# (IMAGE_EDIT_CREDITS = STAGING_EDIT_CREDITS = 2 since the 2026-12-14
-# R1.00 reprice: 2 credits = R2.00 per photo).
-IMAGE_RENDER_CREDIT_COST = 2
+# (IMAGE_EDIT_CREDITS = STAGING_EDIT_CREDITS = 1 since 2026-12-13).
+IMAGE_RENDER_CREDIT_COST = 1
 
 # Pydantic models for API requests/responses
 class RenderVideoRequest(BaseModel):
@@ -1140,18 +1147,17 @@ TIER_CONFIGS = {
         "processing_type": "local",
         "resolution": "1080p",
         "configurations": [
-            {"duration": 30, "images": 6, "credits": 8},
-            {"duration": 60, "images": 12, "credits": 15}
+            {"duration": 30, "images": 6, "credits": 5},
+            {"duration": 60, "images": 12, "credits": 10}
         ]
     },
     # 2026-10-19 repriced with lib/videoTiers.ts (single source of truth):
     # R-ladder at 1 credit = R1.50, rounded up — Social 34/60/89, Cinematic
     # 47/63/95, Premium 60/80/100 (60/90s floored to the 40% margin floor
     # the same day). Keep this mirror identical to the TS copy.
-    # 2026-12-14: 1 credit = R1.00 on the SA site, so every credit count
-    # moved 1.5x and the Rand price per render is unchanged — Essential 8/15,
-    # Social 51/90/134, Cinematic 71/95/143, Premium 90/120/150, Budget 30/50.
-    # These credit counts are an ECHO for logs
+    # 2026-12-13 repriced to a clean USD ladder at $0.10/credit — Social
+    # 30/60/90, Cinematic 45/65/95, Premium 55/80/100, Budget 20/35
+    # (Essential 5/10 unchanged). These credit counts are an ECHO for logs
     # and job status only — the charge is minted server-side from
     # lib/videoTiers.ts, so this mirror never moves money.
     # 2026-10-21 engine unification: SOCIAL 480p → 512p, CINEMATIC 720p →
@@ -1160,31 +1166,32 @@ TIER_CONFIGS = {
         "processing_type": "ai",
         "resolution": "512p",
         "configurations": [
-            {"duration": 30, "images": 6, "credits": 51},
-            {"duration": 60, "images": 12, "credits": 90},
-            {"duration": 90, "images": 18, "credits": 134}
+            {"duration": 30, "images": 6, "credits": 30},
+            {"duration": 60, "images": 12, "credits": 60},
+            {"duration": 90, "images": 18, "credits": 90}
         ]
     },
     "CINEMATIC": {
         "processing_type": "ai",
         "resolution": "768p",
         "configurations": [
-            {"duration": 30, "images": 6, "credits": 71},
-            {"duration": 60, "images": 12, "credits": 95},
-            {"duration": 90, "images": 18, "credits": 143}
+            {"duration": 30, "images": 6, "credits": 45},
+            {"duration": 60, "images": 12, "credits": 65},
+            {"duration": 90, "images": 18, "credits": 95}
         ]
     },
     "PREMIUM": {
         "processing_type": "ai",
         "resolution": "1080p",
         "configurations": [
-            {"duration": 30, "images": 6, "credits": 90},
-            {"duration": 60, "images": 12, "credits": 120},
-            {"duration": 90, "images": 18, "credits": 150}
+            {"duration": 30, "images": 6, "credits": 55},
+            {"duration": 60, "images": 12, "credits": 80},
+            {"duration": 90, "images": 18, "credits": 100}
         ]
     },
     # 2026-10-20: BUDGET — the gentle-motion tier, mirror of lib/videoTiers.ts
-    # (30⚡ 512p / 50⚡ 768p — client's call 2026-12-14). Hailuo-02 standard — since 2026-10-21 the
+    # (20⚡ 512p / 35⚡ 768p — repriced from the 10/26 launch floor the same
+    # day on the client's call). Hailuo-02 standard — since 2026-10-21 the
     # engine EVERY AI tier shares (wan-25-preview removed): one length (30s
     # from 5 photos), no voiceover and no avatar ever — the agent-facing copy
     # promises calm motion, so the per-photo prompts ride the request's
@@ -1197,8 +1204,8 @@ TIER_CONFIGS = {
         "processing_type": "ai",
         "resolution": "512p",
         "configurations": [
-            {"duration": 30, "images": 6, "credits": 30, "resolution": "512p"},
-            {"duration": 30, "images": 6, "credits": 50, "resolution": "768p"}
+            {"duration": 30, "images": 6, "credits": 20, "resolution": "512p"},
+            {"duration": 30, "images": 6, "credits": 35, "resolution": "768p"}
         ]
     }
 }
@@ -1304,11 +1311,16 @@ def generate_ai_video_clip(spec: tuple) -> str:
             "audio": False  # Audio OFF as requested
         }
     
-    # Use fal_client.submit() for long-running tasks with polling
-    handler = fal_client.submit(
-        model,
-        arguments=fal_arguments
-    )
+    # Use fal_client.submit() for long-running tasks with polling.
+    # Convert provider errors to a plain exception so they deserialize cleanly
+    # on the caller side (same reason _gpt_flare_edit and _fal_run_queued do this).
+    try:
+        handler = fal_client.submit(
+            model,
+            arguments=fal_arguments
+        )
+    except Exception as e:
+        raise RuntimeError(_friendly_fal_error(e, context="Video clip render")) from None
     
     # Poll for completion with timeout
     import time
@@ -1318,25 +1330,34 @@ def generate_ai_video_clip(spec: tuple) -> str:
     while True:
         elapsed = time.time() - start_time
         if elapsed > max_wait:
-            raise Exception(f"Timeout: fal.ai task did not complete within {max_wait}s")
+            raise RuntimeError(f"Video clip render failed: timed out waiting for the provider after {max_wait}s")
         
-        status = handler.status()  # Returns status object (Queued, InProgress, Completed, Failed)
+        try:
+            status = handler.status()  # Returns status object (Queued, InProgress, Completed, Failed)
+        except Exception as e:
+            raise RuntimeError(_friendly_fal_error(e, context="Video clip render")) from None
         status_type = type(status).__name__  # Get the class name
         
         if status_type == "Completed":
-            result = handler.get()
-            video_url = result.get("video", {}).get("url")
+            try:
+                result = handler.get()
+            except Exception as e:
+                raise RuntimeError(_friendly_fal_error(e, context="Video clip render")) from None
+            video_url = (result or {}).get("video", {}).get("url")
             if not video_url:
-                raise Exception("Failed to generate video clip")
+                raise RuntimeError("Video clip render failed: no video URL returned")
             print(f"Generated video clip: {video_url}")
             return video_url
         elif status_type == "Failed":
-            raise Exception(f"fal.ai task failed: {status.error}")
+            raise RuntimeError(_friendly_fal_error(
+                Exception(str(getattr(status, "error", "") or "unknown error")),
+                context="Video clip render",
+            ))
         elif status_type in ["Queued", "InProgress"]:
             print(f"fal.ai task {status_type}... ({int(elapsed)}s elapsed)")
             time.sleep(5)  # Poll every 5 seconds
         else:
-            raise Exception(f"Unknown fal.ai status: {status_type}")
+            raise RuntimeError(f"Video clip render failed: unexpected provider status ({status_type})")
 
 
 @app.function(image=image, secrets=[modal.Secret.from_name("edge-hosts"), modal.Secret.from_name("aws-credentials")], timeout=900, retries=2)
@@ -3489,13 +3510,25 @@ def _pr_burn_text_layers(input_path: str, output_path: str, layers, width: int, 
                     if frame is not None:
                         active.append(frame)
                 if not active:
-                    proc.stdin.write(transparent_bytes)
+                    payload = transparent_bytes
                 else:
                     canvas = Image.new("RGBA", (width, height), (0, 0, 0, 0))
                     for im, x, y in active:
                         _pr_paste_alpha(canvas, im, x, y)
-                    proc.stdin.write(canvas.tobytes())
-            proc.stdin.close()
+                    payload = canvas.tobytes()
+                try:
+                    proc.stdin.write(payload)
+                except (BrokenPipeError, OSError):
+                    # ffmpeg stops reading once the base video ends (overlay
+                    # shortest=1). frame_count adds 2 spare frames so the
+                    # overlay never runs short; on Linux the last writes hit
+                    # a closed pipe (Errno 32) and used to fail the whole
+                    # burn-in, shipping the video with no text at all.
+                    break
+            try:
+                proc.stdin.close()
+            except (BrokenPipeError, OSError):
+                pass
             ret = proc.wait(timeout=900)
         except Exception:
             try:
@@ -4568,15 +4601,25 @@ def _fal_run_queued(endpoint: str, arguments: dict, max_wait: float = 180, conte
     start_time = time.time()
     while True:
         if time.time() - start_time > max_wait:
-            raise TimeoutError(f"fal.ai {endpoint} did not complete within {int(max_wait)}s")
-        status = handler.status()
+            raise RuntimeError(_friendly_fal_error(
+                TimeoutError(f"timed out after {int(max_wait)}s"), context=context))
+        try:
+            status = handler.status()
+        except Exception as e:
+            raise RuntimeError(_friendly_fal_error(e, context=context)) from None
         status_type = type(status).__name__
         if status_type == "Completed":
-            return handler.get()
+            try:
+                return handler.get()
+            except Exception as e:
+                raise RuntimeError(_friendly_fal_error(e, context=context)) from None
         if status_type == "Failed":
-            raise RuntimeError(_friendly_fal_error(Exception(str(status.error)), context=context))
+            raise RuntimeError(_friendly_fal_error(
+                Exception(str(getattr(status, "error", "") or "unknown error")),
+                context=context,
+            ))
         if status_type not in ("Queued", "InProgress"):
-            raise RuntimeError(f"Unknown fal.ai status: {status_type}")
+            raise RuntimeError(f"{context} failed: unexpected provider status ({status_type})")
         time.sleep(3)
 
 
@@ -5045,12 +5088,12 @@ def _gpt_flare_edit(image_url: str, prompt: str, quality: str = "high") -> bytes
             "quality": quality,
             # Pinned output size (2026-12-13): the endpoint bills an edit per
             # OUTPUT pixel, so `auto` followed a big upload up to 3840x2160
-            # ($0.1001 = ~R1.66) — more than the whole 1-credit price. Every
-            # editor already returns the 1920x1080 frame via _fit_image_bytes,
-            # so asking for it here fixes the cost at the 1920x1080 row
-            # ($0.0396 = ~R0.66) with no visible change; the fit then passes
-            # the frame through untouched. fal needs both edges a multiple of
-            # 16 and generates 1920x1072, billed as the 1920x1080 row.
+            # ($0.1001) — more than the whole 1-credit price. Every editor
+            # already returns the 1920x1080 frame via _fit_image_bytes, so
+            # asking for it here fixes the cost at the 1920x1080 row with no
+            # visible change; the fit then passes the frame through untouched.
+            # fal needs both edges a multiple of 16 and generates 1920x1072,
+            # billed as the 1920x1080 row.
             "image_size": {"width": EDIT_OUTPUT_WIDTH, "height": EDIT_OUTPUT_HEIGHT},
             # jpeg is ~10x smaller than the png default; _fit_image_bytes
             # re-encodes to jpeg anyway, so nothing is lost.
@@ -5068,7 +5111,7 @@ def _gpt_flare_edit(image_url: str, prompt: str, quality: str = "high") -> bytes
         # Convert provider errors to a plain exception: custom classes like
         # FalClientHTTPError fail to deserialize on the caller side and bury
         # the real cause (e.g. billing lock) in a deserialization blob.
-        raise RuntimeError(_friendly_fal_error(e)) from None
+        raise RuntimeError(_friendly_fal_error(e, context="Image edit")) from None
 
     import time
     max_wait = 240  # 4 minutes per pass (leave 1 minute buffer before the 5 minute edit timeout)
@@ -5076,30 +5119,42 @@ def _gpt_flare_edit(image_url: str, prompt: str, quality: str = "high") -> bytes
     while True:
         elapsed = time.time() - start_time
         if elapsed > max_wait:
-            raise Exception(f"Timeout: fal.ai removal task did not complete within {max_wait}s")
+            raise RuntimeError(f"Image edit failed: timed out waiting for the provider after {max_wait}s")
 
-        status = handler.status()  # Queued / InProgress / Completed / Failed
+        try:
+            status = handler.status()  # Queued / InProgress / Completed / Failed
+        except Exception as e:
+            raise RuntimeError(_friendly_fal_error(e, context="Image edit")) from None
         status_type = type(status).__name__
 
         if status_type == "Completed":
-            result = handler.get()
+            try:
+                result = handler.get()
+            except Exception as e:
+                raise RuntimeError(_friendly_fal_error(e, context="Image edit")) from None
             break
         elif status_type == "Failed":
-            raise Exception(f"fal.ai removal task failed: {status.error}")
+            raise RuntimeError(_friendly_fal_error(
+                Exception(str(getattr(status, "error", "") or "unknown error")),
+                context="Image edit",
+            ))
         elif status_type in ["Queued", "InProgress"]:
             print(f"fal.ai removal task {status_type}... ({int(elapsed)}s elapsed)")
             time.sleep(3)
         else:
-            raise Exception(f"Unknown fal.ai status: {status_type}")
+            raise RuntimeError(f"Image edit failed: unexpected provider status ({status_type})")
 
     # "or []" handles both a missing and an EMPTY images list, so this
     # reaches the explicit check below instead of raising IndexError at [0].
     images = (result or {}).get("images") or []
     url = (images[0] or {}).get("url") if images else None
     if not url:
-        raise RuntimeError(f"no image url returned: {str(result)[:300]}")
+        raise RuntimeError("Image edit failed: no image URL returned")
     print(f"flare image url: {url}")
-    return requests.get(url, timeout=120).content
+    try:
+        return requests.get(url, timeout=120).content
+    except Exception as e:
+        raise RuntimeError(_friendly_fal_error(e, context="Image edit")) from None
 
 
 def _store_edit(payload: bytes, image_url: str, preset_id: str,
@@ -5251,7 +5306,7 @@ def get_image_presets() -> list:
     return IMAGE_PRESETS
 
 
-@app.function(image=image, secrets=[modal.Secret.from_name("edge-hosts"), modal.Secret.from_name("aws-credentials"), modal.Secret.from_name("fal-credentials"), modal.Secret.from_name("narakeet")], timeout=420, retries=2)
+@app.function(image=image, secrets=[modal.Secret.from_name("edge-hosts"), modal.Secret.from_name("aws-credentials"), modal.Secret.from_name("fal-credentials"), modal.Secret.from_name("narakeet")], timeout=1200, retries=2)
 def generate_flashhead_video(
     profile_image_url: str,
     voiceover_text: str,
@@ -5264,9 +5319,10 @@ def generate_flashhead_video(
     Generate a lip-synced video from the agent's headshot + narration.
 
     Narakeet synthesizes the narration in the selected language (one of SA's
-    11 official languages, native voice) and fal's flashhead audio-to-video
-    mode lip-syncs the avatar to it — the old text mode only had ElevenLabs
-    af/en voices, so it could never speak the other nine languages.
+    11 official languages, native voice) and our self-hosted SoulX-FlashHead
+    Pro worker (Modal GPU, modal/app_flashhead_gpu.py) lip-syncs the avatar to
+    it — the old text mode only had ElevenLabs af/en voices, so it could
+    never speak the other nine languages.
 
     Args:
         profile_image_url: URL of the agent's profile image (portrait recommended)
@@ -5289,58 +5345,32 @@ def generate_flashhead_video(
     # 1) Narration → hosted on S3 → presigned URL fal can fetch
     audio_url, nar_seconds = _narakeet_audio_url(voiceover_text, voice, language, user_id)
 
-    # 2) Lip-sync the avatar to that audio (no text/voice/stability — the
-    #    audio-to-video schema takes {image_url, audio_url} only)
-    handler = fal_client.submit(
-        "fal-ai/flashhead/audio-to-video",
-        arguments={
-            "image_url": presign_media(profile_image_url),
-            "audio_url": audio_url,
-        }
-    )
-    
-    # Poll for completion with timeout
+    # 2) Lip-sync the avatar on our self-hosted Modal GPU worker
+    #    (modal/app_flashhead_gpu.py) — no third-party lip-sync API.
     import time
-    max_wait = 240  # 4 minutes (leave 1 minute buffer before 5 minute timeout)
-    start_time = time.time()
-    
-    while True:
-        elapsed = time.time() - start_time
-        if elapsed > max_wait:
-            raise Exception(f"Timeout: fal.ai FlashHead task did not complete within {max_wait}s")
-        
-        status = handler.status()  # Returns status object (Queued, InProgress, Completed, Failed)
-        status_type = type(status).__name__  # Get the class name
-        
-        if status_type == "Completed":
-            result = handler.get()
-            video_url = result.get("video", {}).get("url")
-            if not video_url:
-                raise Exception("Failed to generate FlashHead video")
-            print(f"✅ FlashHead video generated: {video_url}")
-            break
-        elif status_type == "Failed":
-            raise Exception(f"fal.ai FlashHead task failed: {status.error}")
-        elif status_type in ["Queued", "InProgress"]:
-            print(f"fal.ai FlashHead task {status_type}... ({int(elapsed)}s elapsed)")
-            time.sleep(5)  # Poll every 5 seconds
-        else:
-            raise Exception(f"Unknown fal.ai status: {status_type}")
-    
-    # Download the video and upload to S3
-    s3 = boto3.client('s3', region_name=S3_REGION)
-    
-    # Download video from fal.ai
-    video_response = requests.get(video_url)
-    
+    t0 = time.time()
+    image_bytes = fetch_media(profile_image_url)
+    audio_resp = requests.get(audio_url, timeout=120)
+    audio_resp.raise_for_status()
+    try:
+        video_bytes = modal.Function.from_name(AVATAR_GPU_APP, AVATAR_GPU_FN).remote(
+            image_bytes, audio_resp.content
+        )
+    except Exception as e:
+        raise RuntimeError(_friendly_fal_error(e, context="AI Avatar")) from None
+    if not video_bytes:
+        raise RuntimeError("AI Avatar failed: no video returned")
+    print(f"✅ AI Avatar video generated in {time.time() - t0:.1f}s")
+
     # Upload to S3
+    s3 = boto3.client('s3', region_name=S3_REGION)
     import uuid
     video_key = f"flashhead/{user_id}/{uuid.uuid4().hex}.mp4"
-    
+
     s3.put_object(
         Bucket=S3_BUCKET,
         Key=video_key,
-        Body=video_response.content,
+        Body=video_bytes,
         ContentType='video/mp4'
     )
     
@@ -5352,8 +5382,8 @@ def generate_flashhead_video(
     return {
         "status": "completed",
         "video_url": final_video_url,
-        "duration": result.get("duration", 0.0),
-        "seed": result.get("seed", 0),
+        "duration": round(float(nar_seconds), 2),
+        "seed": 42,
         "user_id": user_id,
         "credits_used": 8,  # FlashHead costs 8 credits
         "voice": nar_voice,
@@ -5725,7 +5755,7 @@ async def api_generate_flashhead_video(request: FlashHeadRequest, raw_request: R
         )
         return presign_urls(result)
     except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+        raise HTTPException(status_code=500, detail=_friendly_fal_error(e, context="AI Avatar"))
 
 @web_app.post("/edit_image")
 async def api_edit_image(request: EditImageRequest, raw_request: Request):
@@ -5842,12 +5872,13 @@ def _thumbnail_from_video_bytes(content: bytes, s3_key: str):
         return None
 
 
-@app.function(image=image, secrets=[modal.Secret.from_name("edge-hosts"), modal.Secret.from_name("aws-credentials"), modal.Secret.from_name("fal-credentials"), modal.Secret.from_name("narakeet")], timeout=900, retries=1, max_containers=100, scaledown_window=300)
+@app.function(image=image, secrets=[modal.Secret.from_name("edge-hosts"), modal.Secret.from_name("aws-credentials"), modal.Secret.from_name("fal-credentials"), modal.Secret.from_name("narakeet")], timeout=1200, retries=1, max_containers=100, scaledown_window=300)
 def flashhead_job(job_id: str, profile_image_url: str, voiceover_text: str, user_id: str, voice: str = "Aria", language: str = "en-ZA", stability: float = 0.5):
     """Async FlashHead lip-sync job: Narakeet narrates the script in the
-    selected language, fal's fal-ai/flashhead/audio-to-video lip-syncs the
-    agent's profile picture to it, and the result is mirrored into S3 so
-    /flashhead_status can serve any poller."""
+    selected language, our self-hosted SoulX-FlashHead Pro GPU worker
+    (modal/app_flashhead_gpu.py) lip-syncs the agent's profile picture to it,
+    and the result is mirrored into S3 so /flashhead_status can serve any
+    poller."""
     import boto3
     import time
     import uuid
@@ -5861,45 +5892,30 @@ def flashhead_job(job_id: str, profile_image_url: str, voiceover_text: str, user
         print(f"FlashHead job {job_id}: voice={nar_voice} ({lang}), text={len(voiceover_text)} chars")
         # 1) Narration in the selected language → hosted on S3 → presigned
         audio_url, nar_seconds = _narakeet_audio_url(voiceover_text, voice, language, user_id)
-        # 2) Lip-sync the avatar to that audio (audio-to-video schema:
-        #    {image_url, audio_url} — no text/voice/stability)
-        handler = fal_client.submit(
-            "fal-ai/flashhead/audio-to-video",
-            arguments={
-                "image_url": presign_media(profile_image_url),
-                "audio_url": audio_url,
-            },
+        # 2) Lip-sync the avatar on our self-hosted Modal GPU worker
+        #    (modal/app_flashhead_gpu.py). Narakeet TTS and S3 stay here.
+        image_bytes = fetch_media(profile_image_url)
+        audio_resp = requests.get(audio_url, timeout=120)
+        audio_resp.raise_for_status()
+        avatar_call = modal.Function.from_name(AVATAR_GPU_APP, AVATAR_GPU_FN).spawn(
+            image_bytes, audio_resp.content
         )
 
-        max_wait = 840  # full-length scripts take ~4–6 min on fal; leave headroom
+        # Modal cannot interrupt a running GPU call, so a cancel discards the
+        # result (the terminal 'cancelled' status blocks the completed write).
+        max_wait = 840  # 90 s of Pro lip-sync is ~4 min + model load headroom
         start = time.time()
         while True:
             if time.time() - start > max_wait:
                 raise RuntimeError(f"FlashHead task did not complete within {max_wait}s")
             current = _read_job_status(job_id)
             if current and current.get("status") == "cancelled":
-                try:
-                    handler.cancel()  # stop fal.ai billing — best effort
-                except Exception:
-                    pass
                 raise RenderCancelled(job_id)
-            status = handler.status()
-            stype = type(status).__name__
-            if stype == "Completed":
-                result = handler.get()
-                video_url = (result.get("video") or {}).get("url")
-                if not video_url:
-                    raise RuntimeError("FlashHead returned no video URL")
+            try:
+                content = avatar_call.get(timeout=5)
                 break
-            if stype == "Failed":
-                raise RuntimeError(f"fal.ai FlashHead task failed: {getattr(status, 'error', 'unknown')}")
-            print(f"FlashHead {stype}... ({int(time.time() - start)}s)")
-            time.sleep(5)
-
-        # Download from fal and store in AWS S3
-        video_response = requests.get(video_url)
-        video_response.raise_for_status()
-        content = video_response.content
+            except TimeoutError:
+                print(f"FlashHead rendering... ({int(time.time() - start)}s)")
         # Measure the clip (dashboard runtime metrics) and grab a thumbnail
         # frame (Listings cards) — both best-effort, never fatal
         duration_seconds = None
@@ -6194,7 +6210,7 @@ def main():
     print("PropReel Modal Backend v2.2 (async image edits, health probe, LLM text)")
 
     print("Video Model: fal-ai/minimax/hailuo-02/standard (all AI tiers)")
-    print("FlashHead Model: fal-ai/flashhead/v1/lip-sync")
+    print("Avatar Model: self-hosted SoulX-FlashHead Pro (Modal GPU)")
     print("Clip Duration: 6 seconds")
     print("Resolutions: 512p, 768p (Premium 768p → FlashVSR 1080p)")
     print("Audio: OFF")

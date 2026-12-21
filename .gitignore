@@ -109,3 +109,18 @@ modal/_*
 
 # USD copy of the site — it has its own git repo (Propreel International/.git)
 /Propreel International/
+
+# MiniMax H3 prompt lab local secrets
+modal/h3_tester/access-key.txt
+modal/h3_tester/.env*
+modal/h3_tester/.deploy.log
+
+# LTX-2.5 lab local secrets
+modal/ltx_tester/access-key.txt
+modal/ltx_tester/.env*
+modal/ltx_tester/.deploy.log
+
+# Wan2.2 lab local secrets
+modal/wan_tester/access-key.txt
+modal/wan_tester/.env*
+modal/wan_tester/.deploy.log

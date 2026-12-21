@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { useRenderMatchedLogo } from '../lib/useRenderMatchedLogo';
 import {
   ASPECT_RATIOS,
   FONT_OPTIONS,
@@ -95,6 +96,7 @@ export default function TextCanvasPreview({
   const dims = ASPECT_RATIOS[aspectRatio] || ASPECT_RATIOS['9:16'];
   const zone = safeZoneFor(aspectRatio);
   const brandLayout = brandingLayoutFor(aspectRatio);
+  const logoSrc = useRenderMatchedLogo(brandingOverlay?.enabled ? brandingOverlay.logoUrl : null);
   const showAvatar = !!brandingOverlay?.useAvatar;
   const showProfile = !!brandingOverlay && (brandingOverlay.enabled || showAvatar);
   const profileSrc = showAvatar
@@ -317,13 +319,14 @@ export default function TextCanvasPreview({
           )}
           {brandingOverlay.enabled && brandingOverlay.logoUrl && (
             <img
-              src={brandingOverlay.logoUrl}
+              src={logoSrc || brandingOverlay.logoUrl}
               alt=""
               className="absolute pointer-events-none"
               style={{
                 top: `${brandLayout.logoInsetCqw}cqw`,
                 right: `${brandLayout.logoInsetCqw}cqw`,
-                height: `${brandLayout.logoHeightCqw}cqw`,
+                height: 'auto',
+                maxHeight: `${brandLayout.logoHeightCqw}cqw`,
                 maxWidth: `${brandLayout.logoMaxWidthCqw}cqw`,
                 width: 'auto',
                 objectFit: 'contain',

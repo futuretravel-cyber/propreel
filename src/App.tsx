@@ -35,8 +35,9 @@ import { TIERS } from '../lib/videoTiers';
 import { useVoiceoverLanguageCheck } from './lib/useVoiceoverLanguageCheck';
 import { takeVideoRender } from './lib/videoPrefill';
 import { TemplatesAPI } from './lib/templatesApi';
+import { repositionQuietLayers } from './lib/quietStudioLayers';
 import {
-  DEFAULT_BRAND_KIT, repositionLayersForAspect,
+  DEFAULT_BRAND_KIT,
   type AspectRatio, type BrandKit, type CurrencyCode, type TextLayer,
   type UserFont,
 } from '../lib/textTemplates';
@@ -2315,7 +2316,7 @@ function VideoGeneratorPage() {
 
   const handleAspectChange = (a: AspectRatio) => {
     if (a === aspectRatio) return;
-    if (textLayers.length) setTextLayers(repositionLayersForAspect(textLayers, aspectRatio, a));
+    if (textLayers.length) setTextLayers(repositionQuietLayers(textLayers, aspectRatio, a));
     setAspectRatio(a);
     setOrientation(a === '16:9' ? 'LANDSCAPE' : 'PORTRAIT');
   };

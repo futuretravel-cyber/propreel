@@ -634,50 +634,6 @@
 .quiet-studio .qs-btn-outline:hover { border-color: var(--qs-ink); }
 
 /* ── Music ──────────────────────────────────────────────────────────────── */
-.quiet-studio .qs-music-grid { display: grid; gap: 9px; }
-.quiet-studio .qs-music-card {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  width: 100%;
-  text-align: left;
-  border: 1px solid var(--qs-line);
-  border-radius: 14px;
-  background: var(--qs-paper-2);
-  padding: 12px 14px;
-  transition: 0.15s;
-}
-.quiet-studio .qs-music-card:hover { border-color: #b9b6aa; }
-.quiet-studio .qs-music-card.on { border-color: var(--qs-ink); background: #fff; box-shadow: inset 0 0 0 1px var(--qs-ink); }
-.quiet-studio .qs-music-icon {
-  width: 36px;
-  height: 36px;
-  border-radius: 10px;
-  background: #e9e7de;
-  display: grid;
-  place-items: center;
-  color: #56544b;
-  flex: none;
-  font-size: 15px;
-}
-.quiet-studio .qs-music-card.on .qs-music-icon { background: var(--qs-ink); color: var(--qs-lime); }
-.quiet-studio .qs-music-info { flex: 1; min-width: 0; }
-.quiet-studio .qs-music-info b { display: block; font-size: 12.5px; color: var(--qs-ink); }
-.quiet-studio .qs-music-info small { display: block; color: var(--qs-muted); font-size: 10.5px; margin-top: 2px; }
-.quiet-studio .qs-music-play {
-  border: 1px solid var(--qs-line);
-  background: #fff;
-  color: var(--qs-ink);
-  border-radius: 9px;
-  width: 32px;
-  height: 32px;
-  display: grid;
-  place-items: center;
-  font-size: 10px;
-  flex: none;
-}
-.quiet-studio .qs-music-play:hover { border-color: var(--qs-ink); }
-.quiet-studio .qs-music-play.on { background: var(--qs-ink); color: #fff; border-color: var(--qs-ink); }
 
 /* ── Branding preview ───────────────────────────────────────────────────── */
 .quiet-studio .qs-brand-preview {
@@ -1001,7 +957,8 @@
   position: absolute;
   top: var(--qs-brand-logo-inset);
   right: var(--qs-brand-logo-inset);
-  height: var(--qs-brand-logo-h);
+  height: auto;
+  max-height: var(--qs-brand-logo-h);
   max-width: var(--qs-brand-logo-max-w);
   width: auto;
   object-fit: contain;

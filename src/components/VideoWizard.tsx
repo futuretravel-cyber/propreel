@@ -44,7 +44,7 @@ import BrandingOverlay from './BrandingOverlay';
 import type { CSSProperties } from 'react';
 import {
   ASPECT_RATIOS, ASPECT_RATIO_IDS, DEFAULT_BRAND_KIT, PRESET_TEMPLATES, brandingCssVars, buildRenderTextLayers,
-  getFontOption, listingFieldsToVariables, repositionLayersForAspect,
+  getFontOption, listingFieldsToVariables,
   type AspectRatio, type BrandKit, type CurrencyCode, type TextLayer,
   type UserFont,
 } from '../../lib/textTemplates';
@@ -85,18 +85,41 @@ const QUIET_OVERLAY_PRESETS: Record<QuietOverlay['template'], { label: string; d
   minimal: { label: 'Minimal', desc: 'Price and location only', presetId: 'preset_modern_minimal' },
 };
 const QUIET_ACCENTS: Record<QuietOverlay['accent'], string> = { lime: '#d6ff4b', white: '#ffffff', warm: '#ffd3b0' };
-// 16:9 is wider but shorter than the portrait preset canvases: with the full
+// 16:9 and 1:1 are shorter than the portrait preset canvases: with the full
 // width-relative font sizes the stacked layers need a little more vertical
 // room, or the price overlaps the address/specs lines. Keyed by template
 // layer index.
 const QUIET_OVERLAY_LANDSCAPE_Y: Record<string, Record<number, number>> = {
-  preset_just_listed_price_hero: { 0: 33, 1: 49, 2: 68.5, 3: 82 },
+  preset_just_listed_price_hero: { 0: 33.6, 1: 49, 2: 68.5, 3: 82 },
   preset_square_feature_stack: { 0: 39.5, 1: 67, 2: 79.5 },
-  preset_open_house_bold: { 0: 41, 1: 61, 2: 72, 3: 84 },
+  preset_open_house_bold: { 0: 42.5, 1: 61, 2: 72, 3: 84 },
   preset_modern_minimal: { 0: 66, 1: 81, 2: 91 },
 };
+// 9:16 presets use the live preview's text safe zone (16.5% top, 20% bottom)
+// so the live reel preview, full editor and render payload all agree. Keyed
+// by template layer index; text keeps clear gaps and stays off the branding.
+const QUIET_OVERLAY_PORTRAIT_Y: Record<string, Record<number, number>> = {
+  preset_just_listed_price_hero: { 0: 18.4, 1: 68.6, 2: 74.4, 3: 78.4 },
+  preset_square_feature_stack: { 0: 20.1, 1: 75.4, 2: 78.4 },
+  preset_open_house_bold: { 0: 21, 1: 26.7, 2: 75, 3: 78.3 },
+  preset_modern_minimal: { 0: 74, 1: 78.7 },
+};
+// 4:5 safe zone is 22.8% top / 14% bottom; 1:1 has the same safe-zone band
+// as 16:9, so it shares that map. Keyed by template layer index.
+const QUIET_OVERLAY_SOCIAL_Y: Record<string, Record<number, number>> = {
+  preset_just_listed_price_hero: { 0: 25.5, 1: 68.4, 2: 76.6, 3: 82.2 },
+  preset_square_feature_stack: { 0: 29, 1: 79, 2: 83.2 },
+  preset_open_house_bold: { 0: 29.5, 1: 38, 2: 75, 3: 81 },
+  preset_modern_minimal: { 0: 73, 1: 81 },
+};
+const QUIET_OVERLAY_Y_BY_ASPECT: Record<AspectRatio, Record<string, Record<number, number>>> = {
+  '16:9': QUIET_OVERLAY_LANDSCAPE_Y,
+  '9:16': QUIET_OVERLAY_PORTRAIT_Y,
+  '4:5': QUIET_OVERLAY_SOCIAL_Y,
+  '1:1': QUIET_OVERLAY_LANDSCAPE_Y,
+};
 function quietTemplateLayers(tpl: (typeof PRESET_TEMPLATES)[number], aspect: AspectRatio): TextLayer[] {
-  const ys = aspect === '16:9' ? QUIET_OVERLAY_LANDSCAPE_Y[tpl.id] : undefined;
+  const ys = QUIET_OVERLAY_Y_BY_ASPECT[aspect][tpl.id];
   return ys ? tpl.layers.map((l, i) => (ys[i] != null ? { ...l, y: ys[i] } : l)) : tpl.layers;
 }
 const QUIET_ASPECT_COPY: Record<AspectRatio, { title: string; desc: string }> = {
@@ -219,9 +242,23 @@ export function VideoTab({ sharedScript, onScriptChange, langCheck, initialImage
   const aspectRatio: AspectRatio = aspectRatioProp ?? localAspect;
   const chooseAspect = (a: AspectRatio) => {
     setOrientation(a === '16:9' ? 'LANDSCAPE' : 'PORTRAIT');
-    if (onAspectChange) { onAspectChange(a); return; }
+    const rebuildDefaults = () => {
+      if (a === aspectRatio || !textLayers.length) return false;
+      // Untouched Quick Studio default layers pick up the new aspect's safe-zone
+      // Y map; edited layers keep the normal resize/reposition behaviour.
+      const defaults = buildQuietOverlayLayers(qOverlay, aspectRatio);
+      const untouched = defaults.length === textLayers.length &&
+        defaults.every((l, i) => JSON.stringify(l) === JSON.stringify(textLayers[i]));
+      if (untouched) setTextLayers(buildQuietOverlayLayers(qOverlay, a));
+      return untouched;
+    };
+    if (onAspectChange) {
+      onAspectChange(a);
+      rebuildDefaults();
+      return;
+    }
     setLocalAspect(a);
-    if (textLayers.length) setTextLayers(repositionQuietLayers(textLayers, aspectRatio, a));
+    if (!rebuildDefaults() && textLayers.length) setTextLayers(repositionQuietLayers(textLayers, aspectRatio, a));
   };
   // Narrator voices are grouped per language — keep the pick valid when the
   // language changes, and repair a stale draft's legacy pair (unknown language
@@ -729,14 +766,19 @@ export function VideoTab({ sharedScript, onScriptChange, langCheck, initialImage
           voice,
           language: activeLanguage,
         };
-        if (profileImage?.startsWith('data:')) {
+        // Step 6 shows a fallback photo when no local pick exists: the
+        // default agent profile photo, then the account avatar. Render with
+        // the SAME resolved photo the preview shows, so the shown photo and
+        // the photo sent to the avatar worker can never disagree.
+        const avatarPhoto = profileImage || defaultBrandProfile?.photoUrl || user?.avatarUrl || null;
+        if (avatarPhoto?.startsWith('data:')) {
           try {
-            avatarOpts.file = await dataUrlToFile(profileImage);
+            avatarOpts.file = await dataUrlToFile(avatarPhoto);
           } catch {
             throw new Error('Could not reuse your avatar photo — please pick it again on Step 6');
           }
-        } else if (profileImage) {
-          avatarOpts.imageUrl = profileImage;
+        } else if (avatarPhoto) {
+          avatarOpts.imageUrl = avatarPhoto;
         } else {
           throw new Error('Choose your avatar picture on Step 6 (or switch the AI Avatar off)');
         }
@@ -1209,10 +1251,8 @@ export function VideoTab({ sharedScript, onScriptChange, langCheck, initialImage
   //   extra "Zoom out" move (a pull-back reveal) that INTERIOR does not get,
   //   because retreating out of an interior space exits the room. The render
   //   maps (roomType, move) to one of the eight authoritative camera prompts.
-  // Every tier shows the per-photo tags so the Photos step stays consistent.
-  // (ESSENTIAL still renders on the local Ken Burns path and ignores the
-  // room/move tags, but agents can tag every photo the same way.)
-  const needsPhotoMeta = true;
+  // Every tier shows the per-photo tags, including ESSENTIAL whose local
+  // Ken Burns path ignores the room/move tags.
   // "Next" stays locked while the script-language verdict is in flight —
   // advancing during "Checking the script language…" could push a mismatch
   // straight past the banner and into a paid render. The one-click
@@ -1235,9 +1275,7 @@ export function VideoTab({ sharedScript, onScriptChange, langCheck, initialImage
   const qVoiceName = qVoice ? qVoice.label.split('—')[0].trim() : '';
   const qLangLabel = SA_LANGUAGES.find(l => l.id === activeLanguage)?.label ?? activeLanguage;
   const qTrack = musicTracks.find(t => t.url === selectedMusic) || null;
-  const qPhotosMissingMeta = needsPhotoMeta
-    ? uploadedImages.filter(u => { const m = photoMeta[u]; return !m || !m.roomType || !m.move; }).length
-    : 0;
+  const qPhotosMissingMeta = uploadedImages.filter(u => { const m = photoMeta[u]; return !m || !m.roomType || !m.move; }).length;
   const qBalance = user?.credits ?? 0;
   const qAfter = qBalance - totalCredits;
   const qPriceText = (fields.price || '').trim()
@@ -1686,67 +1724,65 @@ export function VideoTab({ sharedScript, onScriptChange, langCheck, initialImage
                             <X className="w-3 h-3" />
                           </button>
                         </div>
-                        {needsPhotoMeta && (
-                          <div className="qs-photo-tags">
-                            <div>
-                              <span className="qs-tag-label">Photo is from a</span>
-                              <div className="qs-tag-row">
-                                {(['interior', 'exterior'] as const).map(rt => (
-                                  <button
-                                    key={rt}
-                                    type="button"
-                                    aria-pressed={meta?.roomType === rt}
-                                    aria-label={`${ROOM_TYPE_LABEL[rt]} for photo ${i + 1}`}
-                                    onClick={e => { e.stopPropagation(); setPhotoMetaFor(src, { roomType: rt, move: 'in' }); }}
-                                    className={`qs-tag-btn${meta?.roomType === rt ? ' on' : ''}`}
-                                  >
-                                    {ROOM_TYPE_LABEL[rt]}
-                                  </button>
-                                ))}
-                              </div>
-                            </div>
-                            <div>
-                              <span className="qs-tag-label">Camera move</span>
-                              <div className="qs-tag-row">
-                                {movesForRoomType(meta?.roomType ?? 'interior').map(mv => (
-                                  <button
-                                    key={mv}
-                                    type="button"
-                                    aria-pressed={meta?.move === mv}
-                                    aria-label={`${CAMERA_MOVE_LABEL[mv]} for photo ${i + 1}`}
-                                    onClick={e => { e.stopPropagation(); setPhotoMetaFor(src, { move: mv }); }}
-                                    className={`qs-tag-btn${meta?.move === mv ? ' on' : ''}`}
-                                  >
-                                    {CAMERA_MOVE_LABEL[mv]}
-                                  </button>
-                                ))}
-                              </div>
-                            </div>
-                            <div>
-                              <span className="qs-tag-label">Day to twilight</span>
-                              <div className="qs-tag-row">
-                                {([
-                                  { on: true, label: 'Day → Night' },
-                                  { on: false, label: 'Daylight only' },
-                                ] as const).map(opt => {
-                                  const selected = (meta?.dayToNight ?? true) === opt.on;
-                                  return (
-                                    <button
-                                      key={String(opt.on)}
-                                      type="button"
-                                      aria-pressed={selected}
-                                      aria-label={`${opt.label} for photo ${i + 1}`}
-                                      onClick={e => { e.stopPropagation(); setPhotoMetaFor(src, { dayToNight: opt.on }); }}
-                                      className={`qs-tag-btn${selected ? ' on' : ''}`}
-                                    >
-                                      {opt.label}
-                                    </button>
-                                  );
-                                })}
-                              </div>
+                        <div className="qs-photo-tags">
+                          <div>
+                            <span className="qs-tag-label">Photo is from a</span>
+                            <div className="qs-tag-row">
+                              {(['interior', 'exterior'] as const).map(rt => (
+                                <button
+                                  key={rt}
+                                  type="button"
+                                  aria-pressed={meta?.roomType === rt}
+                                  aria-label={`${ROOM_TYPE_LABEL[rt]} for photo ${i + 1}`}
+                                  onClick={e => { e.stopPropagation(); setPhotoMetaFor(src, { roomType: rt, move: 'in' }); }}
+                                  className={`qs-tag-btn${meta?.roomType === rt ? ' on' : ''}`}
+                                >
+                                  {ROOM_TYPE_LABEL[rt]}
+                                </button>
+                              ))}
                             </div>
                           </div>
-                        )}
+                          <div>
+                            <span className="qs-tag-label">Camera move</span>
+                            <div className="qs-tag-row">
+                              {movesForRoomType(meta?.roomType ?? 'interior').map(mv => (
+                                <button
+                                  key={mv}
+                                  type="button"
+                                  aria-pressed={meta?.move === mv}
+                                  aria-label={`${CAMERA_MOVE_LABEL[mv]} for photo ${i + 1}`}
+                                  onClick={e => { e.stopPropagation(); setPhotoMetaFor(src, { move: mv }); }}
+                                  className={`qs-tag-btn${meta?.move === mv ? ' on' : ''}`}
+                                >
+                                  {CAMERA_MOVE_LABEL[mv]}
+                                </button>
+                              ))}
+                            </div>
+                          </div>
+                          <div>
+                            <span className="qs-tag-label">Day to twilight</span>
+                            <div className="qs-tag-row">
+                              {([
+                                { on: true, label: 'Day → Night' },
+                                { on: false, label: 'Daylight only' },
+                              ] as const).map(opt => {
+                                const selected = (meta?.dayToNight ?? true) === opt.on;
+                                return (
+                                  <button
+                                    key={String(opt.on)}
+                                    type="button"
+                                    aria-pressed={selected}
+                                    aria-label={`${opt.label} for photo ${i + 1}`}
+                                    onClick={e => { e.stopPropagation(); setPhotoMetaFor(src, { dayToNight: opt.on }); }}
+                                    className={`qs-tag-btn${selected ? ' on' : ''}`}
+                                  >
+                                    {opt.label}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        </div>
                       </div>
                     );
                   })}
@@ -1769,9 +1805,9 @@ export function VideoTab({ sharedScript, onScriptChange, langCheck, initialImage
                   <p className="qs-hint" style={{ marginTop: 12 }}>Drop photos here or click to upload. A reel needs at least one photo to render.</p>
                 )}
                 <div className="qs-callout">
-                  <b>{needsPhotoMeta ? 'Room and camera tags are required.' : 'Drag to reorder.'}</b>{' '}
-                  {needsPhotoMeta ? 'They decide the camera prompt for each clip. The number on each photo shows its order.' : 'Drag photos to change the order they appear in your reel.'}
-                  {needsPhotoMeta && qPhotosMissingMeta > 0 && <><br /><b>{qPhotosMissingMeta} photo{qPhotosMissingMeta === 1 ? '' : 's'} still untagged.</b></>}
+                  <b>Room and camera tags are required.</b>{' '}
+                  They decide the camera prompt for each clip. The number on each photo shows its order.
+                  {qPhotosMissingMeta > 0 && <><br /><b>{qPhotosMissingMeta} photo{qPhotosMissingMeta === 1 ? '' : 's'} still untagged.</b></>}
                 </div>
               </>)}
 

@@ -573,27 +573,10 @@ export function sanitizeBrandKit(raw: any): BrandKit {
  * dimensions and placement of the burned-in render.
  */
 export interface BrandingLayout {
-  width: number;
-  height: number;
-  scale: number;
-  margin: number;
-  photoDiameter: number;
-  photoRing: number;
-  avatarSide: number;
-  avatarRing: number;
-  avatarOuter: number;
-  logoHeight: number;
-  logoMaxWidth: number;
-  logoInset: number;
-  contactBarHeight: number;
-  contactFont: number;
-  staticTopReservePct: number;
   avatarTopReservePct: number;
   contactBarReservePct: number;
   cornerInsetCqw: number;
   photoOuterCqw: number;
-  photoDiameterCqw: number;
-  avatarSideCqw: number;
   avatarOuterCqw: number;
   ringCqw: number;
   marginCqw: number;
@@ -625,32 +608,14 @@ export function brandingLayoutFor(aspect: AspectRatio): BrandingLayout {
   const logoMaxWidth = Math.max(1, Math.min(rowRoomW, Math.floor(340 * scale)));
   const contactBarHeight = Math.floor(96 * scale);
   const contactFont = Math.floor(40 * scale);
-  const staticTopPx = Math.max(margin + photoDiameter + photoRing, logoInset + logoHeight);
   const avatarTopPx = Math.max(margin + avatarSide + avatarRing, logoInset + logoHeight);
   const toCqw = (px: number) => Math.round(((px / width) * 100) * 100) / 100;
   const pct = (px: number, total: number) => Math.round(((px / total) * 100) * 100) / 100;
   return {
-    width,
-    height,
-    scale,
-    margin,
-    photoDiameter,
-    photoRing,
-    avatarSide,
-    avatarRing,
-    avatarOuter,
-    logoHeight,
-    logoMaxWidth,
-    logoInset,
-    contactBarHeight,
-    contactFont,
-    staticTopReservePct: pct(staticTopPx, height),
     avatarTopReservePct: pct(avatarTopPx, height),
     contactBarReservePct: pct(contactBarHeight, height),
     cornerInsetCqw: toCqw(margin - photoRing),
     photoOuterCqw: toCqw(photoDiameter + 2 * photoRing),
-    photoDiameterCqw: toCqw(photoDiameter),
-    avatarSideCqw: toCqw(avatarSide),
     avatarOuterCqw: toCqw(avatarOuter),
     ringCqw: toCqw(photoRing),
     marginCqw: toCqw(margin),

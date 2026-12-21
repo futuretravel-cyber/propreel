@@ -1,3 +1,5 @@
+import { useRenderMatchedLogo } from '../lib/useRenderMatchedLogo';
+
 interface BrandingOverlayProps {
   enabled: boolean;
   photoUrl?: string | null;
@@ -25,6 +27,7 @@ export default function BrandingOverlay({
 }: BrandingOverlayProps) {
   const showProfile = isAvatar || enabled;
   const profileSrc = isAvatar ? (avatarPhotoUrl || photoUrl || null) : (photoUrl || null);
+  const logoSrc = useRenderMatchedLogo(enabled ? logoUrl : null);
   return (
     <div className="qs-brand-layer" aria-hidden="true">
       {showProfile && (
@@ -32,7 +35,7 @@ export default function BrandingOverlay({
           {profileSrc ? <img src={profileSrc} alt="" /> : <span>{initial}</span>}
         </div>
       )}
-      {enabled && logoUrl && <img className="qs-brand-logo" src={logoUrl} alt="" />}
+      {enabled && logoSrc && <img className="qs-brand-logo" src={logoSrc} alt="" />}
       {enabled && contactLine && <div className="qs-brand-contact">{contactLine}</div>}
     </div>
   );
