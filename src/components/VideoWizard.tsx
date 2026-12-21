@@ -69,6 +69,8 @@ const QUIET_NEXT_LABEL = [
   'Continue to avatar', 'Continue to music', 'Continue to branding', 'Continue to text overlay',
   'Continue to review',
 ];
+const AVATAR_MAX_BYTES = 25 * 1024 * 1024;
+const AVATAR_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 
 type QuietOverlay = {
   template: 'just' | 'price' | 'open' | 'minimal';
@@ -391,6 +393,14 @@ export function VideoTab({ sharedScript, onScriptChange, langCheck, initialImage
     });
   });
   const userFacingPhoto = (src: string) => videoPhotoRepair.display[src] || src;
+  // Step 6 picks are uploaded to S3 immediately, so the draft stores a signed
+  // edge URL (not a base64 data URL). Re-sign an expired URL when a saved draft
+  // is reopened, the same way the property-photo grid heals its own slots.
+  useRepairDraftPhotos(
+    studioDraftKey(user?.id, 'studio:profile-image'),
+    profileImage && !profileImage.startsWith('data:') ? [profileImage] : [],
+    (urls) => onProfileImageChange(urls[0] ?? null)
+  );
   const videoOrder = useReorderable(setUploadedImages);
   // Prefilled photos (listing / project / description hand-off). Runs after
   // mount too, because the Studio consumes the queue in its own effect.
@@ -769,13 +779,19 @@ export function VideoTab({ sharedScript, onScriptChange, langCheck, initialImage
           voice,
           language: activeLanguage,
         };
+        // The photo is uploaded when it is picked (and old data-URL drafts are
+        // uploaded on Studio mount), so the render only ever passes a hosted
+        // URL to useFlashHead. Never decode a base64 data URL here.
+        if (qAvatarUploading) {
+          throw new Error('Your avatar photo is still uploading — wait a moment and press Generate again');
+        }
+        if (qAvatarError) {
+          throw new Error(`${qAvatarError.message} You can also switch the AI Avatar off on Step 6.`);
+        }
         if (qAvatarPhoto?.startsWith('data:')) {
-          try {
-            avatarOpts.file = await dataUrlToFile(qAvatarPhoto);
-          } catch {
-            throw new Error('Could not reuse your avatar photo — please pick it again on Step 6');
-          }
-        } else if (qAvatarPhoto) {
+          throw new Error('Your avatar photo is not uploaded yet — wait a moment and press Generate again');
+        }
+        if (qAvatarPhoto) {
           avatarOpts.imageUrl = qAvatarPhoto;
         } else {
           throw new Error('Choose your avatar picture on Step 6 (or switch the AI Avatar off)');
@@ -1212,6 +1228,9 @@ export function VideoTab({ sharedScript, onScriptChange, langCheck, initialImage
   // Quiet Studio state — its own 10-step flow (see QUIET_STEPS).
   const [qStep, setQStep] = useState(0);
   const [qMaxVisited, setQMaxVisited] = useState(0);
+  const [qAvatarUploading, setQAvatarUploading] = useState(false);
+  const [qAvatarError, setQAvatarError] = useState<{ kind: 'photo' | 'upload'; message: string } | null>(null);
+  const qAvatarMigrateRef = useRef<string | null>(null);
   const [qPreviewOpen, setQPreviewOpen] = useState(false);
   const [qShowEditor, setQShowEditor] = useState(false);
   const [qOverlay, setQOverlay] = useState<QuietOverlay>({ template: 'just', showPrice: true, showSpecs: true, showLocation: true, showBrand: true, accent: 'lime' });
@@ -1384,14 +1403,71 @@ export function VideoTab({ sharedScript, onScriptChange, langCheck, initialImage
       setQMusicPreviewError('Tap play again to hear the sample');
     });
   };
-  const onQuietAvatarFile = (file: File | null) => {
+  // Upload the picked avatar straight away so the draft stores a hosted URL
+  // and Generate never has to decode a huge base64 data URL in the browser.
+  const onQuietAvatarFile = async (file: File | null) => {
     if (!file) return;
-    if (!file.type.startsWith('image/')) { toast.error('Pick an image file for the avatar'); return; }
-    const reader = new FileReader();
-    reader.onload = () => { onProfileImageChange(reader.result as string); toast.success('Avatar photo updated'); };
-    reader.onerror = () => toast.error('Could not read that photo');
-    reader.readAsDataURL(file);
+    if (!AVATAR_TYPES.includes(file.type)) { toast.error('Use a JPEG, PNG or WebP photo for the avatar'); return; }
+    if (file.size > AVATAR_MAX_BYTES) { toast.error('That photo is larger than 25MB — pick a smaller image'); return; }
+    if (!user?.id) { toast.error('Sign in to upload an avatar photo'); return; }
+    setQAvatarUploading(true);
+    try {
+      const url = await PropReelAPI.uploadImageFile(user.id, file);
+      onProfileImageChange(url);
+      setQAvatarError(null);
+      toast.success('Avatar photo updated');
+    } catch (e: any) {
+      toast.error(e?.message || 'Could not upload that photo — try again', 'Avatar photo');
+    } finally {
+      setQAvatarUploading(false);
+    }
   };
+  // Old drafts saved the pick as a FileReader data URL. Upload it once on mount
+  // (or on retry); on failure keep it in place so Step 6 never silently swaps
+  // in the older branding photo.
+  const migrateAvatarDataUrl = async (dataUrl: string, userId: string) => {
+    setQAvatarUploading(true);
+    setQAvatarError(null);
+    try {
+      const comma = dataUrl.indexOf(',');
+      const approxBytes = comma >= 0 ? Math.floor((dataUrl.length - comma - 1) * 3 / 4) : 0;
+      let file: File | null = null;
+      if (approxBytes <= AVATAR_MAX_BYTES) {
+        try { file = dataUrlToFile(dataUrl, 'avatar'); } catch { file = null; }
+      }
+      if (!file) {
+        const message = approxBytes > AVATAR_MAX_BYTES
+          ? 'That avatar photo is larger than 25MB. Pick a smaller photo on Step 6. Your branding photo was not used.'
+          : 'We could not read the photo you picked before. Pick it again on Step 6. Your branding photo was not used.';
+        setQAvatarError({ kind: 'photo', message });
+        toast.error(message, 'Avatar photo');
+        return;
+      }
+      try {
+        const url = await PropReelAPI.uploadImageFile(userId, file);
+        onProfileImageChange(url);
+      } catch {
+        setQAvatarError({
+          kind: 'upload',
+          message: 'We could not upload the photo you picked. Check your connection, then press Try upload again.',
+        });
+        toast.error('Could not upload your saved avatar photo — check your connection and try again', 'Avatar photo');
+      }
+    } finally {
+      setQAvatarUploading(false);
+    }
+  };
+  const retryAvatarUpload = () => {
+    if (!profileImage?.startsWith('data:') || !user?.id || qAvatarUploading) return;
+    void migrateAvatarDataUrl(profileImage, user.id);
+  };
+  useEffect(() => {
+    if (!profileImage?.startsWith('data:') || !user?.id) return;
+    if (qAvatarMigrateRef.current === profileImage) return;
+    qAvatarMigrateRef.current = profileImage;
+    void migrateAvatarDataUrl(profileImage, user.id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [profileImage, user?.id]);
   // Quiet Studio starts with the "Just listed" overlay applied (matches the
   // live preview). Existing drafts with their own text layers are kept.
   useEffect(() => {
@@ -1950,10 +2026,14 @@ export function VideoTab({ sharedScript, onScriptChange, langCheck, initialImage
                 {aiTalkingProfile && (
                   <div className="qs-choice-visual">
                     <span className="qs-portrait">
-                      {qAvatarPhoto ? <img src={qAvatarPhoto} alt="Avatar" /> : (qBrandAgent[0] || 'A').toUpperCase()}
+                      {qAvatarError?.kind === 'photo'
+                        ? '!'
+                        : qAvatarPhoto
+                          ? <img src={qAvatarPhoto} alt="Avatar" />
+                          : (qBrandAgent[0] || 'A').toUpperCase()}
                     </span>
                     <div className="qs-cv-copy">
-                      <b>{qBrandAgent} · {defaultBrandProfile?.photoUrl ? 'Profile photo' : 'Avatar photo'}</b>
+                      <b>{qBrandAgent} · {profileImage ? 'Your picked photo' : defaultBrandProfile?.photoUrl ? 'Profile photo' : 'Avatar photo'}</b>
                       <small>This photo appears as a small circular presenter. The avatar uses the voiceover from the Voiceover step{noNarration ? ' — switch the narrator on there so it has a voice.' : '.'}</small>
                     </div>
                     <input
@@ -1961,9 +2041,23 @@ export function VideoTab({ sharedScript, onScriptChange, langCheck, initialImage
                       type="file"
                       accept="image/*"
                       className="sr-only"
-                      onChange={e => { onQuietAvatarFile(e.target.files?.[0] || null); if (qAvatarInputRef.current) qAvatarInputRef.current.value = ''; }}
+                      disabled={qAvatarUploading}
+                      onChange={e => { const f = e.target.files?.[0] || null; if (qAvatarInputRef.current) qAvatarInputRef.current.value = ''; void onQuietAvatarFile(f); }}
                     />
-                    <button type="button" className="qs-btn-outline" onClick={() => qAvatarInputRef.current?.click()}>Change photo</button>
+                    <button type="button" className="qs-btn-outline" onClick={() => qAvatarInputRef.current?.click()} disabled={qAvatarUploading}>
+                      {qAvatarUploading ? 'Uploading…' : qAvatarError?.kind === 'photo' ? 'Pick the photo again' : 'Change photo'}
+                    </button>
+                  </div>
+                )}
+                {aiTalkingProfile && qAvatarError && (
+                  <div className="qs-callout warn" role="alert" style={{ marginTop: 12 }}>
+                    <b>{qAvatarError.kind === 'upload' ? 'Photo not uploaded.' : 'Photo not usable.'}</b>{' '}
+                    {qAvatarError.message}
+                    {qAvatarError.kind === 'upload' && profileImage?.startsWith('data:') && (
+                      <button type="button" className="qs-btn-outline" style={{ marginLeft: 10 }} onClick={retryAvatarUpload} disabled={qAvatarUploading}>
+                        Try upload again
+                      </button>
+                    )}
                   </div>
                 )}
                 <p className="qs-hint" style={{ marginTop: 13 }}>

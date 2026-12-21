@@ -99,16 +99,19 @@ export function studioDraftKey(userId: string | undefined | null, slot: string):
 }
 
 /**
- * Rebuild an uploadable File from a FileReader/canvas data URL (always base64).
- * Decode in-page: the site's connect-src CSP blocks fetch() of data: URLs.
+ * Rebuild an uploadable File from a FileReader/canvas data URL:
+ * `data:<mime>;base64,<base64>`. Decode in-page because connect-src CSP
+ * blocks fetch() of data: URLs.
  */
-export async function dataUrlToFile(dataUrl: string, name = 'upload'): Promise<File> {
+export function dataUrlToFile(dataUrl: string, name = 'upload'): File {
   const comma = dataUrl.indexOf(',');
   if (!dataUrl.startsWith('data:') || comma < 0) throw new Error('Not a data URL');
   const meta = dataUrl.slice(5, comma);
   if (!meta.endsWith(';base64')) throw new Error('Data URL is not base64');
-  const type = meta.slice(0, -';base64'.length).split(';')[0] || 'image/png';
-  const bytes = Uint8Array.from(atob(dataUrl.slice(comma + 1)), c => c.charCodeAt(0));
+  const type = meta.slice(0, -';base64'.length);
+  const bin = atob(dataUrl.slice(comma + 1));
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
   const ext = (type.split('/')[1] || 'png').replace('jpeg', 'jpg');
   return new File([bytes], `${name}.${ext}`, { type });
 }

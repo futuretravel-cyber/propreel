@@ -92,7 +92,7 @@ export default function ImageWorkbench({ presetId, draftSlot, strength, guidance
     let f = file;
     if (!f && preview) {
       try {
-        f = await dataUrlToFile(preview);
+        f = dataUrlToFile(preview);
         setFile(f);
       } catch { return; }
     }
