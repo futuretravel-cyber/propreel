@@ -329,7 +329,8 @@ export async function notificationPreferences(req: VercelRequest, res: VercelRes
  * signProjectUrls holds for project rows. Without it, a branding photo or
  * avatar stored as an unsigned bucket URL would be served to `<img>` tags as
  * a private-bucket 403 (and an edge URL echoed back by an older client would
- * only live as long as its frozen presign).
+ * only live as long as its frozen presign). Invoices get the same treatment:
+ * their stored PDF URL must not expose the bucket hostname to the client.
  */
 export async function safeUser(user: any) {
   if (!user) return user;
@@ -347,6 +348,14 @@ export async function safeUser(user: any) {
         if (p.photoUrl) next.photoUrl = await rehost(p.photoUrl);
         if (p.logoUrl) next.logoUrl = await rehost(p.logoUrl);
         return next;
+      })
+    );
+  }
+  if (Array.isArray(rest.invoices)) {
+    rest.invoices = await Promise.all(
+      rest.invoices.map(async (inv: any) => {
+        if (!inv || typeof inv !== 'object' || !inv.url) return inv;
+        return { ...inv, url: await rehost(inv.url) };
       })
     );
   }
