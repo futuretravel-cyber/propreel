@@ -98,13 +98,19 @@ export function studioDraftKey(userId: string | undefined | null, slot: string):
   return userId ? `propreel:${userId}:${slot}` : null;
 }
 
-/** Rebuild an uploadable File from a stored data URL (restored previews). */
+/**
+ * Rebuild an uploadable File from a FileReader/canvas data URL (always base64).
+ * Decode in-page: the site's connect-src CSP blocks fetch() of data: URLs.
+ */
 export async function dataUrlToFile(dataUrl: string, name = 'upload'): Promise<File> {
-  const res = await fetch(dataUrl);
-  const blob = await res.blob();
-  const type = blob.type || 'image/png';
+  const comma = dataUrl.indexOf(',');
+  if (!dataUrl.startsWith('data:') || comma < 0) throw new Error('Not a data URL');
+  const meta = dataUrl.slice(5, comma);
+  if (!meta.endsWith(';base64')) throw new Error('Data URL is not base64');
+  const type = meta.slice(0, -';base64'.length).split(';')[0] || 'image/png';
+  const bytes = Uint8Array.from(atob(dataUrl.slice(comma + 1)), c => c.charCodeAt(0));
   const ext = (type.split('/')[1] || 'png').replace('jpeg', 'jpg');
-  return new File([blob], `${name}.${ext}`, { type });
+  return new File([bytes], `${name}.${ext}`, { type });
 }
 
 /**
