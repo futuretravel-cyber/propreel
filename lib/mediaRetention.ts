@@ -19,7 +19,10 @@
  * photo/company logo. These are the customer's own brand marks, so they are
  * kept for ever (api/music.ts writes them there via purpose:'branding').
  * A brand image uploaded BEFORE that key space existed still sits in
- * uploads/; it is spared while a user or agency row still points at it.
+ * uploads/; it is spared while a user, agency or brand-kit row still points
+ * at it (agent profile photo/logo, account avatar, agency logo, brand-kit
+ * logo). The nightly purge deleted those in uploads/ until this safeguard
+ * shipped on 2026-12-14.
  */
 import { scanAll, TABLES } from './db';
 import { parseObjectUrl } from './s3Urls';
@@ -57,11 +60,13 @@ function rawKeyIsUserMedia(key: string): boolean {
 }
 
 /**
- * Keys a user or agency row still points at for its brand images. Returns null
- * when the rows cannot be read — the caller then skips the raw purge, because
- * deleting a logo we could not check is worse than one late purge.
+ * Keys a user, agency or brand-kit row still points at for its brand images
+ * (agent profile photo/logo, account avatar, agency logo, brand-kit logo).
+ * Returns null when the rows cannot be read — the caller then skips the raw
+ * purge, because deleting a logo we could not check is worse than one late
+ * purge. Exported so operator checks can verify the keep set.
  */
-async function referencedBrandingKeys(): Promise<Set<string> | null> {
+export async function referencedBrandingKeys(): Promise<Set<string> | null> {
   const keys = new Set<string>();
   const add = (url: unknown) => {
     if (typeof url !== 'string' || !url) return;
@@ -75,6 +80,7 @@ async function referencedBrandingKeys(): Promise<Set<string> | null> {
     // (fail closed). New logos live under branding/ and are never candidates.
     const users = await scanAll<any>(TABLES.USERS);
     for (const u of users) {
+      add(u?.avatarUrl);
       for (const p of Array.isArray(u?.agentProfiles) ? u.agentProfiles : []) {
         add(p?.photoUrl);
         add(p?.logoUrl);
@@ -84,6 +90,10 @@ async function referencedBrandingKeys(): Promise<Set<string> | null> {
     for (const a of agencies) {
       add(a?.branding?.logoUrl);
       add(a?.branding?.reportLogoUrl);
+    }
+    const brandKits = await scanAll<any>(TABLES.BRAND_KITS);
+    for (const k of brandKits) {
+      add(k?.logoUrl);
     }
     return keys;
   } catch (e: any) {

@@ -335,6 +335,9 @@ export function VideoTab({ sharedScript, onScriptChange, langCheck, initialImage
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user?.agentProfiles]);
   const defaultBrandProfile = user?.agentProfiles?.find(p => p.isDefault) || user?.agentProfiles?.[0];
+  // One photo chain for Step 6 preview and the avatar render: local pick,
+  // else default agent profile photo, else account avatar.
+  const qAvatarPhoto = profileImage || defaultBrandProfile?.photoUrl || user?.avatarUrl || null;
   const textVariables = listingFieldsToVariables(fields, {
     user,
     agentProfile: defaultBrandProfile,
@@ -766,19 +769,14 @@ export function VideoTab({ sharedScript, onScriptChange, langCheck, initialImage
           voice,
           language: activeLanguage,
         };
-        // Step 6 shows a fallback photo when no local pick exists: the
-        // default agent profile photo, then the account avatar. Render with
-        // the SAME resolved photo the preview shows, so the shown photo and
-        // the photo sent to the avatar worker can never disagree.
-        const avatarPhoto = profileImage || defaultBrandProfile?.photoUrl || user?.avatarUrl || null;
-        if (avatarPhoto?.startsWith('data:')) {
+        if (qAvatarPhoto?.startsWith('data:')) {
           try {
-            avatarOpts.file = await dataUrlToFile(avatarPhoto);
+            avatarOpts.file = await dataUrlToFile(qAvatarPhoto);
           } catch {
             throw new Error('Could not reuse your avatar photo — please pick it again on Step 6');
           }
-        } else if (avatarPhoto) {
-          avatarOpts.imageUrl = avatarPhoto;
+        } else if (qAvatarPhoto) {
+          avatarOpts.imageUrl = qAvatarPhoto;
         } else {
           throw new Error('Choose your avatar picture on Step 6 (or switch the AI Avatar off)');
         }
@@ -1291,7 +1289,6 @@ export function VideoTab({ sharedScript, onScriptChange, langCheck, initialImage
   const qBrandAgent = defaultBrandProfile?.fullName || user?.fullName || 'Your name';
   const qBrandAgency = user?.agencyName || defaultBrandProfile?.profileName || '';
   const qBrandContact = [defaultBrandProfile?.phone, defaultBrandProfile?.email].filter(Boolean).join(' · ');
-  const qAvatarPhoto = profileImage || defaultBrandProfile?.photoUrl || user?.avatarUrl || null;
   const qBrandPhoto = defaultBrandProfile?.photoUrl || user?.avatarUrl || null;
   const qBrandLogo = defaultBrandProfile?.logoUrl || null;
   const qBrandContactLine = defaultBrandProfile

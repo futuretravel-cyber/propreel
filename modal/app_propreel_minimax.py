@@ -3518,16 +3518,13 @@ def _pr_burn_text_layers(input_path: str, output_path: str, layers, width: int, 
                     payload = canvas.tobytes()
                 try:
                     proc.stdin.write(payload)
-                except (BrokenPipeError, OSError):
-                    # ffmpeg stops reading once the base video ends (overlay
-                    # shortest=1). frame_count adds 2 spare frames so the
-                    # overlay never runs short; on Linux the last writes hit
-                    # a closed pipe (Errno 32) and used to fail the whole
-                    # burn-in, shipping the video with no text at all.
+                except OSError:
+                    # ffmpeg stops reading once the base video ends (shortest=1);
+                    # the 2 spare frames make the last writes hit a closed pipe.
                     break
             try:
                 proc.stdin.close()
-            except (BrokenPipeError, OSError):
+            except OSError:
                 pass
             ret = proc.wait(timeout=900)
         except Exception:
