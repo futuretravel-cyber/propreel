@@ -488,21 +488,20 @@ export function VideoTab({ sharedScript, onScriptChange, langCheck, initialImage
   // light, garden, views).
   const sharedDescription = sharedScript.trim();
   // Structured Step-1 facts as one compact block. Only non-empty fields are
-  // included, so an untouched form adds nothing to the grounding. Price is
-  // intentionally excluded — the video wizard no longer collects it.
+  // included, so an untouched form adds nothing to the grounding. Price, erf
+  // size and floor size are intentionally excluded from the narrator script
+  // because the voices misread them; the text overlay reads them straight
+  // from the listing fields instead.
   const listingSummary = (() => {
     const facts: string[] = [];
     if ((fields.address || '').trim()) facts.push(`Address: ${fields.address.trim()}`);
     if ((fields.suburb || '').trim()) facts.push(`Suburb: ${fields.suburb.trim()}`);
     if ((fields.city || '').trim()) facts.push(`City: ${fields.city.trim()}`);
-    if ((fields.price || '').trim()) facts.push(`Price: ${formatMoneyWithCode(fields.price, listingCurrency)}`);
     if ((fields.propertyType || '').trim()) facts.push(`Property type: ${fields.propertyType}`);
     facts.push(`Country: ${listingCountry}`);
     if ((fields.bedrooms || '').trim()) facts.push(`Bedrooms: ${fields.bedrooms}`);
     if ((fields.bathrooms || '').trim()) facts.push(`Bathrooms: ${fields.bathrooms}`);
     if ((fields.garages || '').trim()) facts.push(`Garages: ${fields.garages}`);
-    if ((fields.erf || '').trim()) facts.push(`Erf size: ${formatArea(fields.erf, areaUnit)}`);
-    if ((fields.floor || '').trim()) facts.push(`Floor size: ${formatArea(fields.floor, areaUnit)}`);
     if (selectedFeatures.length) facts.push(`Key features: ${selectedFeatures.join(', ')}`);
     if ((fields.extraFeatures || '').trim()) facts.push(`Extra features: ${fields.extraFeatures.trim()}`);
     return facts.join(' · ');
