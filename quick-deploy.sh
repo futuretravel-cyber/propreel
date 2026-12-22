@@ -14,10 +14,10 @@ if ! command -v vercel &> /dev/null; then
     npm install -g vercel
 fi
 
-# Build
-echo "Building project..."
-npm run build
-
+# Do NOT build locally for this deploy. Vercel's remote Linux build installs
+# the Linux sharp binaries and runs `npm run build` (including
+# scripts/check-linux-sharp.mjs) on Linux. A local Windows/macOS build can
+# miss those binaries and break /api/music after deploy.
 # Deploy
 # 2026-10-15: `vercel --prod` failed once with a bare "Error: Not authorized"
 # while the same CLI+token listed envs fine and deployed a minute later —
