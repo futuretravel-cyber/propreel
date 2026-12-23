@@ -124,3 +124,4 @@ modal/ltx_tester/.deploy.log
 modal/wan_tester/access-key.txt
 modal/wan_tester/.env*
 modal/wan_tester/.deploy.log
+base44/.app.jsonc
