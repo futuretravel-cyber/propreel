@@ -107,13 +107,13 @@ export const TERMS_SECTIONS: TermsSection[] = [
     ],
   },
   {
-    heading: '4. Credits and Billing',
+    heading: '4. Credits, Subscriptions and Refunds',
     blocks: [
       {
         type: 'p',
         parts: [
           { text: 'Credit System:', strong: true },
-          'The Service uses a credit-based system. Different features consume different amounts of credits. Credit costs are displayed before you use any feature.',
+          'The Service uses a prepaid credit system. Different features consume different amounts of credits. The credit cost is displayed before you start any render or edit.',
         ],
       },
       {
@@ -126,8 +126,29 @@ export const TERMS_SECTIONS: TermsSection[] = [
       {
         type: 'p',
         parts: [
-          { text: 'Purchased credits:', strong: true },
-          `Credits purchased as top-ups are non-refundable. ${CREDIT_TOPUP_RULE}`,
+          { text: 'Subscriptions:', strong: true },
+          'PropReel does not use recurring subscriptions. Bundles are one-time payments that do not auto-renew, so there is no subscription to cancel. Legacy monthly plans shown in the product are closed to new customers and are not renewed. If you buy more credits, the new credits are added to your balance.',
+        ],
+      },
+      {
+        type: 'p',
+        parts: [
+          { text: 'Failed generations:', strong: true },
+          'A generation is charged when it starts. If a render, AI edit or other generation fails or errors, the credits charged for that job are refunded to your balance automatically. You do not pay for failed jobs.',
+        ],
+      },
+      {
+        type: 'p',
+        parts: [
+          { text: 'Refunds on spent credits:', strong: true },
+          'Credits are non-refundable once spent, including credits spent on results you do not like or cannot use. AI output can vary and may contain errors. Credits have no cash value and cannot be exchanged for money.',
+        ],
+      },
+      {
+        type: 'p',
+        parts: [
+          { text: 'Top-up credits:', strong: true },
+          CREDIT_TOPUP_RULE,
         ],
       },
       {
@@ -140,10 +161,10 @@ export const TERMS_SECTIONS: TermsSection[] = [
       {
         type: 'p',
         parts: [
-          { text: 'Refunds:', strong: true },
+          { text: 'Refund Policy:', strong: true },
           'Please refer to our',
           { text: 'Refund Policy', to: '/refund-policy' },
-          'for detailed information on refunds and cancellations.',
+          'for full details on credits, top-ups, expiry, subscriptions and failed generations.',
         ],
       },
     ],
@@ -190,27 +211,54 @@ export const TERMS_SECTIONS: TermsSection[] = [
     ],
   },
   {
-    heading: '6. Acceptable Use',
+    heading: '6. Acceptable Use Policy (AUP)',
     blocks: [
-      { type: 'p', parts: ['You agree not to use the Service to:'] },
+      { type: 'p', parts: ['You must use PropReel only for lawful property marketing. You agree not to use the Service to create, upload, request, store or share:'] },
       {
         type: 'ul',
         items: [
-          ['Violate any applicable laws or regulations'],
-          ['Infringe on intellectual property rights of others'],
-          ['Upload content you do not have the right to use'],
-          ['Create misleading or deceptive property marketing materials'],
-          ['Attempt to reverse engineer or compromise the Service'],
-          ['Share your account credentials with unauthorized users'],
-          ['Use the Service for any illegal or unauthorized purpose'],
-          ['Interfere with or disrupt the Service or servers'],
+          [{ text: 'NSFW or sexually explicit content:', strong: true }, ' pornography, nudity, sexual services, or any sexually explicit, suggestive or exploitative content'],
+          [{ text: 'Non-consensual likenesses or deepfakes:', strong: true }, ' images, videos, voices or avatars of any person — including public figures, private individuals or minors — created or altered without that person\'s clear consent, or used to impersonate, defame, harass or deceive'],
+          [{ text: 'Copyright or intellectual property infringement:', strong: true }, ' uploading, editing or generating content that infringes another person\'s copyright, trademark or other rights, or using photos, videos, music, logos or text without permission or a valid licence'],
+          ['Violating any applicable laws or regulations, including property marketing, privacy and advertising laws'],
+          ['Creating misleading or deceptive property marketing materials, including fake property features or false claims'],
+          ['Attempting to reverse engineer, bypass, overload or compromise the Service, its security or its moderation controls'],
+          ['Sharing your account credentials with unauthorized users or using another person\'s account'],
+          ['Using the Service for any illegal or unauthorized purpose'],
+          ['Interfering with or disrupting the Service or servers'],
         ],
       },
-      { type: 'p', parts: ['Violation of these terms may result in immediate termination of your account without refund.'] },
+      { type: 'p', parts: ['You may upload photos, videos, voice recordings and likeness material only if you own it or have the clear permission of the person shown or heard. Violations of this Acceptable Use Policy may result in immediate removal of content, suspension or termination of your account without refund, and reporting to the relevant authorities.'] },
     ],
   },
   {
-    heading: '7. Intellectual Property',
+    heading: '7. Moderation and Enforcement',
+    blocks: [
+      {
+        type: 'p',
+        parts: [
+          { text: 'Automated moderation:', strong: true },
+          'Prompts, uploaded files and generated outputs are automatically filtered and moderated via API checks and safety filters. These checks run before or after generation and may block a request, remove a result or stop a job.',
+        ],
+      },
+      {
+        type: 'p',
+        parts: [
+          { text: 'Enforcement:', strong: true },
+          'We may review, refuse, remove or report content that breaks these Terms or the law, and we may suspend or close accounts that do. Automated decisions may be reviewed by us. Credits are not refunded for content or jobs blocked or removed because of a breach of the Acceptable Use Policy.',
+        ],
+      },
+      {
+        type: 'p',
+        parts: [
+          { text: 'Reporting:', strong: true },
+          'Report harmful content, non-consensual likenesses, deepfakes or copyright infringement to legal@propreel.co.za.',
+        ],
+      },
+    ],
+  },
+  {
+    heading: '8. Intellectual Property',
     blocks: [
       {
         type: 'p',
@@ -236,7 +284,7 @@ export const TERMS_SECTIONS: TermsSection[] = [
     ],
   },
   {
-    heading: '8. Limitation of Liability',
+    heading: '9. Limitation of Liability',
     blocks: [
       {
         type: 'p',
@@ -259,7 +307,7 @@ export const TERMS_SECTIONS: TermsSection[] = [
     ],
   },
   {
-    heading: '9. Disclaimer of Warranties',
+    heading: '10. Disclaimer of Warranties',
     blocks: [
       {
         type: 'p',
@@ -276,7 +324,7 @@ export const TERMS_SECTIONS: TermsSection[] = [
     ],
   },
   {
-    heading: '10. Termination',
+    heading: '11. Termination',
     blocks: [
       {
         type: 'p',
@@ -302,7 +350,7 @@ export const TERMS_SECTIONS: TermsSection[] = [
     ],
   },
   {
-    heading: '11. Governing Law',
+    heading: '12. Governing Law',
     blocks: [
       {
         type: 'p',
@@ -313,7 +361,7 @@ export const TERMS_SECTIONS: TermsSection[] = [
     ],
   },
   {
-    heading: '12. Changes to Terms',
+    heading: '13. Changes to Terms',
     blocks: [
       {
         type: 'p',
@@ -328,7 +376,7 @@ export const TERMS_SECTIONS: TermsSection[] = [
     ],
   },
   {
-    heading: '13. Contact Information',
+    heading: '14. Contact Information',
     blocks: [
       { type: 'p', parts: ['If you have any questions about these Terms, please contact us:'] },
       {

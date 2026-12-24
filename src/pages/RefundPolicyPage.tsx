@@ -16,7 +16,7 @@ export default function RefundPolicyPage() {
           <ArrowLeft className="w-4 h-4" /> Back to Home
         </Link>
 
-        <h1 className="text-4xl font-black text-white mb-4">Credit & Cancellation Policy</h1>
+        <h1 className="text-4xl font-black text-white mb-4">Credit, Subscription & Refund Policy</h1>
         <p className="text-lg text-ink-400 mb-6">Last updated: December 2026</p>
 
         {/* Quoted verbatim from lib/aiDisclaimer so the policy and the
@@ -63,7 +63,27 @@ export default function RefundPolicyPage() {
                 <div className="bg-purple-500/10 border border-purple-500/30 rounded-xl p-4 mt-4">
                   <p className="text-sm text-purple-200">
                     <strong>Important:</strong> By purchasing credits, you acknowledge that all credits are non-refundable once used. 
-                    Please ensure you are satisfied with our free trial before making a purchase.
+                    Failed generations are refunded automatically. Use your free signup credits to try the Studio before you buy.
+                  </p>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          {/* Failed generations */}
+          <section>
+            <div className="flex items-start gap-4">
+              <div className="w-12 h-12 rounded-xl bg-green-500/15 flex items-center justify-center flex-shrink-0">
+                <Check className="w-6 h-6 text-green-300" />
+              </div>
+              <div>
+                <h2 className="text-2xl font-bold text-white mb-2">Failed Generations Are Refunded Automatically</h2>
+                <p className="text-ink-400 leading-relaxed mb-4">
+                  A generation is charged when it starts. If a render, AI edit or other generation fails or errors before producing a result, PropReel refunds the credits for that job to your balance automatically. You do not pay for failed jobs.
+                </p>
+                <div className="bg-green-500/10 border border-green-500/30 rounded-xl p-4">
+                  <p className="text-sm text-green-200">
+                    <strong>Note:</strong> Credits spent on completed results you are unhappy with are not refundable. AI output can vary and may contain errors.
                   </p>
                 </div>
               </div>
@@ -77,9 +97,9 @@ export default function RefundPolicyPage() {
                 <Clock className="w-6 h-6 text-yellow-300" />
               </div>
               <div>
-                <h2 className="text-2xl font-bold text-white mb-2">No Subscription to Cancel</h2>
+                <h2 className="text-2xl font-bold text-white mb-2">No Recurring Subscription</h2>
                 <p className="text-ink-400 leading-relaxed mb-4">
-                  Credits are sold as 12-month bundles. You pay once, upfront. Bundles do not renew, so there is nothing to cancel.
+                  PropReel does not use recurring subscriptions. Credits are sold as 12-month bundles. You pay once, upfront. Bundles do not renew, so there is nothing to cancel.
                 </p>
                 <ul className="space-y-2 text-ink-400">
                   <li className="flex items-start gap-2">

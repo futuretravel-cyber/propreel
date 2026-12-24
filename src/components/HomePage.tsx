@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { motion, useInView } from 'framer-motion';
 import { Link } from 'react-router-dom';
-import { Sparkles, ArrowRight, Check, Star, Camera, Sofa, Trash2, MoonIcon, Share2, FileText, Video, Mic, Wand2 } from 'lucide-react';
+import { Sparkles, ArrowRight, Check, Star, Camera, Sofa, Trash2, MoonIcon, Share2, FileText, Video, Mic, Wand2, Shield, Eye, CreditCard } from 'lucide-react';
 import { PublicLayout } from './PublicLayout';
 import { track } from '../lib/analytics';
 import { BeforeAfterSlider } from './SmartMedia';
@@ -547,7 +547,7 @@ function EditorDemo() {
 const DASH_SHOTS = [
   { base: 'dashboard-new-listing', tag: 'Listings', title: 'New listing wizard', desc: 'Address, specs and photos — portal-ready in four guided steps.' },
   { base: 'dashboard-projects', tag: 'Media', title: 'Projects library', desc: 'Every reel, photo edit and social pack in one searchable grid.' },
-  { base: 'dashboard-listings', tag: 'Portfolio', title: 'Listings tab', desc: 'Live listings with prices, specs and status — your whole book at a glance.' },
+  { base: 'dashboard-description', tag: 'Copy', title: 'Property descriptions', desc: 'Portal-ready listing copy — written from your property details in seconds.' },
   { base: 'dashboard-credits', tag: 'Billing', title: 'Credits & billing', desc: 'Spend, expiry and top-ups — always transparent, never a surprise.' },
 ];
 
@@ -589,6 +589,84 @@ function InsidePropReel() {
                   <p className="mt-1 text-sm text-ink-400">{s.desc}</p>
                 </div>
               </motion.div>
+            </Reveal>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/* ── Safe use, moderation and billing ────────────────────────────── */
+const TRUST_CARDS = [
+  {
+    icon: <Shield className="w-6 h-6" />,
+    title: 'Acceptable Use Policy',
+    points: [
+      'No NSFW, nude or sexually explicit content.',
+      'No non-consensual likenesses, deepfakes or voice clones.',
+      'No copyright infringement — use only photos, videos, music and logos you own or have permission to use.',
+      'Violations can suspend or close your account without refund.',
+    ],
+    links: [{ to: '/terms', label: 'Read the full AUP' }],
+  },
+  {
+    icon: <Eye className="w-6 h-6" />,
+    title: 'Active Moderation',
+    points: [
+      'Prompts, uploads and generated outputs are automatically filtered and moderated via API.',
+      'Disallowed content is blocked before or after generation.',
+      'We may remove content and suspend or close accounts that break the rules.',
+    ],
+    links: [{ to: '/terms', label: 'Read moderation terms' }],
+  },
+  {
+    icon: <CreditCard className="w-6 h-6" />,
+    title: 'Pricing & Refunds',
+    points: [
+      'Credits are prepaid and the cost is shown before every render.',
+      'Credit bundles are one-time payments for 12 months. There is no recurring subscription and no auto-renewal.',
+      'Failed generations are refunded to your balance automatically.',
+      'Spent credits are not refunded for results you do not like.',
+    ],
+    links: [{ to: '/refund-policy', label: 'Read the Refund Policy' }, { to: '/terms', label: 'Terms of Service' }],
+  },
+];
+
+function TrustAndSafety() {
+  return (
+    <section className="relative py-24 bg-ink-950/60 overflow-hidden" aria-labelledby="trust-heading">
+      <div className="absolute inset-0 bg-[radial-gradient(700px_350px_at_50%_0%,rgba(168,85,247,0.10),transparent_70%)]" />
+      <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <Reveal className="text-center mb-14">
+          <span className="badge badge-brand mb-4">Rules & Safeguards</span>
+          <h2 id="trust-heading" className="text-3xl sm:text-5xl font-black text-white">Safe Use, Active Moderation, Clear Pricing</h2>
+          <p className="mt-4 text-lg text-ink-400 max-w-2xl mx-auto">
+            The rules, safeguards and billing terms that apply every time you use PropReel.
+          </p>
+        </Reveal>
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          {TRUST_CARDS.map((card, i) => (
+            <Reveal key={card.title} delay={i * 0.08}>
+              <div className="glass rounded-3xl p-6 h-full flex flex-col">
+                <div className="w-12 h-12 rounded-xl bg-purple-700/25 text-purple-300 flex items-center justify-center mb-5">{card.icon}</div>
+                <h3 className="text-xl font-bold text-white">{card.title}</h3>
+                <ul className="mt-4 space-y-2.5 flex-1">
+                  {card.points.map(point => (
+                    <li key={point} className="flex items-start gap-2.5 text-sm text-ink-300 leading-relaxed">
+                      <Check className="w-4 h-4 text-purple-400 shrink-0 mt-0.5" />
+                      <span>{point}</span>
+                    </li>
+                  ))}
+                </ul>
+                <div className="mt-5 flex flex-wrap gap-x-4 gap-y-2">
+                  {card.links.map(link => (
+                    <Link key={link.to + link.label} to={link.to} className="text-sm font-semibold text-purple-300 hover:text-purple-200 inline-flex items-center gap-1.5">
+                      {link.label} <ArrowRight className="w-3.5 h-3.5" />
+                    </Link>
+                  ))}
+                </div>
+              </div>
             </Reveal>
           ))}
         </div>
@@ -667,6 +745,7 @@ export default function HomePage() {
       <HowItWorks />
       <EditorDemo />
       <InsidePropReel />
+      <TrustAndSafety />
       <SocialProof />
       <FinalCta />
     </PublicLayout>
