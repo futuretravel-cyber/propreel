@@ -606,26 +606,26 @@ const TRUST_CARDS = [
       'No NSFW, nude or sexually explicit content.',
       'No non-consensual likenesses, deepfakes or voice clones.',
       'No copyright infringement — use only photos, videos, music and logos you own or have permission to use.',
-      'Violations can suspend or close your account without refund.',
+      'Breaking these rules can close your account without a refund.',
     ],
-    links: [{ to: '/terms', label: 'Read the full AUP' }],
+    links: [{ to: '/terms', label: 'Read the AUP in our Terms' }],
   },
   {
     icon: <Eye className="w-6 h-6" />,
-    title: 'Active Moderation',
+    title: 'Moderation & Enforcement',
     points: [
-      'Prompts, uploads and generated outputs are automatically filtered and moderated via API.',
-      'Disallowed content is blocked before or after generation.',
-      'We may remove content and suspend or close accounts that break the rules.',
+      'Report harmful content to legal@propreel.co.za.',
+      'We review reports and may block requests, remove content and stop jobs that break the rules.',
+      'We can suspend or close accounts that break these rules.',
     ],
-    links: [{ to: '/terms', label: 'Read moderation terms' }],
+    links: [{ to: '/terms', label: 'Read the enforcement terms' }],
   },
   {
     icon: <CreditCard className="w-6 h-6" />,
     title: 'Pricing & Refunds',
     points: [
       'Credits are prepaid and the cost is shown before every render.',
-      'Credit bundles are one-time payments for 12 months. There is no recurring subscription and no auto-renewal.',
+      'New purchases are one-time 12-month credit bundles — no subscription and no auto-renewal.',
       'Failed generations are refunded to your balance automatically.',
       'Spent credits are not refunded for results you do not like.',
     ],
@@ -640,7 +640,7 @@ function TrustAndSafety() {
       <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <Reveal className="text-center mb-14">
           <span className="badge badge-brand mb-4">Rules & Safeguards</span>
-          <h2 id="trust-heading" className="text-3xl sm:text-5xl font-black text-white">Safe Use, Active Moderation, Clear Pricing</h2>
+          <h2 id="trust-heading" className="text-3xl sm:text-5xl font-black text-white">Safe Use, Fair Rules, Clear Pricing</h2>
           <p className="mt-4 text-lg text-ink-400 max-w-2xl mx-auto">
             The rules, safeguards and billing terms that apply every time you use PropReel.
           </p>

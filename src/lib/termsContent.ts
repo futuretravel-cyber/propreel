@@ -127,21 +127,21 @@ export const TERMS_SECTIONS: TermsSection[] = [
         type: 'p',
         parts: [
           { text: 'Subscriptions:', strong: true },
-          'PropReel does not use recurring subscriptions. Bundles are one-time payments that do not auto-renew, so there is no subscription to cancel. Legacy monthly plans shown in the product are closed to new customers and are not renewed. If you buy more credits, the new credits are added to your balance.',
+          'New customers buy one-time credit bundles, not subscriptions. Bundles do not auto-renew, so there is nothing to cancel. Old monthly plans are closed to new customers. Existing subscribers keep their old plan, and it renews until they cancel it. If you buy more credits, the new credits are added to your balance.',
         ],
       },
       {
         type: 'p',
         parts: [
           { text: 'Failed generations:', strong: true },
-          'A generation is charged when it starts. If a render, AI edit or other generation fails or errors, the credits charged for that job are refunded to your balance automatically. You do not pay for failed jobs.',
+          'A generation is charged when it starts. If a render, AI edit or other generation fails or errors before producing a result, the credits for that job are returned to your balance automatically. You do not pay for failed jobs.',
         ],
       },
       {
         type: 'p',
         parts: [
           { text: 'Refunds on spent credits:', strong: true },
-          'Credits are non-refundable once spent, including credits spent on results you do not like or cannot use. AI output can vary and may contain errors. Credits have no cash value and cannot be exchanged for money.',
+          'Credits are non-refundable once a job completes, including credits spent on results you do not like or cannot use. AI output can vary and may contain errors. Credits have no cash value and cannot be exchanged for money.',
         ],
       },
       {
@@ -155,7 +155,7 @@ export const TERMS_SECTIONS: TermsSection[] = [
         type: 'p',
         parts: [
           { text: 'Payment:', strong: true },
-          'All payments are processed through Paystack. By purchasing credits, you authorize us to charge your payment method for the applicable amounts.',
+          'Purchases are processed through Paystack. By buying credits, you authorize us to charge your payment method for the bundle price.',
         ],
       },
       {
@@ -164,7 +164,7 @@ export const TERMS_SECTIONS: TermsSection[] = [
           { text: 'Refund Policy:', strong: true },
           'Please refer to our',
           { text: 'Refund Policy', to: '/refund-policy' },
-          'for full details on credits, top-ups, expiry, subscriptions and failed generations.',
+          'for full details on credits, bundles, top-ups, expiry and failed generations.',
         ],
       },
     ],
@@ -220,15 +220,13 @@ export const TERMS_SECTIONS: TermsSection[] = [
           [{ text: 'NSFW or sexually explicit content:', strong: true }, ' pornography, nudity, sexual services, or any sexually explicit, suggestive or exploitative content'],
           [{ text: 'Non-consensual likenesses or deepfakes:', strong: true }, ' images, videos, voices or avatars of any person — including public figures, private individuals or minors — created or altered without that person\'s clear consent, or used to impersonate, defame, harass or deceive'],
           [{ text: 'Copyright or intellectual property infringement:', strong: true }, ' uploading, editing or generating content that infringes another person\'s copyright, trademark or other rights, or using photos, videos, music, logos or text without permission or a valid licence'],
-          ['Violating any applicable laws or regulations, including property marketing, privacy and advertising laws'],
+          ['Breaking any applicable law or regulation, including property marketing, privacy and advertising laws'],
           ['Creating misleading or deceptive property marketing materials, including fake property features or false claims'],
-          ['Attempting to reverse engineer, bypass, overload or compromise the Service, its security or its moderation controls'],
-          ['Sharing your account credentials with unauthorized users or using another person\'s account'],
-          ['Using the Service for any illegal or unauthorized purpose'],
-          ['Interfering with or disrupting the Service or servers'],
+          ['Trying to reverse engineer, bypass, overload or disrupt the Service or its security'],
+          ['Sharing your account credentials or using another person\'s account'],
         ],
       },
-      { type: 'p', parts: ['You may upload photos, videos, voice recordings and likeness material only if you own it or have the clear permission of the person shown or heard. Violations of this Acceptable Use Policy may result in immediate removal of content, suspension or termination of your account without refund, and reporting to the relevant authorities.'] },
+      { type: 'p', parts: ['You may upload photos, videos, voice recordings and likeness material only if you own it or have the clear permission of the person shown or heard. Breaking this Acceptable Use Policy can lead to removal of content, suspension or closure of your account without refund, and reporting to the relevant authorities.'] },
     ],
   },
   {
@@ -237,22 +235,22 @@ export const TERMS_SECTIONS: TermsSection[] = [
       {
         type: 'p',
         parts: [
-          { text: 'Automated moderation:', strong: true },
-          'Prompts, uploaded files and generated outputs are automatically filtered and moderated via API checks and safety filters. These checks run before or after generation and may block a request, remove a result or stop a job.',
+          { text: 'Reporting:', strong: true },
+          'Report harmful content, non-consensual likenesses, deepfakes or copyright infringement to legal@preproel.co.za.',
+        ],
+      },
+      {
+        type: 'p',
+        parts: [
+          { text: 'Review and removal:', strong: true },
+          'We review reports about prompts, uploads and generated content. If content or a job breaks these Terms or the law, we may block the request, remove the content, stop the job or report it.',
         ],
       },
       {
         type: 'p',
         parts: [
           { text: 'Enforcement:', strong: true },
-          'We may review, refuse, remove or report content that breaks these Terms or the law, and we may suspend or close accounts that do. Automated decisions may be reviewed by us. Credits are not refunded for content or jobs blocked or removed because of a breach of the Acceptable Use Policy.',
-        ],
-      },
-      {
-        type: 'p',
-        parts: [
-          { text: 'Reporting:', strong: true },
-          'Report harmful content, non-consensual likenesses, deepfakes or copyright infringement to legal@propreel.co.za.',
+          'We may suspend or close accounts that break the Acceptable Use Policy. Credits are not refunded for content or jobs blocked or removed because of a breach of the Acceptable Use Policy.',
         ],
       },
     ],

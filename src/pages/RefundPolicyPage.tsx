@@ -34,7 +34,7 @@ export default function RefundPolicyPage() {
                 <Shield className="w-6 h-6 text-purple-300" />
               </div>
               <div>
-                <h2 className="text-2xl font-bold text-white mb-2">Credits Are Non-Refundable</h2>
+                <h2 className="text-2xl font-bold text-white mb-2">Credits Are Non-Refundable Once Spent</h2>
                 <p className="text-ink-400 leading-relaxed mb-4">
                   All credits are <strong>non-refundable once spent</strong>. This includes:
                 </p>
@@ -62,7 +62,7 @@ export default function RefundPolicyPage() {
                 </ul>
                 <div className="bg-purple-500/10 border border-purple-500/30 rounded-xl p-4 mt-4">
                   <p className="text-sm text-purple-200">
-                    <strong>Important:</strong> By purchasing credits, you acknowledge that all credits are non-refundable once used. 
+                    <strong>Important:</strong> By purchasing credits, you accept that credits are non-refundable once a job completes.
                     Failed generations are refunded automatically. Use your free signup credits to try the Studio before you buy.
                   </p>
                 </div>
@@ -83,7 +83,7 @@ export default function RefundPolicyPage() {
                 </p>
                 <div className="bg-green-500/10 border border-green-500/30 rounded-xl p-4">
                   <p className="text-sm text-green-200">
-                    <strong>Note:</strong> Credits spent on completed results you are unhappy with are not refundable. AI output can vary and may contain errors.
+                    <strong>Note:</strong> Credits spent on completed results you are unhappy with are not refundable. Jobs blocked for breaking our Acceptable Use Policy are not refunded. AI output can vary and may contain errors.
                   </p>
                 </div>
               </div>
@@ -97,9 +97,9 @@ export default function RefundPolicyPage() {
                 <Clock className="w-6 h-6 text-yellow-300" />
               </div>
               <div>
-                <h2 className="text-2xl font-bold text-white mb-2">No Recurring Subscription</h2>
+                <h2 className="text-2xl font-bold text-white mb-2">One-Time Bundles, No Auto-Renewal</h2>
                 <p className="text-ink-400 leading-relaxed mb-4">
-                  PropReel does not use recurring subscriptions. Credits are sold as 12-month bundles. You pay once, upfront. Bundles do not renew, so there is nothing to cancel.
+                  PropReel sells one-time 12-month credit bundles, not subscriptions. You pay once, upfront. Bundles do not renew, so there is nothing to cancel. Old monthly plans are closed to new customers; existing subscribers keep their old plan until they cancel it.
                 </p>
                 <ul className="space-y-2 text-ink-400">
                   <li className="flex items-start gap-2">
@@ -129,34 +129,9 @@ export default function RefundPolicyPage() {
                 </p>
                 <div className="bg-blue-500/10 border border-blue-500/30 rounded-xl p-4">
                   <p className="text-sm text-blue-200">
-                    <strong>Note:</strong> A failed render is refunded automatically. Credits are only lost at their expiry date.
+                    <strong>Note:</strong> Failed renders are refunded automatically.
                   </p>
                 </div>
-              </div>
-            </div>
-          </section>
-
-          {/* No renewals */}
-          <section>
-            <div className="flex items-start gap-4">
-              <div className="w-12 h-12 rounded-xl bg-purple-500/15 flex items-center justify-center flex-shrink-0">
-                <AlertTriangle className="w-6 h-6 text-purple-300" />
-              </div>
-              <div>
-                <h2 className="text-2xl font-bold text-white mb-2">No Renewals</h2>
-                <p className="text-ink-400 leading-relaxed mb-4">
-                  A bundle is a one-time payment. It does not renew. When you need more credits, buy another bundle at any time.
-                </p>
-                <ul className="space-y-2 text-ink-400">
-                  <li className="flex items-start gap-2">
-                    <span className="text-purple-300 mt-1">•</span>
-                    <span>No recurring charge</span>
-                  </li>
-                  <li className="flex items-start gap-2">
-                    <span className="text-purple-300 mt-1">•</span>
-                    <span>All credits are valid for 365 days from the day each bundle is added</span>
-                  </li>
-                </ul>
               </div>
             </div>
           </section>
@@ -170,7 +145,7 @@ export default function RefundPolicyPage() {
               <div>
                 <h2 className="text-2xl font-bold text-white mb-2">Buying More Credits</h2>
                 <p className="text-ink-400 leading-relaxed mb-4">
-                  There is no monthly billing. If you need more credits, buy another bundle at any time. The new credits are added to your balance.
+                  New purchases are one-time bundles. If you need more credits, buy another bundle at any time. The new credits are added to your balance.
                 </p>
                 <div className="bg-green-500/10 border border-green-500/30 rounded-xl p-4">
                   <p className="text-sm text-green-200">

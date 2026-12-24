@@ -86,7 +86,7 @@ export default function AiNoticePage() {
                   Every AI render costs credits at the price shown on its tool. Because AI output cannot be guaranteed, credits spent on a completed render are <strong>non-refundable even if the result is unsatisfactory</strong> — this is the trade-off for on-demand AI generation.
                 </p>
                 <p className="text-ink-400 leading-relaxed">
-                  If a render <strong>fails</strong> and never produces a result, the reserved credits are refunded automatically. Full details are in our <Link to="/refund-policy" className="text-purple-400 hover:text-purple-300 underline">Credit &amp; Cancellation Policy</Link>.
+                  If a render <strong>fails</strong> and never produces a result, the reserved credits are refunded automatically. Full details are in our <Link to="/refund-policy" className="text-purple-400 hover:text-purple-300 underline">Refund Policy</Link>.
                 </p>
               </div>
             </div>
