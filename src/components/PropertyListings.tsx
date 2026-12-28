@@ -75,7 +75,7 @@ const STATUS_BADGE: Record<MarketStatus, string> = {
 export function VideoLightbox({ project, onClose }: { project: Project; onClose: () => void }) {
   if (!project.videoUrl) return null;
   return (
-    <div className="fixed inset-0 z-[80] bg-black/90 flex items-center justify-center p-4" onClick={onClose}>
+    <div className="video-lightbox fixed inset-0 z-[80] bg-black/90 flex items-center justify-center p-4" onClick={onClose}>
       <div className="w-full max-w-3xl space-y-3" onClick={e => e.stopPropagation()}>
         <div className="flex items-center justify-between gap-3">
           <div className="min-w-0">

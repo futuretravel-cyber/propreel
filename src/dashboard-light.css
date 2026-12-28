@@ -347,3 +347,17 @@ html.qs-dash-light .tab-pill-active:hover {
   background: var(--brand-gradient);
   color: #fff;
 }
+
+/* Video player lightbox: it always sits on a black overlay, so keep its
+   title, address and Download / Close buttons light in the light dashboard too. */
+html.qs-dash-light .video-lightbox .text-white { color: #fff; }
+html.qs-dash-light .video-lightbox .text-ink-400 { color: rgba(255, 255, 255, 0.75); }
+html.qs-dash-light .video-lightbox .btn-ghost {
+  color: #fff;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  background: rgba(255, 255, 255, 0.08);
+}
+html.qs-dash-light .video-lightbox .btn-ghost:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.2);
+  color: #fff;
+}
