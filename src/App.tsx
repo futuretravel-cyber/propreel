@@ -259,6 +259,12 @@ function PricingPage() {
   // make the account first and land on the same payment page.
   const buyHref = (bundleId: string) =>
     user ? `/payment?bundle=${bundleId}` : `/register?bundle=${bundleId}`;
+  // Estimate on each card: how many Budget 30-second videos (512p, the
+  // cheapest Budget price) a bundle's credits can pay for. Read at render
+  // time from TIERS, the same price table the server charges.
+  const budget30Credits = Math.min(
+    ...(TIERS.find((t) => t.id === 'BUDGET')?.configurations.filter((c) => c.duration === 30).map((c) => c.credits) ?? [Infinity])
+  );
   // Savings are shown in rand, not as a percentage: a customer can check the
   // figure against the top-up rate themselves (R1.00 × credits − price).
   return (
@@ -272,12 +278,18 @@ function PricingPage() {
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-6">
             {BUNDLES.map(plan => {
               const price = plan.zar;
+              const budgetVideos = Number.isFinite(budget30Credits) && budget30Credits > 0
+                ? Math.floor(plan.credits / budget30Credits)
+                : null;
               return (
                 <div key={plan.id} className={`card-dark p-6 relative ${plan.popular ? 'ring-2 ring-purple-600 shadow-xl' : ''}`}>
                   <h3 className="font-bold text-xl text-white">{plan.name}{plan.popular ? ' — Most Popular' : ''}</h3>
                   <p className="text-sm text-ink-400 mt-1">{plan.tagline}</p>
                   <p className="mt-4 text-2xl font-black text-white">R{price.toLocaleString('en-ZA')} <span className="text-xs font-semibold text-purple-300">(Once-off · Valid 12 months)</span></p>
                   <p className="text-sm text-purple-300 font-semibold mt-2">R{price.toLocaleString('en-ZA')} for R{(plan.credits * CREDIT_PACK_RAND).toLocaleString('en-ZA')} of credits — save R{(plan.credits * CREDIT_PACK_RAND - price).toLocaleString('en-ZA')} ({plan.credits.toLocaleString('en-ZA')} credits)</p>
+                  {budgetVideos !== null && (
+                    <p className="text-sm text-ink-200 mt-2">Estimated <span className="font-semibold text-white">{budgetVideos} Budget 30-second {budgetVideos === 1 ? 'video' : 'videos'}</span></p>
+                  )}
                   <p className="text-sm font-semibold text-white mt-6">What's inside:</p>
                   <ul className="mt-3 space-y-3">
                     {plan.features.map((f, i) => (
@@ -293,6 +305,11 @@ function PricingPage() {
               );
             })}
           </div>
+          {Number.isFinite(budget30Credits) && budget30Credits > 0 && (
+            <p className="text-center text-sm text-ink-400 mt-6">
+              Estimates are based on the <span className="font-semibold text-ink-200">Budget 30-second video at 512p</span> ({creditText(budget30Credits)} per video). Other video types and lengths have a different price.
+            </p>
+          )}
           <p className="text-center text-sm text-ink-400 mt-8">All prices include VAT. Top-ups cost R{zarCommaCompact(CREDIT_PACK_RAND)} per credit, minimum <CreditAmount credits={50} />.</p>
 
           {/* Free-signup path — the zero-risk entry for undecided visitors */}
